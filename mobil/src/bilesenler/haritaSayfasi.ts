@@ -1,0 +1,58 @@
+import { SITE } from '@/api/adres';
+import type { Nokta } from '@/ortak/harita';
+
+/** Uygulamadan haritaya gönderilen komutlar */
+export type HaritaKomutu =
+  | { tur: 'rota'; noktalar: Nokta[]; kesikli?: boolean; sigdir?: boolean }
+  | { tur: 'isaretler'; noktalar: Nokta[] }
+  | { tur: 'merkez'; konum: Nokta; yakinlik?: number }
+  | { tur: 'ben'; konum: Nokta; iz?: Nokta[] }
+  | { tur: 'digerleri'; kisiler: { id: number; ad: string; konum: Nokta }[] };
+
+/** Haritadan uygulamaya gelenler */
+export type HaritaOlayi = { tur: 'hazir' } | { tur: 'dokunma'; konum: Nokta };
+
+/**
+ * Sitedeki haritanın aynısı (Leaflet + OpenStreetMap). Leaflet dosyaları KeepUp sunucusundan gelir.
+ * Komutlar komut() ile alınır; kişi adları textContent ile yazılır, HTML olarak yorumlanmaz.
+ */
+export const haritaSayfasi = `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="stylesheet" href="${SITE}/vendor/leaflet/leaflet.css"><script src="${SITE}/vendor/leaflet/leaflet.js"></script>
+<style>html,body,#h{margin:0;height:100%;background:#e2e8f0}
+.nokta{width:14px;height:14px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.25)}
+.ad{position:absolute;top:22px;left:50%;transform:translateX(-50%);white-space:nowrap;background:rgba(15,23,42,.85);color:#fff;font:11px sans-serif;padding:2px 6px;border-radius:6px}
+.bayrak{font-size:24px;line-height:1}</style></head><body><div id="h"></div><script>
+(function(){
+  function gonder(o){var m=JSON.stringify(o);if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(m);else parent.postMessage(m,'*');}
+  var h=L.map('h',{zoomControl:false}).setView([41.0082,28.9784],12);
+  L.control.zoom({position:'bottomright'}).addTo(h);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}).addTo(h);
+  var rota=L.layerGroup().addTo(h),isaret=L.layerGroup().addTo(h),ben=null,iz=null,kisiler={};
+  function daire(p,renk,r){return L.circleMarker(p,{radius:r,color:'#fff',weight:3,fillColor:renk,fillOpacity:1});}
+  function kisiIkonu(renk,ad){var d=document.createElement('div'),n=document.createElement('div'),a=document.createElement('div');
+    n.className='nokta';n.style.background=renk;a.className='ad';a.textContent=ad;d.appendChild(n);d.appendChild(a);
+    return L.divIcon({className:'',html:d,iconSize:[20,20],iconAnchor:[10,10]});}
+  var komutlar={
+    rota:function(k){rota.clearLayers();if(k.noktalar.length<2)return;
+      var c=L.polyline(k.noktalar,{color:'#0284c7',weight:5,opacity:k.kesikli?.55:.95,dashArray:k.kesikli?'8,8':null}).addTo(rota);
+      if(k.sigdir){daire(k.noktalar[0],'#10b981',8).addTo(rota);
+        L.marker(k.noktalar[k.noktalar.length-1],{icon:L.divIcon({className:'',html:'<div class="bayrak">🏁</div>',iconSize:[28,28],iconAnchor:[6,26]})}).addTo(rota);
+        h.fitBounds(c.getBounds(),{paddingTopLeft:[30,k.kesikli?90:30],paddingBottomRight:[30,30]});}},
+    isaretler:function(k){isaret.clearLayers();k.noktalar.forEach(function(p,i){var ilk=i===0,son=i>0&&i===k.noktalar.length-1;
+      daire(p,ilk?'#10b981':son?'#ef4444':'#0284c7',ilk||son?9:6).addTo(isaret);});},
+    merkez:function(k){h.setView(k.konum,k.yakinlik||h.getZoom());},
+    ben:function(k){if(!ben){ben=L.marker(k.konum,{icon:kisiIkonu('#10b981','Sen'),zIndexOffset:1000}).addTo(h);iz=L.polyline([],{color:'#10b981',weight:5}).addTo(h);h.setView(k.konum,Math.max(15,h.getZoom()));}
+      if(k.iz)iz.setLatLngs(k.iz);else iz.addLatLng(k.konum);ben.setLatLng(k.konum);h.panTo(k.konum);},
+    digerleri:function(k){var var_={};k.kisiler.forEach(function(p){var_[p.id]=1;
+      if(kisiler[p.id])kisiler[p.id].setLatLng(p.konum);else kisiler[p.id]=L.marker(p.konum,{icon:kisiIkonu('#6366f1',p.ad)}).addTo(h);});
+      Object.keys(kisiler).forEach(function(id){if(!var_[id]){h.removeLayer(kisiler[id]);delete kisiler[id];}});}
+  };
+  window.komut=function(k){komutlar[k.tur](k);};
+  if(!window.ReactNativeWebView)addEventListener('message',function(e){if(e.source===parent)window.komut(JSON.parse(e.data));});
+  h.on('click',function(e){gonder({tur:'dokunma',konum:[e.latlng.lat,e.latlng.lng]});});
+  new ResizeObserver(function(){h.invalidateSize();}).observe(document.getElementById('h'));
+  gonder({tur:'hazir'});
+})();
+</script></body></html>`;

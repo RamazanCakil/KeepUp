@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: bas('Premium', false)}"></head>
+<body class="premium-page">
+
+    <header th:replace="~{fragments/layout :: ust('premium')}"></header>
+
+    <main class="premium-main" th:with="premium=${mevcutKullanici != null && mevcutKullanici.premiumMu}">
+
+        <section class="premium-hero">
+            <h1>👑 KeepUp Premium</h1>
+            <p th:unless="${premium}">Profilini öne çıkar, gelişimini takip et, rotalarını yanında götür.</p>
+            <p th:if="${premium}">Üyeliğin <strong th:text="${#temporals.format(mevcutKullanici.premiumBitis, 'dd MMMM yyyy')}">tarih</strong> tarihine kadar aktif.</p>
+        </section>
+
+        <p class="pay-result ok" role="status" th:if="${odemeSonucu == 'basarili' and premium}">✅ Ödemen alındı, Premium üyeliğin başladı.</p>
+        <p class="pay-result err" role="status" th:if="${odemeSonucu == 'basarisiz' and !premium}">Ödeme tamamlanamadı, üyelik açılmadı. Başka bir kartla tekrar deneyebilirsin.</p>
+        <p class="pay-result wait" role="status" th:if="${odemeSonucu == 'bekliyor' and !premium}">⏳ Ödemenin sonucu henüz kesinleşmedi. Onaylanınca üyeliğin kendiliğinden açılacak; lütfen hemen yeniden ödeme yapma.</p>
+
+        <section class="premium-card" th:unless="${premium}">
+            <div class="premium-price">
+                <strong th:text="${#numbers.formatDecimal(fiyat, 1, fiyat.stripTrailingZeros().scale() > 0 ? 2 : 0, 'COMMA') + ' TL'}">1 TL</strong>
+                <span th:text="${'/ ' + sureGun + ' gün'}">/ 30 gün</span>
+            </div>
+            <a class="btn-hero premium-buy" th:if="${mevcutKullanici == null}" th:href="@{/login(redirect='/premium')}">Giriş yap ve Premium'a geç</a>
+
+            <th:block th:if="${mevcutKullanici != null and odemeAcik}">
+                <button type="button" class="btn-hero premium-buy" id="odemeAcBtn" onclick="odemeFormunuAc()">Premium'a Geç</button>
+                <form id="odemeFormu" class="pay-form" hidden>
+                    <h2>Fatura bilgilerin</h2>
+                    <div class="pay-row">
+                        <div class="form-group"><label for="odAd">Ad</label><input id="odAd" name="ad" autocomplete="given-name" maxlength="75" required></div>
+                        <div class="form-group"><label for="odSoyad">Soyad</label><input id="odSoyad" name="soyad" autocomplete="family-name" maxlength="75" required></div>
+                    </div>
+                    <div class="pay-row">
+                        <div class="form-group"><label for="odTc">TC kimlik no</label><input id="odTc" name="tcKimlikNo" inputmode="numeric" autocomplete="off" pattern="[1-9][0-9]{10}" title="11 haneli TC kimlik numarası" maxlength="11" required></div>
+                        <div class="form-group"><label for="odTel">Cep telefonu</label><input id="odTel" name="telefon" type="tel" autocomplete="tel" placeholder="05XX XXX XX XX" maxlength="20" required></div>
+                    </div>
+                    <div class="form-group"><label for="odAdres">Adres</label><input id="odAdres" name="adres" autocomplete="street-address" maxlength="300" required></div>
+                    <div class="form-group"><label for="odSehir">Şehir</label><input id="odSehir" name="sehir" autocomplete="address-level1" maxlength="60" required></div>
+                    <h2>Sipariş özeti</h2>
+                    <div class="order-summary">
+                        <div><span th:text="${'KeepUp Premium üyeliği, ' + sureGun + ' gün'}">KeepUp Premium, 30 gün</span></div>
+                        <div><strong>Toplam (vergiler dahil)</strong><strong th:text="${#numbers.formatDecimal(fiyat, 1, 'POINT', 2, 'COMMA') + ' TL'}">1,00 TL</strong></div>
+                        <p>Rozet ve altın çerçeve, profil temaları, gelişmiş istatistikler, GPX indirme. Ek ücret yok, kendiliğinden yenilenmez.</p>
+                        <p>14 gün içinde neden göstermeden cayabilirsin, paranın tamamı iade edilir. <a th:href="@{/iade}" target="_blank">Nasıl?</a></p>
+                    </div>
+                    <label class="contract-check"><input type="checkbox" id="odSozlesme" required>
+                        <span><a th:href="@{/mesafeli-satis}" target="_blank">Ön Bilgilendirme Formu'nu ve Mesafeli Satış Sözleşmesi'ni</a> okudum, onaylıyorum.</span></label>
+                    <div class="form-error" id="odemeHatasi" role="alert"></div>
+                    <button type="submit" class="btn-hero premium-buy" th:text="${'Siparişi onayla ve ' + #numbers.formatDecimal(fiyat, 1, 'POINT', 2, 'COMMA') + ' TL öde'}">Siparişi onayla ve öde</button>
+                    <p class="premium-note">Bu bilgileri iyzico zorunlu tutuyor; yalnızca iyzico'ya iletilir, KeepUp'ta saklanmaz (<a th:href="@{/gizlilik}" target="_blank">gizlilik</a>). Kart bilgini bir sonraki adımda iyzico'nun güvenli sayfasında girersin.</p>
+                </form>
+            </th:block>
+            <p class="premium-note" th:if="${mevcutKullanici != null and !odemeAcik}">Premium satışı çok yakında açılacak.</p>
+
+            <p class="premium-note">Tek seferlik ödeme. Süre bitince kendiliğinden yenilenmez.</p>
+            <p class="premium-note" th:if="${odemeAcik and testModu}">🧪 Test modu: gerçek para çekilmez.</p>
+        </section>
+
+        <section class="premium-card" th:if="${premium}">
+            <h2>Profil temanı seç</h2>
+            <div class="theme-grid">
+                <button type="button" class="theme-option" th:each="t : ${temalar}"
+                        th:classappend="${mevcutKullanici.aktifTema == t} ? 'selected'"
+                        th:attr="data-tema=${t.name()},aria-pressed=${mevcutKullanici.aktifTema == t}" onclick="temaSec(this)">
+                    <span class="theme-swatch" th:classappend="${t.cssSinifi}"></span>
+                    <span th:text="${t.gorunenAd}">Zümrüt</span>
+                </button>
+            </div>
+            <a th:href="@{/profile}" class="section-action-link">Profilimde gör →</a>
+        </section>
+
+        <section class="premium-card">
+            <h2 th:text="${premium} ? 'Ayrıcalıkların' : 'Neler kazanırsın?'">Neler kazanırsın?</h2>
+            <ul class="perk-list">
+                <li><span>👑</span><div><strong>Premium rozeti ve altın çerçeve</strong><p>Akışta, gönderilerinde, yorumlarında ve profilinde adının yanında görünür.</p></div></li>
+                <li><span>🎨</span><div><strong>Profil temaları</strong><p>Profil kapağın için beş renkten birini seç.</p></div></li>
+                <li><span>📊</span><div><strong>Gelişmiş istatistikler</strong><p>Son 8 haftanın mesafe grafiği, aylık karşılaştırma ve kişisel rekorların.</p></div></li>
+                <li><span>📥</span><div><strong>GPX indirme</strong><p>Kayıtlı rotalarını saatine veya başka bir harita uygulamasına aktar.</p></div></li>
+            </ul>
+        </section>
+
+        <section class="premium-card" th:unless="${#lists.isEmpty(odemeler)}">
+            <h2>Ödeme geçmişi</h2>
+            <div class="payment-row" th:each="o : ${odemeler}">
+                <span th:text="${#temporals.format(o.odemeZamani ?: o.olusturulmaZamani, 'dd MMM yyyy HH:mm')}">tarih</span>
+                <span th:text="${#numbers.formatDecimal(o.tutar, 1, 'POINT', 2, 'COMMA') + ' TL' + (o.test ? ' (test)' : '') + (o.durum.name() == 'INCELENIYOR' ? ' • inceleniyor' : '')}">1,00 TL</span>
+            </div>
+        </section>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: altBilgi}"></footer>
+    <nav th:replace="~{fragments/layout :: altMenu('')}"></nav>
+
+    <script>
+        function odemeFormunuAc() {
+            document.getElementById('odemeAcBtn').hidden = true;
+            document.getElementById('odemeFormu').hidden = false;
+            document.getElementById('odAd').focus();
+        }
+
+        const odemeFormu = document.getElementById('odemeFormu');
+        if (odemeFormu) odemeFormu.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const buton = odemeFormu.querySelector('button[type=submit]');
+            const hata = document.getElementById('odemeHatasi');
+            hata.textContent = '';
+            buton.disabled = true;
+            try {
+                const yanit = await KeepUp.api('/api/premium/buy', { method: 'POST', body: { ...Object.fromEntries(new FormData(odemeFormu)), sozlesmeOnayi: document.getElementById('odSozlesme').checked } });
+                location.href = yanit.veri.odemeSayfasi;
+            } catch (istisna) {
+                hata.textContent = istisna.message;
+                buton.disabled = false;
+            }
+        });
+        // iyzico sayfasından "geri" ile dönülürse düğme kilitli kalmasın
+        window.addEventListener('pageshow', () => document.querySelectorAll('.pay-form button').forEach(b => b.disabled = false));
+
+        async function temaSec(buton) {
+            try {
+                await KeepUp.api('/api/premium/theme', { method: 'PUT', body: { tema: buton.dataset.tema } });
+                document.querySelectorAll('.theme-option').forEach(b => {
+                    b.classList.toggle('selected', b === buton);
+                    b.setAttribute('aria-pressed', b === buton);
+                });
+                KeepUp.bildirim('Profil teman güncellendi.');
+            } catch (e) { KeepUp.bildirim(e.message, 'error'); }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: bas('Gizlilik ve Aydınlatma Metni', false)}"></head>
+<body class="legal-page">
+
+    <header th:replace="~{fragments/layout :: ust('')}"></header>
+
+    <main class="legal-main">
+        <h1>Gizlilik ve Aydınlatma Metni</h1>
+        <p th:replace="~{fragments/yasal :: taslak}"></p>
+        <p>Bu metin, KeepUp'ı kullanırken kişisel verilerinin nasıl işlendiğini 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun (KVKK) 10. maddesi uyarınca açıklar. Bu metin bir sözleşme değildir ve senden onay istemez, yalnızca bilgilendirir.</p>
+
+        <h2>1. Veri sorumlusu</h2>
+        <table th:replace="~{fragments/yasal :: saticiTablosu}"></table>
+
+        <h2>2. Hangi veriler, neden ve hangi hukuki sebeple işleniyor?</h2>
+        <div class="legal-scroll"><table class="legal-table">
+            <thead><tr><th>Veri</th><th>Amaç</th><th>Hukuki sebep (KVKK m. 5)</th></tr></thead>
+            <tbody>
+            <tr><td>Ad soyad, kullanıcı adı, e-posta, şifre (yalnızca geri çevrilemeyen özeti saklanır)</td><td>Hesap açmak, giriş yapmanı sağlamak, istediğinde şifre yenileme e-postası göndermek</td><td>Sözleşmenin kurulması ve ifası (5/2-c)</td></tr>
+            <tr><td>İsteğe bağlı profil bilgileri: fotoğraf, biyografi, şehir</td><td>Profilini göstermek</td><td>Sözleşmenin ifası (5/2-c)</td></tr>
+            <tr><td>Çizdiğin rotalar, aktivite kayıtların: GPS izi, mesafe, süre, hız, tempo, yükselti, tahmini adım ve kalori</td><td>Rota kaydetme, aktivite geçmişi ve istatistikler</td><td>Sözleşmenin ifası (5/2-c)</td></tr>
+            <tr><td>Canlı konum (yalnızca bir etkinlikte "Takibi Başlat"a bastığında)</td><td>Konumunu aynı etkinliğin katılımcılarına göstermek</td><td>Sözleşmenin ifası (5/2-c)</td></tr>
+            <tr><td>Gönderiler, fotoğraflar, yorumlar, beğeniler, takipler, grup sohbeti mesajları, etkinlik katılımları</td><td>Paylaşım ve grup özelliklerini sunmak</td><td>Sözleşmenin ifası (5/2-c)</td></tr>
+            <tr><td>Şikayetler (neyi, neden şikayet ettiğin, şikayet edilen içeriğin metni) ve engellediğin kişiler</td><td>Kurallara aykırı içeriği incelemek ve kaldırmak, engellediğin kişiyle birbirinizi görmemenizi sağlamak</td><td>Meşru menfaat (5/2-f), sözleşmenin ifası (5/2-c)</td></tr>
+            <tr><td>Premium siparişi: sipariş no, tutar, tarih, iyzico ödeme no, sözleşme onayının zamanı</td><td>Üyeliği açmak, iade yapmak, yasal kayıt tutmak</td><td>Sözleşmenin ifası (5/2-c), hukuki yükümlülük (5/2-ç)</td></tr>
+            <tr><td>Ödeme sırasında yazdığın ad soyad, TC kimlik no, telefon, adres, şehir ve IP adresin</td><td>iyzico'nun ödemeyi alabilmesi. Bu bilgiler iyzico'ya iletilir, KeepUp veritabanına kaydedilmez.</td><td>Sözleşmenin ifası (5/2-c)</td></tr>
+            <tr><td>IP adresi (kısa süreli, bellekte)</td><td>Şifre deneme saldırılarını engellemek</td><td>Meşru menfaat (5/2-f)</td></tr>
+            </tbody>
+        </table></div>
+        <p>Kart bilgilerini KeepUp görmez ve saklamaz. Kartını iyzico'nun kendi ödeme sayfasında girersin.</p>
+        <p>Verilerin, siteye yazdığın bilgilerden, yüklediğin fotoğraflardan ve izin verdiğinde tarayıcının konum özelliğinden, otomatik yollarla elektronik ortamda toplanır.</p>
+
+        <h2>3. Kimler görebilir?</h2>
+        <ul>
+            <li><strong>Herkes, giriş yapmadan da:</strong> adın, kullanıcı adın, profil bilgilerin, toplam istatistiklerin, takipçi sayın, akışta paylaştığın gönderiler ile rota haritaları ve paylaştığın ya da katıldığın etkinlikler (katılımcı adları ve buluşma yeri dahil).</li>
+            <li><strong>Yalnızca aynı etkinliğin katılımcıları:</strong> grup sohbeti ve canlı konumun.</li>
+            <li><strong>Yalnızca site yöneticisi:</strong> yaptığın şikayetler. Şikayet ettiğin kişiye adın söylenmez.</li>
+            <li><strong>Yalnızca sen:</strong> engellediğin kişilerin listesi, kayıtlı rotaların (etkinlik olarak paylaşmadığın sürece), aktivite geçmişin, e-posta adresin.</li>
+        </ul>
+        <p>⚠️ Bir aktiviteyi paylaştığında rotanın başlangıç ve bitiş noktası da haritada görünür. Evinin yerini göstermek istemiyorsan rotayı evden uzakta başlat. Fotoğrafların içindeki konum bilgisi yükleme sırasında silinir.</p>
+
+        <h2>4. Kimlere aktarılıyor?</h2>
+        <ul>
+            <li><strong>iyzico (iyzi Ödeme ve Elektronik Para Hizmetleri A.Ş.):</strong> yalnızca Premium satın alırken, ödemenin alınması için.</li>
+            <li><strong>Sunucu sağlayıcısı:</strong> <span th:replace="~{fragments/yasal :: alan(${satici.sunucu}, 'sunucu firması ve ülkesi')}"></span>, sitenin barındırılması için.</li>
+            <li><strong>E-posta sağlayıcısı:</strong> <span th:replace="~{fragments/yasal :: alan(${satici.epostaFirmasi}, 'e-posta firması ve ülkesi')}"></span>, "Şifremi unuttum" dediğinde şifre yenileme mesajını iletmek için. Mesajda yalnızca e-posta adresin ve kullanıcı adın bulunur.</li>
+            <li><strong>OpenStreetMap Vakfı (Birleşik Krallık) ve harita altyapısı:</strong> harita gösterilen sayfalarda harita görselleri tarayıcın tarafından doğrudan buradan yüklenir. Bu sırada IP adresin ve baktığın harita bölgesi bu sunuculara ulaşır.</li>
+            <li><strong>FOSSGIS e.V. (Almanya):</strong> haritada rota çizerken seçtiğin noktalar, yolu hesaplamak için routing.openstreetmap.de adresine gider.</li>
+            <li><strong>Yetkili kamu kurumları:</strong> kanunen istendiğinde.</li>
+        </ul>
+        <p>Harita hizmetleri yurt dışındadır. <span class="legal-missing">[HUKUKÇUYA SORULACAK: bu aktarımların KVKK m. 9'daki dayanağı]</span></p>
+        <p>Verilerin reklam amacıyla kullanılmaz ve satılmaz.</p>
+
+        <h2>5. Ne kadar süre saklanıyor?</h2>
+        <ul>
+            <li>Hesap ve içerik: hesabın açık olduğu sürece. Hesabını Profil → Profili Düzenle → "Hesabımı sil" ile kendin silebilirsin: profilin, rotaların, aktivitelerin, gönderilerin, fotoğrafların, yorumların ve mesajların hemen silinir, yedeklerden en geç 30 gün içinde kaybolur.</li>
+            <li>Sildiğin gönderi ve fotoğrafları: hemen silinir. Yedeklerden en geç 30 gün içinde kaybolur.</li>
+            <li>Şikayetler ve engellemeler: şikayet eden ya da edilen kişi, engelleyen ya da engellenen kişi hesabını silene kadar. Engeli istediğin an kaldırabilirsin.</li>
+            <li>Canlı konum: veritabanına yazılmaz. Aktiviteyi bitirdiğinde oluşan GPS izi aktivite geçmişine kaydedilir.</li>
+            <li>Sipariş kayıtları: hesabını silsen de adın ve e-postan olmadan, sipariş ve iyzico ödeme numarasıyla saklanır. Saklama süresi tüketici mevzuatı gereği en az 3 yıldır, vergi ve ticaret mevzuatı daha uzun süre isteyebilir. <span class="legal-missing">[MALİ MÜŞAVİRE SORULACAK: kesin süre]</span></li>
+        </ul>
+
+        <h2>6. Çerezler</h2>
+        <p>KeepUp tek bir çerez kullanır: <code>keepup_token</code>. Giriş yaptığını hatırlamak için gereklidir. "Beni hatırla"yı işaretlemezsen tarayıcını kapatınca, işaretlersen 7 gün sonra silinir. Reklam ya da takip çerezi yoktur.</p>
+
+        <h2>7. Hakların</h2>
+        <p>KVKK'nın 11. maddesine göre şunları isteyebilirsin:</p>
+        <ul>
+            <li>Verilerinin işlenip işlenmediğini ve işlendiyse bilgisini öğrenmek,</li>
+            <li>İşlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenmek,</li>
+            <li>Yurt içinde veya yurt dışında aktarıldığı kişileri bilmek,</li>
+            <li>Eksik ya da yanlışsa düzeltilmesini, şartları oluştuysa silinmesini veya yok edilmesini istemek ve bunun aktarılan kişilere bildirilmesini istemek,</li>
+            <li>Yalnızca otomatik sistemlerle yapılan analiz sonucu aleyhine çıkan bir sonuca itiraz etmek,</li>
+            <li>Kanuna aykırı işleme yüzünden zarara uğradıysan zararının giderilmesini istemek.</li>
+        </ul>
+        <p>Başvurunu hesabındaki e-posta adresinden <span th:replace="~{fragments/yasal :: alan(${satici.eposta}, 'e-posta')}"></span> adresine gönderebilirsin. En geç 30 gün içinde ücretsiz yanıtlanır. Yanıt seni tatmin etmezse Kişisel Verileri Koruma Kurulu'na şikâyette bulunabilirsin.</p>
+        <p th:replace="~{fragments/yasal :: surum}"></p>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: altBilgi}"></footer>
+    <nav th:replace="~{fragments/layout :: altMenu('')}"></nav>
+</body>
+</html>

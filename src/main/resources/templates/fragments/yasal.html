@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<!-- Yasal sayfaların ortak parçaları -->
+<body>
+
+<!-- Taslak uyarısı: gizli.properties içinde keepup.yasal.metinler-onayli=true olunca kaybolur -->
+<p class="pay-result wait" th:fragment="taslak" th:unless="${satici.metinlerOnayli}">⚠️ Taslak metin. Yayından önce bir hukukçuya kontrol ettirilmeli.</p>
+
+<!-- Boşsa ne doldurulacağını gösterir -->
+<span th:fragment="alan(deger, ad)" th:text="${#strings.isEmpty(deger)} ? ${'[DOLDURULACAK: ' + ad + ']'} : ${deger}"
+      th:classappend="${#strings.isEmpty(deger)} ? 'legal-missing'">değer</span>
+
+<table class="legal-table" th:fragment="saticiTablosu">
+    <tr><th scope="row">Ad soyad / Unvan</th><td><span th:replace="~{fragments/yasal :: alan(${satici.unvan}, 'ad soyad veya şirket unvanı')}"></span></td></tr>
+    <tr><th scope="row">Adres</th><td><span th:replace="~{fragments/yasal :: alan(${satici.adres}, 'merkez adresi')}"></span></td></tr>
+    <tr><th scope="row">E-posta</th><td><span th:replace="~{fragments/yasal :: alan(${satici.eposta}, 'e-posta')}"></span></td></tr>
+    <tr th:unless="${satici.metinlerOnayli and #strings.isEmpty(satici.telefon)}"><th scope="row">Telefon</th><td><span th:replace="~{fragments/yasal :: alan(${satici.telefon}, 'telefon')}"></span></td></tr>
+    <tr th:unless="${#strings.isEmpty(satici.vergiNo) and (satici.metinlerOnayli or !#strings.isEmpty(satici.mersis))}"><th scope="row">Vergi kimlik no</th><td><span th:replace="~{fragments/yasal :: alan(${satici.vergiNo}, 'vergi kimlik no')}"></span></td></tr>
+    <tr th:unless="${#strings.isEmpty(satici.mersis)}"><th scope="row">MERSİS no</th><td th:text="${satici.mersis}">MERSİS</td></tr>
+    <tr th:unless="${satici.metinlerOnayli and #strings.isEmpty(satici.kep)}"><th scope="row">KEP adresi</th><td><span th:replace="~{fragments/yasal :: alan(${satici.kep}, 'KEP adresi')}"></span></td></tr>
+    <tr th:unless="${#strings.isEmpty(satici.meslekOdasi)}"><th scope="row">Meslek odası</th><td th:text="${satici.meslekOdasi}">Oda</td></tr>
+</table>
+
+<p class="legal-version" th:fragment="surum">Son güncelleme: <span th:text="${satici.metinSurumu}">tarih</span></p>
+</body>
+</html>

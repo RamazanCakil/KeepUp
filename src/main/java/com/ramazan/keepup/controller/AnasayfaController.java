@@ -1,0 +1,157 @@
+package com.ramazan.keepup.controller;
+
+import com.ramazan.keepup.data_transfer.AktiviteOzetiYaniti;
+import com.ramazan.keepup.model.*;
+import com.ramazan.keepup.repository.AktiviteRepository;
+import com.ramazan.keepup.service.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import java.util.List;
+import java.util.Objects;
+
+@Controller
+@RequiredArgsConstructor
+public class AnasayfaController {
+
+    private final PostService postService;
+    private final RotaService rotaService;
+    private final GrupEtkinligiService grupEtkinligiService;
+    private final AktiviteService aktiviteService;
+    private final AuthService authService;
+    private final KullaniciService kullaniciService;
+    private final TakipService takipService;
+    private final AktiviteRepository aktiviteRepository;
+    private final PremiumService premiumService;
+    private final EngellemeService engellemeService;
+
+    /** Akış: herkesin paylaştığı aktiviteler (giriş gerekmez) */
+    @GetMapping({"/", "/feed"})
+    public String akis(@RequestParam(name = "tur", required = false) AktiviteTuru tur, Model model) {
+        Kullanici ben = authService.mevcutKullaniciVeyaNull();
+        List<Post> postlar = postService.getTureGorePostlar(tur, ben);
+        model.addAttribute("postlar", postlar);
+        model.addAttribute("yorumSayilari", postService.getYorumSayilari(postlar, ben));
+        model.addAttribute("begenilenIdler", postService.begenilenPostIdleri(ben));
+        model.addAttribute("aktiviteTurleri", AktiviteTuru.values());
+        model.addAttribute("seciliTur", tur);
+        if (ben != null) {
+            // "Aktiviteni paylaş" kutusu için henüz paylaşılmamış aktiviteler
+            model.addAttribute("paylasilmamisAktiviteler", aktiviteService.getKullaniciAktiviteleri(ben.getId()).stream()
+                    .filter(a -> !Boolean.TRUE.equals(a.getPostOlarakPaylasildi())).limit(5).toList());
+        }
+        model.addAttribute("aktifMenu", "feed");
+        return "index";
+    }
+
+    /** Eski "Hikayeler" sayfası akışla birleştirildi */
+    @GetMapping({"/stories", "/photos-stories"})
+    public String hikayeler() {
+        return "redirect:/feed";
+    }
+
+    @GetMapping("/posts/{id}")
+    public String postDetay(@PathVariable Long id, Model model) {
+        Kullanici ben = authService.mevcutKullaniciVeyaNull();
+        Post post = postService.getPostById(id, ben);
+        model.addAttribute("post", post);
+        model.addAttribute("yorumlar", postService.getYorumlar(post, ben));
+        model.addAttribute("begenildi", postService.begenilenPostIdleri(ben).contains(post.getId()));
+        model.addAttribute("sahibiMi", ben != null && post.getKullanici() != null && Objects.equals(post.getKullanici().getId(), ben.getId()));
+        model.addAttribute("aktifMenu", "feed");
+        return "post-detay";
+    }
+
+    /** Giriş yapan kullanıcının kendi profili */
+    @GetMapping("/profile")
+    public String profilim(@RequestParam(name = "sekme", required = false) String sekme, Model model) {
+        Kullanici ben = authService.kullaniciGerekli();
+        profiliDoldur(ben, ben, model);
+        model.addAttribute("sekme", sekme != null ? sekme : "activities");
+        model.addAttribute("aktifMenu", "profile");
+        return "profil";
+    }
+
+    /** Başka bir kullanıcının herkese açık profili */
+    @GetMapping("/users/{kullaniciAdi}")
+    public String kullaniciProfili(@PathVariable String kullaniciAdi, Model model) {
+        Kullanici ben = authService.mevcutKullaniciVeyaNull();
+        Kullanici kullanici = kullaniciService.getGorunurProfil(kullaniciService.getByKullaniciAdi(kullaniciAdi), ben);
+        if (ben != null && Objects.equals(ben.getId(), kullanici.getId())) {
+            return "redirect:/profile";
+        }
+        profiliDoldur(kullanici, ben, model);
+        model.addAttribute("sekme", "postlar");
+        model.addAttribute("aktifMenu", "");
+        return "profil";
+    }
+
+    private void profiliDoldur(Kullanici kullanici, Kullanici ben, Model model) {
+        boolean benMi = ben != null && Objects.equals(ben.getId(), kullanici.getId());
+        List<AktiviteOzetiYaniti> aktiviteler = aktiviteService.getKullaniciAktiviteleri(kullanici.getId());
+        // Engellediğim kişinin profili yalnızca engeli kaldırabilmem için açılır, içeriği gösterilmez
+        boolean engelledimMi = engellemeService.engelledimMi(ben, kullanici.getId());
+        List<GrupEtkinligi> etkinlikler = engelledimMi ? List.of() : grupEtkinligiService.getKullaniciEtkinlikleri(kullanici, ben);
+        Double toplamKm = aktiviteRepository.sumMesafeByKullaniciId(kullanici.getId());
+        Long toplamDakika = aktiviteRepository.sumSureDakikaByKullaniciId(kullanici.getId());
+
+        model.addAttribute("profilKullanicisi", kullanici);
+        model.addAttribute("benMi", benMi);
+        model.addAttribute("istatistikler", benMi && kullanici.isPremiumMu() ? premiumService.getIstatistikler(kullanici) : null);
+        model.addAttribute("rotalarim", benMi ? rotaService.getKullaniciRotalari(kullanici) : List.of());
+        model.addAttribute("engelledimMi", engelledimMi);
+        model.addAttribute("postlarim", engelledimMi ? List.of() : postService.getKullaniciPostlari(kullanici.getId()));
+        model.addAttribute("etkinliklerim", etkinlikler);
+        model.addAttribute("aktiviteler", benMi ? aktiviteler : List.of());
+        model.addAttribute("aktiviteSayisi", aktiviteler.size());
+        model.addAttribute("toplamKm", toplamKm != null ? Math.round(toplamKm * 10) / 10.0 : 0.0);
+        model.addAttribute("toplamSaat", toplamDakika != null ? Math.round(toplamDakika / 6.0) / 10.0 : 0.0);
+        model.addAttribute("takipciSayisi", takipService.getTakipciSayisi(kullanici.getId()));
+        model.addAttribute("takipEdilenSayisi", takipService.getTakipEdilenSayisi(kullanici.getId()));
+        model.addAttribute("takipEdiliyorMu", ben != null && !benMi && takipService.takipEdiyorMu(ben.getId(), kullanici.getId()));
+    }
+
+    @GetMapping("/login")
+    public String loginSayfasi() {
+        return authService.mevcutKullaniciVeyaNull() != null ? "redirect:/" : "login";
+    }
+
+    @GetMapping("/sifremi-unuttum")
+    public String sifremiUnuttumSayfasi() {
+        return "sifremi-unuttum";
+    }
+
+    /** Bağlantıdaki anahtar # işaretinden sonradır: sunucuya ve kayıtlarına gitmez, sayfadaki JS okur. */
+    @GetMapping("/sifre-yenile")
+    public String sifreYenileSayfasi() {
+        return "sifre-yenile";
+    }
+
+    @GetMapping("/register")
+    public String kayitSayfasi() {
+        return authService.mevcutKullaniciVeyaNull() != null ? "redirect:/" : "kayit";
+    }
+
+    /** Aktivite geçmişi profil sayfasının bir sekmesidir */
+    @GetMapping("/activity-history")
+    public String aktiviteGecmisi() {
+        return "redirect:/profile?sekme=activities";
+    }
+
+    /** Tamamlanan bir aktiviteyi fotoğraf + rota ile akışta paylaşma sayfası */
+    @GetMapping("/activities/{id}/share")
+    public String aktivitePaylasSayfasi(@PathVariable Long id, Model model) {
+        Kullanici ben = authService.kullaniciGerekli();
+        Aktivite aktivite = aktiviteService.getSahipOlunanAktivite(id, ben);
+        if (Boolean.TRUE.equals(aktivite.getPostOlarakPaylasildi()) && aktivite.getPost() != null) {
+            return "redirect:/posts/" + aktivite.getPost().getId();
+        }
+        model.addAttribute("aktivite", aktiviteService.ozeteDonustur(aktivite));
+        model.addAttribute("aktifMenu", "profile");
+        return "aktivite-paylas";
+    }
+}

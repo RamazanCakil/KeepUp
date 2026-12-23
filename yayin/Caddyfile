@@ -1,0 +1,14 @@
+# /etc/caddy/Caddyfile
+# ALANADIN.com yerine kendi alan adını yaz. Caddy HTTPS sertifikasını kendisi alır ve yeniler.
+
+ALANADIN.com {
+	encode gzip
+	request_body {
+		max_size 12MB
+	}
+	reverse_proxy 127.0.0.1:8080
+}
+
+www.ALANADIN.com {
+	redir https://ALANADIN.com{uri} permanent
+}

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Yeni Şifre Belirle - KeepUp</title>
+    <link rel="stylesheet" th:href="@{/css/stil.css}" href="/css/stil.css">
+    <style>
+        body { background: linear-gradient(135deg, #0f4c2a 0%, #1a7a3f 50%, #2d9b5a 100%); min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+        .auth-container { background: white; border-radius: 24px; padding: 48px 40px; width: 100%; max-width: 440px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+        .auth-brand { text-align: center; margin-bottom: 32px; }
+        .auth-brand .logo { font-size: 48px; display: block; margin-bottom: 8px; }
+        .auth-brand h1 { font-size: 28px; font-weight: 800; color: #0f4c2a; margin: 0; }
+        .auth-brand p { color: #64748b; font-size: 14px; margin: 4px 0 0; }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 8px; }
+        .form-group input { width: 100%; padding: 14px 16px; border: 2px solid #e2e8f0; border-radius: 12px; font-size: 15px; font-family: inherit; outline: none; transition: border-color 0.2s; box-sizing: border-box; }
+        .form-group input:focus { border-color: #2d9b5a; }
+        .btn-auth { width: 100%; padding: 16px; background: linear-gradient(135deg, #0f4c2a, #2d9b5a); color: white; border: none; border-radius: 14px; font-size: 16px; font-weight: 700; cursor: pointer; font-family: inherit; transition: transform 0.2s; margin-top: 8px; }
+        .btn-auth:hover { transform: translateY(-1px); }
+        .error-msg { background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; padding: 12px 16px; border-radius: 10px; font-size: 13px; margin-bottom: 16px; display: none; }
+        .success-msg { background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; padding: 12px 16px; border-radius: 10px; font-size: 13px; margin-bottom: 16px; display: none; }
+    </style>
+</head>
+<body>
+    <div class="auth-container">
+        <div class="auth-brand">
+            <span class="logo">⛰️</span>
+            <h1>Yeni Şifre Belirle</h1>
+            <p>En az 8 karakter kullan</p>
+        </div>
+
+        <div id="errorMsg" class="error-msg" role="alert"></div>
+        <div id="successMsg" class="success-msg" role="status"></div>
+
+        <form id="form">
+            <div class="form-group">
+                <label for="password">Yeni şifre</label>
+                <input type="password" id="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+            </div>
+            <div class="form-group">
+                <label for="passwordConfirm">Yeni şifre (tekrar)</label>
+                <input type="password" id="passwordConfirm" autocomplete="new-password" maxlength="72" required>
+            </div>
+            <button type="submit" class="btn-auth">Şifremi Değiştir</button>
+        </form>
+
+        <p style="text-align:center;margin-top:18px;"><a href="/login" style="color:#64748b;font-size:13px;">Giriş sayfasına git →</a></p>
+    </div>
+
+    <script>
+        const form = document.getElementById('form'), buton = form.querySelector('.btn-auth');
+        function goster(id, mesaj) {
+            for (const oge of document.querySelectorAll('.error-msg, .success-msg')) oge.style.display = 'none';
+            const oge = document.getElementById(id);
+            oge.textContent = mesaj;
+            oge.style.display = 'block';
+        }
+        async function gonder(adres, govde) {
+            buton.disabled = true;
+            try {
+                const yanit = await fetch(adres, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(govde) });
+                const veri = await yanit.json().catch(() => ({}));
+                const oldu = yanit.ok && veri.basarili;
+                goster(oldu ? 'successMsg' : 'errorMsg', veri.mesaj || 'İşlem başarısız oldu. Tekrar dene.');
+                if (oldu) form.style.display = 'none';
+            } catch (hata) {
+                goster('errorMsg', 'Sunucuya bağlanılamadı. Lütfen tekrar deneyin.');
+            } finally {
+                buton.disabled = false;
+            }
+        }
+        const anahtar = decodeURIComponent(location.hash.slice(1));
+        if (!anahtar) {
+            form.style.display = 'none';
+            goster('errorMsg', 'Bağlantı eksik. E-postadaki bağlantıyı yeniden aç ya da giriş sayfasındaki "Şifremi unuttum" ile yenisini iste.');
+        }
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const yeniSifre = document.getElementById('password').value;
+            if (yeniSifre !== document.getElementById('passwordConfirm').value) {
+                goster('errorMsg', 'Şifreler birbiriyle eşleşmiyor.');
+                return;
+            }
+            gonder('/api/auth/sifre-yenile', { token: anahtar, yeniSifre });
+        });
+    </script>
+</body>
+</html>

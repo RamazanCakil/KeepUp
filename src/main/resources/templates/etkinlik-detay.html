@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: bas(${etkinlik.baslik}, true)}"></head>
+<body class="event-detail-page">
+
+    <header th:replace="~{fragments/layout :: ust('routes')}"></header>
+
+    <main class="feed-main event-detail-layout">
+        <div class="event-header-banner">
+            <div class="banner-top-row">
+                <a th:href="@{/routes}" class="back-pill-btn">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"></path></svg>
+                    <span>Rotalar</span>
+                </a>
+                <span class="activity-type-badge" th:text="${etkinlik.aktiviteTuru.emoji + ' ' + etkinlik.aktiviteTuru.gorunenAd}">🏃‍♂️ Koşu</span>
+                <th:block th:if="${!organizatorMu && etkinlik.organizator != null}"><button th:replace="~{fragments/layout :: icerikMenusu('ETKINLIK', ${etkinlik.id}, ${etkinlik.organizator.id}, ${etkinlik.organizatorAdSoyad})}"></button></th:block>
+            </div>
+            <h1 class="banner-title" th:text="${etkinlik.baslik}">Rota</h1>
+            <p class="banner-subtitle">
+                <span class="status-badge" th:classappend="${'status-' + etkinlik.durum.name().toLowerCase()}" th:text="${etkinlik.durum.gorunenAd}">Planlandı</span>
+                <span th:if="${etkinlik.durum.name() == 'PLANNED'}" id="countdown" th:attr="data-start=${etkinlik.baslangicZamani}"></span>
+            </p>
+        </div>
+
+        <div class="event-content-container">
+            <div class="event-map-wrapper">
+                <div class="event-detail-map" data-route-map="interactive" th:attr="data-coords=${rota.rotaKoordinatlariJson}"></div>
+                <div class="map-floating-overlay">
+                    <span class="map-metric" th:text="${rota.mesafeKm + ' km'}">12.4 km</span>
+                    <span class="map-metric" th:text="${'~' + rota.tahminiDakika + ' dk'}">65 dk</span>
+                    <span class="map-metric" th:if="${rota.yukseklikKazanci != null && rota.yukseklikKazanci > 0}" th:text="${'+' + rota.yukseklikKazanci + ' m'}">+180 m</span>
+                </div>
+            </div>
+
+            <div class="event-bottom-sheet">
+                <div class="event-key-metrics-grid">
+                    <div class="key-metric-item">
+                        <span class="k-label">Tarih</span>
+                        <strong class="k-val" th:text="${#temporals.format(etkinlik.etkinlikTarihi, 'dd MMM yyyy')}">12 Haz</strong>
+                    </div>
+                    <div class="key-metric-item">
+                        <span class="k-label">Saat</span>
+                        <strong class="k-val" th:text="${#temporals.format(etkinlik.etkinlikSaati, 'HH:mm')}">09:00</strong>
+                    </div>
+                    <div class="key-metric-item">
+                        <span class="k-label">Zorluk</span>
+                        <strong class="k-val highlight-diff" th:text="${etkinlik.zorluk}">Orta</strong>
+                    </div>
+                    <div class="key-metric-item">
+                        <span class="k-label">Mesafe</span>
+                        <strong class="k-val" th:text="${rota.mesafeKm + ' km'}">12.4 km</strong>
+                    </div>
+                </div>
+
+                <div class="event-meeting-box">
+                    <div class="m-icon">📍</div>
+                    <div class="m-content">
+                        <span class="m-title">Yer / Buluşma Noktası</span>
+                        <strong class="m-place" th:text="${etkinlik.bulusmaNoktasi}">Buluşma</strong>
+                        <span class="m-sub" th:if="${rota.bitisKonumAdi != null}" th:text="${'Bitiş: ' + rota.bitisKonumAdi}">Bitiş</span>
+                    </div>
+                </div>
+
+                <div class="event-description-block" th:if="${etkinlik.uzunAciklama != null && !etkinlik.uzunAciklama.isBlank()}">
+                    <h3 class="desc-heading">Açıklama</h3>
+                    <p class="desc-text" th:text="${etkinlik.uzunAciklama}">Açıklama</p>
+                </div>
+
+                <div class="event-participants-block">
+                    <div class="part-header">
+                        <h4>Katılımcılar (<span th:text="${etkinlik.katilimciSayisi}">4</span>)</h4>
+                        <span class="chat-ready-pill">💬 Katılanlar grup sohbetinde</span>
+                    </div>
+                    <div class="participants-avatar-list">
+                        <a class="part-item" th:each="p : ${etkinlik.katilimcilar}" th:href="@{'/users/' + ${#strings.replace(p.kullaniciAdi, '@', '')}}">
+                            <img th:replace="~{fragments/layout :: avatar(${p.avatarUrl}, ${p.adSoyad}, 'part-avatar')}">
+                            <div class="part-details">
+                                <span class="p-name" th:text="${p.adSoyad}">İsim</span>
+                                <span class="p-handle" th:text="${etkinlik.organizator != null && p.kullaniciId == etkinlik.organizator.id} ? 'Organizatör' : ${p.etiket}">@kullanici</span>
+                            </div>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- EYLEMLER: duruma göre -->
+                <div class="event-cta-block">
+                    <th:block th:if="${etkinlik.durum.name() == 'COMPLETED'}">
+                        <div class="cta-info">🏁 Bu etkinlik tamamlandı.</div>
+                        <a th:if="${katilimciMi}" th:href="@{'/chat/' + ${etkinlik.id}}" class="btn-go-to-chat">💬 Grup Sohbeti</a>
+                        <a th:if="${bitirdiMi}" th:href="@{/profile(sekme='activities')}" class="btn-secondary-outline">Aktivite geçmişimde gör</a>
+                    </th:block>
+
+                    <th:block th:if="${etkinlik.durum.name() != 'COMPLETED'}">
+                        <!-- Giriş yapmamış -->
+                        <a th:if="${mevcutKullanici == null}" class="btn-join-group-gradient"
+                           th:href="@{/login(redirect=${'/events/' + etkinlik.id})}">Giriş yap ve gruba katıl</a>
+
+                        <!-- Giriş yapmış, katılmamış -->
+                        <button th:if="${mevcutKullanici != null && !katilimciMi}" class="btn-join-group-gradient" id="joinGroupBtn"
+                                th:onclick="|grupEtkinligineKatil(${etkinlik.id})|">
+                            <span id="joinBtnText">Gruba Katıl</span>
+                        </button>
+
+                        <!-- Katılımcı -->
+                        <th:block th:if="${katilimciMi}">
+                            <a th:if="${etkinlik.durum.name() == 'ACTIVE' && !bitirdiMi}" th:href="@{'/live/' + ${etkinlik.id}}" class="btn-join-group-gradient btn-live">
+                                🔴 Canlı Takibe Katıl
+                            </a>
+                            <div class="cta-info" th:if="${bitirdiMi}">✅ Bu rotayı tamamladın, aktivite geçmişine kaydedildi.</div>
+                            <a th:href="@{'/chat/' + ${etkinlik.id}}" class="btn-go-to-chat">💬 Grup Sohbetine Git</a>
+                            <button th:if="${organizatorMu && etkinlik.durum.name() == 'PLANNED'}" class="btn-secondary-outline"
+                                    th:onclick="|simdiBaslat(${etkinlik.id})|">▶️ Şimdi Başlat (organizatör)</button>
+                            <button th:if="${!organizatorMu}" class="btn-leave-event-secondary"
+                                    th:onclick="|grupEtkinligindenAyril(${etkinlik.id})|">Gruptan Ayrıl</button>
+                        </th:block>
+
+                        <p class="join-hint" th:if="${etkinlik.durum.name() == 'PLANNED' && !katilimciMi}">
+                            Katıldığında grup sohbetine eklenirsin. Etkinlik saati gelince canlı takip otomatik başlar.
+                        </p>
+                        <p class="join-hint" th:if="${etkinlik.durum.name() == 'PLANNED' && katilimciMi}">
+                            Gruptasın. Etkinlik saati gelince canlı takip otomatik başlar.
+                        </p>
+                    </th:block>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: altBilgi}"></footer>
+    <nav th:replace="~{fragments/layout :: altMenu('routes')}"></nav>
+
+    <script>
+        async function grupEtkinligineKatil(etkinlikId) {
+            if (!KeepUp.girisGerekli()) return;
+            const buton = document.getElementById('joinGroupBtn');
+            buton.disabled = true;
+            document.getElementById('joinBtnText').textContent = 'Katılınıyor...';
+            try {
+                const yanit = await KeepUp.api(`/api/events/${etkinlikId}/join`, { method: 'POST' });
+                window.location.href = yanit.chatUrl || `/chat/${etkinlikId}`;
+            } catch (e) {
+                KeepUp.bildirim(e.message, 'error');
+                buton.disabled = false;
+                document.getElementById('joinBtnText').textContent = 'Gruba Katıl';
+            }
+        }
+
+        async function grupEtkinligindenAyril(etkinlikId) {
+            if (!confirm('Bu rotadan ve grup sohbetinden ayrılmak istediğine emin misin?')) return;
+            try {
+                await KeepUp.api(`/api/events/${etkinlikId}/leave`, { method: 'POST' });
+                window.location.reload();
+            } catch (e) {
+                KeepUp.bildirim(e.message, 'error');
+            }
+        }
+
+        async function simdiBaslat(etkinlikId) {
+            if (!confirm('Etkinlik şimdi başlatılsın mı? Tüm katılımcılar için canlı takip açılır.')) return;
+            try {
+                await KeepUp.api(`/api/events/${etkinlikId}/start`, { method: 'POST' });
+                window.location.href = `/live/${etkinlikId}`;
+            } catch (e) {
+                KeepUp.bildirim(e.message, 'error');
+            }
+        }
+
+        // Geri sayım; saat gelince sayfayı yenile (durum ACTIVE olur)
+        (function () {
+            const oge = document.getElementById('countdown');
+            if (!oge || !oge.dataset.start) return;
+            const baslangic = new Date(oge.dataset.start);
+            const saniyeSay = () => {
+                const kalanSn = Math.floor((baslangic - Date.now()) / 1000);
+                if (kalanSn <= 0) { oge.textContent = ' • Başlıyor...'; setTimeout(() => location.reload(), 4000); return; }
+                const d = Math.floor(kalanSn / 86400), h = Math.floor((kalanSn % 86400) / 3600), m = Math.floor((kalanSn % 3600) / 60), s = kalanSn % 60;
+                oge.textContent = ' • Başlamasına ' + (d > 0 ? `${d} gün ${h} sa` : h > 0 ? `${h} sa ${m} dk` : `${m} dk ${s} sn`);
+                setTimeout(saniyeSay, 1000);
+            };
+            saniyeSay();
+        })();
+
+        if (new URLSearchParams(location.search).get('shared')) {
+            KeepUp.bildirim('Rotan paylaşıldı! Katılanlar grup sohbetine eklenecek.');
+        }
+    </script>
+</body>
+</html>

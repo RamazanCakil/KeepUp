@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: bas(${'Canlı: ' + etkinlik.baslik}, true)}"></head>
+<body class="live-page">
+
+    <!-- ÜST ÇUBUK -->
+    <div class="live-topbar">
+        <a th:href="@{'/events/' + ${etkinlik.id}}" class="live-back" title="Rota detayına dön">←</a>
+        <div class="live-badge" id="liveBadge">
+            <div class="live-dot"></div>
+            <span class="live-label" id="liveLabel">CANLI</span>
+        </div>
+        <div class="event-title-bar" th:text="${etkinlik.baslik}">Aktivite</div>
+        <button class="btn-finish-sm" id="finishBtn" onclick="bitisiOnayla()" disabled>Bitir 🏁</button>
+    </div>
+
+    <!-- HARİTA -->
+    <div class="live-map-wrap">
+        <div id="liveMap"></div>
+
+        <a class="btn-open-chat" th:href="@{'/chat/' + ${etkinlik.id}}" target="_blank" title="Grup sohbetini yeni sekmede aç">💬</a>
+
+        <div class="live-progress" id="progressBox">
+            <div class="live-progress-bar"><div id="progressFill"></div></div>
+            <div class="live-progress-text"><span id="progressText">%0</span> • Bitişe <strong id="remainingText">-</strong></div>
+        </div>
+
+        <!-- BEKLEME / BAŞLATMA KATMANI -->
+        <div class="live-overlay" id="overlay">
+            <div class="live-overlay-card">
+                <div id="ovWaiting" style="display:none">
+                    <div class="ov-icon">⏳</div>
+                    <h2>Aktivite henüz başlamadı</h2>
+                    <p>Başlangıç: <strong th:text="${#temporals.format(etkinlik.baslangicZamani, 'dd MMMM HH:mm')}">09:00</strong></p>
+                    <p class="ov-countdown" id="countdown">--</p>
+                    <p class="ov-hint">Saat geldiğinde canlı takip <strong>otomatik</strong> açılır. Bu sayfayı açık bırakabilirsin.</p>
+                    <button th:if="${organizatorMu}" class="ov-btn" onclick="simdiBaslat()">▶️ Şimdi Başlat (organizatör)</button>
+                </div>
+                <div id="ovReady" style="display:none">
+                    <div class="ov-icon">🚀</div>
+                    <h2>Aktivite başladı!</h2>
+                    <p>Takibi başlattığında konumun gruptaki herkese canlı olarak görünür; mesafe, hız ve süren hesaplanır.</p>
+                    <button class="ov-btn" onclick="takibiBaslat(false)">📍 GPS ile Takibi Başlat</button>
+                    <button th:if="${simulasyonAcik}" class="ov-btn ov-btn-ghost" onclick="takibiBaslat(true)">🧪 Test: Rota üzerinde simülasyon (10× hızlı)</button>
+                    <p class="ov-hint">Bitiş noktasına ulaştığında aktivite otomatik tamamlanır ve geçmişine kaydedilir.</p>
+                </div>
+                <div id="ovDone" style="display:none">
+                    <div class="ov-icon">✅</div>
+                    <h2>Bu rotayı tamamladın</h2>
+                    <p>Aktiviten geçmişine kaydedildi.</p>
+                    <a class="ov-btn" th:href="@{/profile(sekme='activities')}">Aktivite geçmişime git</a>
+                </div>
+                <div id="ovClosed" style="display:none">
+                    <div class="ov-icon">🏁</div>
+                    <h2>Etkinlik tamamlandı</h2>
+                    <a class="ov-btn" th:href="@{'/events/' + ${etkinlik.id}}">Rota detayına dön</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- METRİKLER -->
+    <div class="live-metrics-panel">
+        <div class="metrics-row">
+            <div class="metric-box"><div class="metric-value" id="mDistance">0.00</div><div class="metric-label">KM</div></div>
+            <div class="metric-box"><div class="metric-value" id="mTime">00:00</div><div class="metric-label">SÜRE</div></div>
+            <div class="metric-box"><div class="metric-value" id="mSpeed">0.0</div><div class="metric-label">ANLIK KM/SA</div></div>
+            <div class="metric-box"><div class="metric-value" id="mAvg">0.0</div><div class="metric-label">ORT. KM/SA</div></div>
+        </div>
+        <div class="metrics-row metrics-row-2">
+            <div class="metric-box"><div class="metric-value c-amber" id="mPace">--:--</div><div class="metric-label">TEMPO /KM</div></div>
+            <div class="metric-box"><div class="metric-value c-rose" id="mMax">0.0</div><div class="metric-label">MAKS KM/SA</div></div>
+            <div class="metric-box"><div class="metric-value c-indigo" id="mElev">0</div><div class="metric-label">YÜKSELTİ M</div></div>
+            <div class="metric-box"><div class="metric-value c-cyan" id="mGps">-</div><div class="metric-label">GPS</div></div>
+        </div>
+        <div class="live-participants" id="participantsList"></div>
+    </div>
+
+    <!-- BİTİŞ MODALI -->
+    <div class="finish-modal" id="finishModal">
+        <div class="finish-card">
+            <span class="finish-icon" id="finishIcon">🏁</span>
+            <div class="finish-title" id="finishTitle">Rota tamamlandı!</div>
+            <div class="finish-sub">Aktiviten otomatik olarak aktivite geçmişine kaydedildi.</div>
+            <div class="finish-stats">
+                <div class="finish-stat"><div class="finish-stat-val" id="fDistance">0 km</div><div class="finish-stat-lbl">Mesafe</div></div>
+                <div class="finish-stat"><div class="finish-stat-val" id="fTime">00:00</div><div class="finish-stat-lbl">Süre</div></div>
+                <div class="finish-stat"><div class="finish-stat-val" id="fAvg">0</div><div class="finish-stat-lbl">Ort. Hız</div></div>
+                <div class="finish-stat"><div class="finish-stat-val" id="fPace">-</div><div class="finish-stat-lbl">Tempo</div></div>
+            </div>
+            <a class="btn-share-post" id="shareLink" href="#">📸 Fotoğraf ekle & akışta paylaş</a>
+            <a class="btn-save-only" th:href="@{/profile(sekme='activities')}">Aktivite geçmişime git</a>
+        </div>
+    </div>
+
+    <script th:inline="javascript">
+        const ETKINLIK_ID = /*[[${etkinlik.id}]]*/ 0;
+        const BASLANGIC_DURUMU = /*[[${etkinlik.durum.name()}]]*/ 'PLANNED';
+        const BASLANGIC_ZAMANI = /*[[${etkinlik.baslangicZamani != null ? etkinlik.baslangicZamani.toString() : null}]]*/ null;
+        const BITIRDI_MI = /*[[${bitirdiMi}]]*/ false;
+        const ROTA = KeepUp.koordinatlariAyristir(/*[[${rota.rotaKoordinatlariJson}]]*/ '[]');
+        const AKTIVITE_TURU = /*[[${etkinlik.aktiviteTuru.name()}]]*/ 'RUNNING';
+        const KATILIMCILAR = [
+            /*[# th:each="p : ${etkinlik.katilimcilar}"]*/
+            { kullaniciId: /*[[${p.kullaniciId}]]*/ 0, adSoyad: /*[[${p.adSoyad}]]*/ '', avatarUrl: /*[[${p.avatarUrl}]]*/ null },
+            /*[/]*/
+        ];
+
+        const SIMULASYON_ACIK = /*[[${simulasyonAcik}]]*/ false;
+        const BITIS_YARICAPI_KM = 0.04;   // bitişe 40 m yaklaşınca tamamlandı
+        const SIM_CARPANI = 10;           // simülasyon hız çarpanı
+        const SIM_HIZ_KMSA = { RUNNING: 10, CYCLING: 20, HIKING: 4.5, WALKING: 5 }[AKTIVITE_TURU] || 8;
+
+        // ---- Rota ön hesap (ilerleme yüzdesi için kümülatif mesafe) ----
+        const kumulatif = [0];
+        for (let i = 1; i < ROTA.length; i++) kumulatif.push(kumulatif[i - 1] + KeepUp.haversineKm(ROTA[i - 1], ROTA[i]));
+        const ROTA_KM = kumulatif[kumulatif.length - 1] || 0;
+        const BITIS = ROTA.length ? ROTA[ROTA.length - 1] : null;
+
+        // ---- Harita ----
+        const harita = L.map('liveMap', { zoomControl: false }).setView(ROTA[0] || [41.0082, 28.9784], 15);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(harita);
+        L.control.zoom({ position: 'bottomright' }).addTo(harita);
+        if (ROTA.length > 1) {
+            const planlanan = L.polyline(ROTA, { color: '#0284c7', weight: 5, opacity: 0.55, dashArray: '8,8' }).addTo(harita);
+            L.circleMarker(ROTA[0], { radius: 8, color: '#fff', weight: 3, fillColor: '#10b981', fillOpacity: 1 }).addTo(harita).bindTooltip('Başlangıç');
+            L.marker(BITIS, { icon: L.divIcon({ className: '', html: '<div class="finish-flag">🏁</div>', iconSize: [28, 28], iconAnchor: [6, 26] }) })
+                .addTo(harita).bindTooltip('Bitiş');
+            harita.fitBounds(planlanan.getBounds(), { padding: [30, 30] });
+        }
+
+        const isaretciIkonu = (renk, etiket) => L.divIcon({
+            className: '',
+            html: `<div class="runner-dot" style="background:${renk}"></div><div class="runner-label">${KeepUp.htmlKacis(etiket)}</div>`,
+            iconSize: [20, 20], iconAnchor: [10, 10]
+        });
+        let benimIsaretcim = null, benimCizgim = null;
+        const digerleri = {};   // userId -> { marker, data }
+
+        // ---- Durum ----
+        let durum = BASLANGIC_DURUMU;
+        let takipte = false, simulasyon = false, bitti = BITIRDI_MI, bitiriliyor = false;
+        let baslangicMs = 0, izlemeId = null, simZamanlayici = null, sayacZamanlayici = null;
+        let iz = [], mesafeKm = 0, maksKmSa = 0, anlikKmSa = 0, sonKonum = null, sonKonumZamani = 0;
+        let yukseklikKazanci = 0, sonRakim = null, enIyiSegment = 0, enIyiIlerlemeKm = 0, sonGonderim = 0, ekranKilidi = null;
+
+        const $ = id => document.getElementById(id);
+        const gecenSaniye = () => takipte ? ((Date.now() - baslangicMs) / 1000) * (simulasyon ? SIM_CARPANI : 1) : 0;
+
+        function katmanGoster(hangisi) {
+            ['ovWaiting', 'ovReady', 'ovDone', 'ovClosed'].forEach(id => $(id).style.display = id === hangisi ? 'block' : 'none');
+            $('overlay').style.display = hangisi ? 'flex' : 'none';
+        }
+
+        function durumuUygula() {
+            $('liveLabel').textContent = durum === 'ACTIVE' ? 'CANLI' : durum === 'PLANNED' ? 'BEKLİYOR' : 'BİTTİ';
+            $('liveBadge').classList.toggle('is-waiting', durum !== 'ACTIVE');
+            if (bitti) return katmanGoster('ovDone');
+            if (takipte) return katmanGoster(null);
+            if (durum === 'PLANNED') return katmanGoster('ovWaiting');
+            if (durum === 'ACTIVE') return katmanGoster('ovReady');
+            katmanGoster('ovClosed');
+        }
+
+        // ---- Geri sayım + durum sorgusu (saat gelince otomatik başlar) ----
+        function geriSayim() {
+            if (!BASLANGIC_ZAMANI) return;
+            const kalanSn = Math.floor((new Date(BASLANGIC_ZAMANI) - Date.now()) / 1000);
+            $('countdown').textContent = kalanSn > 0 ? KeepUp.sureyiBicimlendir(kalanSn) : 'Başlıyor...';
+        }
+        async function durumuYokla() {
+            try {
+                const s = await KeepUp.api(`/api/events/${ETKINLIK_ID}/status`);
+                if (s.bitirdiMi && !bitti && !bitiriliyor) { bitti = true; }
+                if (s.durum !== durum) { durum = s.durum; durumuUygula(); }
+            } catch (e) { /* tekrar denenecek */ }
+        }
+        setInterval(geriSayim, 1000); geriSayim();
+        setInterval(durumuYokla, 5000);
+
+        async function simdiBaslat() {
+            try {
+                await KeepUp.api(`/api/events/${ETKINLIK_ID}/start`, { method: 'POST' });
+                durum = 'ACTIVE'; durumuUygula();
+            } catch (e) { KeepUp.bildirim(e.message, 'error'); }
+        }
+
+        // ---- Takip ----
+        // Gerçek konum alınamadı ve simülasyon kapalı: takibi durdur, başlatma ekranına dön
+        function takibiIptalEt(mesaj) {
+            if (izlemeId !== null) { navigator.geolocation.clearWatch(izlemeId); izlemeId = null; }
+            clearInterval(sayacZamanlayici);
+            if (ekranKilidi) { ekranKilidi.release().catch(() => {}); ekranKilidi = null; }
+            takipte = false;
+            $('finishBtn').disabled = true;
+            KeepUp.bildirim(mesaj, 'error');
+            durumuUygula();
+        }
+
+        function takibiBaslat(simMi) {
+            simulasyon = simMi;
+            takipte = true;
+            baslangicMs = Date.now();
+            $('finishBtn').disabled = false;
+            durumuUygula();
+            if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => ekranKilidi = l).catch(() => {});
+            sayacZamanlayici = setInterval(metrikleriGoster, 1000);
+
+            if (!simMi && !SIMULASYON_ACIK && !('geolocation' in navigator)) return takibiIptalEt('Bu cihazda konum özelliği yok.');
+            if (simMi || !('geolocation' in navigator)) {
+                if (!simMi) KeepUp.bildirim('GPS bulunamadı, simülasyon başlatıldı.', 'error');
+                simulasyon = true;
+                simulasyonuBaslat();
+                $('mGps').textContent = 'SİM';
+                return;
+            }
+            izlemeId = navigator.geolocation.watchPosition(
+                p => konumAlindi(p.coords.latitude, p.coords.longitude, p.coords.speed, p.coords.altitude, p.coords.accuracy),
+                hata => {
+                    if (!SIMULASYON_ACIK) {
+                        // İzin varsa ve takip sürüyorsa kısa sinyal kaybında bekle
+                        if (hata.code !== hata.PERMISSION_DENIED) { $('mGps').textContent = 'aranıyor'; return; }
+                        if (iz.length) { KeepUp.bildirim('Konum izni kapandı. Aktiviteni "Bitir" ile kaydedebilirsin.', 'error'); return; }
+                        return takibiIptalEt('Konum izni verilmedi. Tarayıcı ayarlarından izin verip tekrar dene.');
+                    }
+                    KeepUp.bildirim('Konum izni alınamadı: ' + hata.message + '. Simülasyona geçiliyor.', 'error');
+                    simulasyon = true; baslangicMs = Date.now(); simulasyonuBaslat();
+                    $('mGps').textContent = 'SİM';
+                },
+                { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
+            );
+        }
+
+        function simulasyonuBaslat() {
+            if (ROTA.length < 2) return;
+            let segment = 0, ilerlenen = 0;          // rota üzerindeki konum
+            const adimSaniye = 1;               // gerçek zamanda 1 sn'de bir
+            konumAlindi(ROTA[0][0], ROTA[0][1], 0, null, 5);
+            simZamanlayici = setInterval(() => {
+                let hareket = (SIM_HIZ_KMSA * (0.85 + Math.random() * 0.3)) / 3600 * adimSaniye * SIM_CARPANI; // km
+                while (hareket > 0 && segment < ROTA.length - 1) {
+                    const segmentUzunlugu = KeepUp.haversineKm(ROTA[segment], ROTA[segment + 1]);
+                    if (ilerlenen + hareket < segmentUzunlugu) { ilerlenen += hareket; hareket = 0; }
+                    else { hareket -= (segmentUzunlugu - ilerlenen); segment++; ilerlenen = 0; }
+                }
+                let nokta;
+                if (segment >= ROTA.length - 1) { nokta = BITIS; clearInterval(simZamanlayici); }
+                else {
+                    const a = ROTA[segment], b = ROTA[segment + 1];
+                    const segmentUzunlugu = KeepUp.haversineKm(a, b) || 1;
+                    const t = ilerlenen / segmentUzunlugu;
+                    nokta = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+                }
+                konumAlindi(nokta[0], nokta[1], null, null, 5);
+            }, adimSaniye * 1000);
+        }
+
+        function konumAlindi(lat, lng, hizMs, rakim, dogruluk) {
+            if (!takipte || bitti) return;
+            const simdi = gecenSaniye();
+            const konum = [lat, lng];
+            if (dogruluk != null) $('mGps').textContent = simulasyon ? 'SİM' : `±${Math.round(dogruluk)}m`;
+            if (!simulasyon && dogruluk != null && dogruluk > 60) return; // çok kötü sinyal: yoksay
+
+            if (sonKonum) {
+                const d = KeepUp.haversineKm(sonKonum, konum);
+                const dt = Math.max(0.5, simdi - sonKonumZamani);
+                if (d < 0.003 && !simulasyon) { anlikKmSa = 0; return; } // 3 m altı titreşim
+                const kmSa = hizMs != null && hizMs >= 0 && !simulasyon ? hizMs * 3.6 : d / (dt / 3600);
+                if (kmSa > 80) return; // GPS sıçraması
+                mesafeKm += d;
+                anlikKmSa = kmSa;
+                maksKmSa = Math.max(maksKmSa, kmSa);
+            }
+            if (rakim != null) {
+                if (sonRakim != null && rakim - sonRakim > 1) yukseklikKazanci += rakim - sonRakim;
+                sonRakim = rakim;
+            }
+            sonKonum = konum; sonKonumZamani = simdi;
+            iz.push([Number(lat.toFixed(6)), Number(lng.toFixed(6))]);
+
+            if (!benimIsaretcim) {
+                benimIsaretcim = L.marker(konum, { icon: isaretciIkonu('#10b981', 'Sen'), zIndexOffset: 1000 }).addTo(harita);
+                benimCizgim = L.polyline(iz, { color: '#10b981', weight: 5 }).addTo(harita);
+            } else {
+                benimIsaretcim.setLatLng(konum);
+                benimCizgim.setLatLngs(iz);
+            }
+            harita.panTo(konum, { animate: true });
+
+            ilerlemeyiGuncelle(konum);
+            metrikleriGoster();
+            konumGonder(lat, lng, rakim);
+            otomatikBitisKontrol(konum);
+        }
+
+        // Konumu rota segmentlerine izdüşürerek rotada ne kadar ilerlendiğini bulur (geri gitmez)
+        function ilerlemeyiGuncelle(konum) {
+            if (ROTA.length < 2) return;
+            const ilk = Math.max(0, enIyiSegment - 3), son = Math.min(ROTA.length - 2, enIyiSegment + 80);
+            const kx = 111.32 * Math.cos(konum[0] * Math.PI / 180), ky = 110.57;
+            let enIyiMesafe = Infinity, ilerlenen = enIyiIlerlemeKm, segment = enIyiSegment;
+            for (let i = ilk; i <= son; i++) {
+                const a = ROTA[i], b = ROTA[i + 1];
+                const bx = (b[1] - a[1]) * kx, by = (b[0] - a[0]) * ky;
+                const px = (konum[1] - a[1]) * kx, py = (konum[0] - a[0]) * ky;
+                const len2 = bx * bx + by * by;
+                const t = len2 > 0 ? Math.max(0, Math.min(1, (px * bx + py * by) / len2)) : 0;
+                const d = Math.hypot(px - t * bx, py - t * by);
+                if (d < enIyiMesafe) { enIyiMesafe = d; segment = i; ilerlenen = kumulatif[i] + t * (kumulatif[i + 1] - kumulatif[i]); }
+            }
+            if (enIyiMesafe < 0.15 && ilerlenen > enIyiIlerlemeKm) { enIyiIlerlemeKm = ilerlenen; enIyiSegment = segment; }
+            const yuzde = ilerlemeYuzdesi();
+            $('progressFill').style.width = yuzde + '%';
+            $('progressText').textContent = '%' + yuzde;
+            const kalan = Math.max(0, ROTA_KM - enIyiIlerlemeKm);
+            $('remainingText').textContent = kalan < 1 ? Math.round(kalan * 1000) + ' m' : kalan.toFixed(2) + ' km';
+        }
+
+        function ilerlemeYuzdesi() {
+            return ROTA_KM > 0 ? Math.min(100, Math.round(enIyiIlerlemeKm / ROTA_KM * 100)) : 0;
+        }
+
+        function otomatikBitisKontrol(konum) {
+            if (!BITIS || bitiriliyor || bitti) return;
+            const bitiseYakin = KeepUp.haversineKm(konum, BITIS) <= BITIS_YARICAPI_KM;
+            const yeterinceIlerlendi = ilerlemeYuzdesi() >= 85 || mesafeKm >= ROTA_KM * 0.7;
+            if (bitiseYakin && yeterinceIlerlendi) aktiviteyiBitir(true);
+        }
+
+        function metrikleriGoster() {
+            const saniye = gecenSaniye();
+            const ort = saniye > 0 ? mesafeKm / (saniye / 3600) : 0;
+            $('mDistance').textContent = mesafeKm.toFixed(2);
+            $('mTime').textContent = KeepUp.sureyiBicimlendir(saniye);
+            $('mSpeed').textContent = anlikKmSa.toFixed(1);
+            $('mAvg').textContent = ort.toFixed(1);
+            $('mMax').textContent = maksKmSa.toFixed(1);
+            $('mElev').textContent = Math.round(yukseklikKazanci);
+            $('mPace').textContent = tempoMetni(saniye, mesafeKm);
+        }
+
+        function tempoMetni(saniye, km) {
+            if (km < 0.05) return '--:--';
+            const kmBasinaSaniye = saniye / km;
+            return `${Math.floor(kmBasinaSaniye / 60)}:${String(Math.floor(kmBasinaSaniye % 60)).padStart(2, '0')}`;
+        }
+
+        async function konumGonder(lat, lng, rakim) {
+            if (Date.now() - sonGonderim < 2500) return;
+            sonGonderim = Date.now();
+            try {
+                await KeepUp.api(`/api/events/${ETKINLIK_ID}/live-locations`, {
+                    method: 'POST',
+                    body: { lat, lng, rakim, hiz: anlikKmSa, mesafeKm: Number(mesafeKm.toFixed(2)), ilerlemeYuzdesi: ilerlemeYuzdesi() }
+                });
+            } catch (e) { /* ağ hatası: sonraki konumda tekrar */ }
+        }
+
+        // ---- Diğer katılımcılar ----
+        async function digerleriniYokla() {
+            if (durum !== 'ACTIVE') return;
+            try {
+                const yanit = await KeepUp.api(`/api/events/${ETKINLIK_ID}/live-locations`);
+                const gorulenler = new Set();
+                (yanit.veri || []).forEach(l => {
+                    if (l.kullaniciId === KeepUp.ben.kullaniciId) return;
+                    gorulenler.add(l.kullaniciId);
+                    const ad = (l.adSoyad || l.kullaniciAdi || '').split(' ')[0];
+                    if (!digerleri[l.kullaniciId]) {
+                        digerleri[l.kullaniciId] = { isaretci: L.marker([l.lat, l.lng], { icon: isaretciIkonu('#6366f1', ad) }).addTo(harita) };
+                    } else {
+                        digerleri[l.kullaniciId].isaretci.setLatLng([l.lat, l.lng]);
+                    }
+                    digerleri[l.kullaniciId].veri = l;
+                    digerleri[l.kullaniciId].isaretci.bindPopup(`<b>${KeepUp.htmlKacis(l.adSoyad)}</b><br>${(l.mesafeKm || 0).toFixed(2)} km • %${l.ilerlemeYuzdesi || 0}`);
+                });
+                Object.keys(digerleri).forEach(id => {
+                    if (!gorulenler.has(Number(id))) { harita.removeLayer(digerleri[id].isaretci); delete digerleri[id]; }
+                });
+                katilimcilariGoster();
+            } catch (e) { /* yoksay */ }
+        }
+        setInterval(digerleriniYokla, 4000);
+
+        function katilimcilariGoster() {
+            const html = KATILIMCILAR.map(p => {
+                const benMi = p.kullaniciId === KeepUp.ben.kullaniciId;
+                const canli = benMi ? (takipte ? { mesafeKm, ilerlemeYuzdesi: ilerlemeYuzdesi() } : null) : (digerleri[p.kullaniciId] && digerleri[p.kullaniciId].veri);
+                const bilgi = canli ? `${(canli.mesafeKm || 0).toFixed(2)} km • %${canli.ilerlemeYuzdesi || 0}` : 'çevrimdışı';
+                return `<div class="lp-item ${canli ? 'is-live' : ''}">
+                    <img src="${KeepUp.htmlKacis(KeepUp.avatar(p.avatarUrl))}" alt="" onerror="this.onerror=null;this.src='/images/avatar.svg'">
+                    <div><strong>${KeepUp.htmlKacis(benMi ? 'Sen' : (p.adSoyad || '').split(' ')[0])}</strong><span>${bilgi}</span></div>
+                </div>`;
+            }).join('');
+            $('participantsList').innerHTML = html;
+        }
+        setInterval(katilimcilariGoster, 2000);
+
+        // ---- Bitiş ----
+        function bitisiOnayla() {
+            if (!takipte || bitiriliyor) return;
+            const mesaj = ilerlemeYuzdesi() >= 85
+                ? 'Aktiviteyi bitirip kaydetmek istiyor musun?'
+                : `Henüz bitiş noktasına ulaşmadın (%${ilerlemeYuzdesi()}). Yine de bitirip kaydedilsin mi?`;
+            if (confirm(mesaj)) aktiviteyiBitir(false);
+        }
+
+        async function aktiviteyiBitir(bitiseUlasildi) {
+            if (bitiriliyor) return;
+            bitiriliyor = true;
+            if (izlemeId !== null) navigator.geolocation.clearWatch(izlemeId);
+            if (simZamanlayici) clearInterval(simZamanlayici);
+            if (sayacZamanlayici) clearInterval(sayacZamanlayici);
+            if (ekranKilidi) ekranKilidi.release().catch(() => {});
+            const saniye = Math.round(gecenSaniye());
+            takipte = false;
+            const ort = saniye > 0 ? mesafeKm / (saniye / 3600) : 0;
+            try {
+                const yanit = await KeepUp.api('/api/activities/finish', {
+                    method: 'POST',
+                    body: {
+                        etkinlikId: ETKINLIK_ID,
+                        mesafeKm: Number(mesafeKm.toFixed(2)),
+                        sureSaniye: saniye,
+                        ortHiz: ort.toFixed(1) + ' km/sa',
+                        maksHiz: maksKmSa.toFixed(1) + ' km/sa',
+                        tempo: mesafeKm >= 0.05 ? tempoMetni(saniye, mesafeKm) + ' /km' : null,
+                        yukseklikKazanci: Math.round(yukseklikKazanci),
+                        rotaKoordinatlariJson: JSON.stringify(iz.length > 1 ? iz : ROTA),
+                        rotaTamamlandi: bitiseUlasildi
+                    }
+                });
+                bitti = true;
+                const a = yanit.veri;
+                $('finishIcon').textContent = bitiseUlasildi ? '🏆' : '🏁';
+                $('finishTitle').textContent = bitiseUlasildi ? 'Rota tamamlandı!' : 'Aktivite kaydedildi';
+                $('fDistance').textContent = mesafeKm.toFixed(2) + ' km';
+                $('fTime').textContent = KeepUp.sureyiBicimlendir(saniye);
+                $('fAvg').textContent = ort.toFixed(1) + ' km/sa';
+                $('fPace').textContent = tempoMetni(saniye, mesafeKm);
+                $('shareLink').href = `/activities/${a.id}/share`;
+                $('finishModal').classList.add('show');
+                $('finishBtn').disabled = true;
+            } catch (e) {
+                bitiriliyor = false;
+                takipte = true;
+                sayacZamanlayici = setInterval(metrikleriGoster, 1000);
+                KeepUp.bildirim('Kaydedilemedi: ' + e.message + ' — tekrar "Bitir"e basabilirsin.', 'error');
+            }
+        }
+
+        window.addEventListener('beforeunload', e => {
+            if (takipte && !bitti) { e.preventDefault(); e.returnValue = ''; }
+        });
+
+        durumuUygula();
+        katilimcilariGoster();
+    </script>
+</body>
+</html>

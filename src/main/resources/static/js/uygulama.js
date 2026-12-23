@@ -1,0 +1,286 @@
+/**
+ * KeepUp - Ortak yardımcılar (tüm sayfalarda yüklenir)
+ *  - api(): fetch + JSON + 401 olursa giriş sayfasına yönlendirme
+ *  - requireLogin(): giriş yapılmamışsa /login?redirect=... adresine gönderir
+ *  - toast(), escapeHtml(), drawRouteMap(), formatDuration(), haversineKm()
+ */
+(function () {
+    'use strict';
+
+    const KeepUp = window.KeepUp = window.KeepUp || {};
+    const ben = window.KEEPUP || { girisYapildi: false };
+    KeepUp.ben = ben;
+
+    KeepUp.girisAdresi = function () {
+        const suankiAdres = window.location.pathname + window.location.search + window.location.hash;
+        return '/login?redirect=' + encodeURIComponent(suankiAdres);
+    };
+
+    /** Giriş yapılmamışsa login sayfasına yönlendirir ve false döner. */
+    KeepUp.girisGerekli = function () {
+        if (!ben.girisYapildi) {
+            window.location.href = KeepUp.girisAdresi();
+            return false;
+        }
+        return true;
+    };
+
+    /** JSON fetch yardımcısı. Hata durumunda Error(message) fırlatır. */
+    KeepUp.api = async function (url, secenekler = {}) {
+        const ayarlar = Object.assign({ method: 'GET', headers: {} }, secenekler);
+        if (ayarlar.body && !(ayarlar.body instanceof FormData) && typeof ayarlar.body !== 'string') {
+            ayarlar.body = JSON.stringify(ayarlar.body);
+            ayarlar.headers['Content-Type'] = 'application/json';
+        }
+        const yanit = await fetch(url, ayarlar);
+        if (yanit.status === 401) {
+            window.location.href = KeepUp.girisAdresi();
+            throw new Error('Giriş yapmalısınız.');
+        }
+        let veri = null;
+        const metin = await yanit.text();
+        try { veri = metin ? JSON.parse(metin) : null; } catch (e) { veri = metin; }
+        if (!yanit.ok) {
+            const mesaj = (veri && veri.mesaj) ? veri.mesaj : 'İşlem başarısız oldu (' + yanit.status + ').';
+            throw new Error(mesaj);
+        }
+        return veri;
+    };
+
+    /** Fotoğraf yükler, URL döndürür. */
+    KeepUp.gorselYukle = async function (dosya) {
+        const fd = new FormData();
+        fd.append('dosya', dosya);
+        const veri = await KeepUp.api('/api/upload', { method: 'POST', body: fd });
+        return veri.url;
+    };
+
+    KeepUp.logout = async function () {
+        try { await fetch('/api/auth/logout', { method: 'POST' }); } catch (e) { /* yoksay */ }
+        try { localStorage.removeItem('keepup_token'); localStorage.removeItem('keepup_user'); } catch (e) { /* yoksay */ }
+        window.location.href = '/';
+    };
+
+    KeepUp.bildirim = function (mesaj, tur) {
+        let kutu = document.getElementById('kuToastBox');
+        if (!kutu) {
+            kutu = document.createElement('div');
+            kutu.id = 'kuToastBox';
+            kutu.className = 'ku-toast-box';
+            document.body.appendChild(kutu);
+        }
+        const t = document.createElement('div');
+        t.className = 'ku-toast ' + (tur === 'error' ? 'ku-toast-error' : 'ku-toast-ok');
+        t.textContent = mesaj;
+        kutu.appendChild(t);
+        setTimeout(() => t.classList.add('hide'), 3200);
+        setTimeout(() => t.remove(), 3700);
+    };
+
+    KeepUp.htmlKacis = function (metin) {
+        if (metin === null || metin === undefined) return '';
+        return String(metin).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    };
+
+    KeepUp.avatar = function (url) {
+        return url && url.length > 0 ? url : '/images/avatar.svg';
+    };
+
+    KeepUp.koordinatlariAyristir = function (json) {
+        try {
+            const noktalar = typeof json === 'string' ? JSON.parse(json) : json;
+            return Array.isArray(noktalar) ? noktalar.filter(p => Array.isArray(p) && p.length >= 2) : [];
+        } catch (e) { return []; }
+    };
+
+    /** Bir div içine rota haritası çizer. opts: { interactive, color, padding } */
+    KeepUp.rotaHaritasiCiz = function (hedefOge, koordinatlar, ayarlar = {}) {
+        if (!hedefOge || typeof L === 'undefined') return null;
+        const noktalar = KeepUp.koordinatlariAyristir(koordinatlar);
+        const etkilesimli = ayarlar.interactive !== false;
+        const harita = L.map(hedefOge, {
+            zoomControl: etkilesimli, attributionControl: etkilesimli,
+            dragging: etkilesimli, scrollWheelZoom: false, doubleClickZoom: etkilesimli,
+            touchZoom: etkilesimli, boxZoom: etkilesimli, keyboard: etkilesimli
+        }).setView(noktalar.length ? noktalar[0] : [41.0082, 28.9784], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap', maxZoom: 19
+        }).addTo(harita);
+        if (noktalar.length) {
+            const cizgi = L.polyline(noktalar, { color: ayarlar.color || '#0284c7', weight: ayarlar.weight || 5, opacity: 0.95 }).addTo(harita);
+            L.circleMarker(noktalar[0], { radius: 8, color: '#fff', weight: 3, fillColor: '#10b981', fillOpacity: 1 })
+                .addTo(harita).bindPopup('🟢 Başlangıç');
+            L.circleMarker(noktalar[noktalar.length - 1], { radius: 8, color: '#fff', weight: 3, fillColor: '#ef4444', fillOpacity: 1 })
+                .addTo(harita).bindPopup('🏁 Bitiş');
+            harita.fitBounds(cizgi.getBounds(), { padding: [ayarlar.padding || 25, ayarlar.padding || 25] });
+        }
+        return harita;
+    };
+
+    /** Sayfadaki tüm [data-route-map] öğelerine harita çizer. */
+    KeepUp.rotaHaritalariniBaslat = function () {
+        document.querySelectorAll('[data-route-map]').forEach(oge => {
+            if (oge.dataset.mapReady) return;
+            oge.dataset.mapReady = '1';
+            KeepUp.rotaHaritasiCiz(oge, oge.getAttribute('data-coords'), {
+                interactive: oge.getAttribute('data-route-map') !== 'static'
+            });
+        });
+    };
+
+    KeepUp.haversineKm = function (a, b) {
+        const R = 6371, radyana = d => d * Math.PI / 180;
+        const dLat = radyana(b[0] - a[0]), dLng = radyana(b[1] - a[1]);
+        const x = Math.sin(dLat / 2) ** 2 + Math.cos(radyana(a[0])) * Math.cos(radyana(b[0])) * Math.sin(dLng / 2) ** 2;
+        return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+    };
+
+    KeepUp.yolUzunluguKm = function (noktalar) {
+        let d = 0;
+        for (let i = 1; i < noktalar.length; i++) d += KeepUp.haversineKm(noktalar[i - 1], noktalar[i]);
+        return d;
+    };
+
+    KeepUp.sureyiBicimlendir = function (toplamSaniye) {
+        toplamSaniye = Math.max(0, Math.floor(toplamSaniye));
+        const h = Math.floor(toplamSaniye / 3600), m = Math.floor((toplamSaniye % 3600) / 60), s = toplamSaniye % 60;
+        const mm = String(m).padStart(2, '0'), ss = String(s).padStart(2, '0');
+        return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+    };
+
+    // ---------------- Gönderi etkileşimleri (akış + detay) ----------------
+
+    KeepUp.begeniDegistir = async function (postId, buton) {
+        if (!KeepUp.girisGerekli()) return;
+        const sayacOgesi = buton.querySelector('.action-count');
+        try {
+            const veri = await KeepUp.api(`/api/posts/${postId}/like`, { method: 'POST' });
+            buton.classList.toggle('liked', !!veri.benBegendim);
+            if (sayacOgesi) sayacOgesi.textContent = veri.begeniSayisi;
+        } catch (e) {
+            KeepUp.bildirim(e.message, 'error');
+        }
+    };
+
+    KeepUp.postBaglantisiniPaylas = function (postId) {
+        const url = `${window.location.origin}/posts/${postId}`;
+        if (navigator.share) {
+            navigator.share({ title: 'KeepUp', text: 'Bu aktiviteye göz at!', url }).catch(() => {});
+        } else if (navigator.clipboard) {
+            navigator.clipboard.writeText(url).then(() => KeepUp.bildirim('Bağlantı panoya kopyalandı.'));
+        } else {
+            window.prompt('Bağlantıyı kopyalayın:', url);
+        }
+    };
+
+    // ---------------- Şikayet et / Engelle menüsü ([data-icerik-menusu] düğmeleri) ----------------
+
+    const SIKAYET_TURLERI = { GONDERI: 'Gönderiyi', YORUM: 'Yorumu', MESAJ: 'Mesajı', ETKINLIK: 'Etkinliği', KULLANICI: 'Kullanıcıyı' };
+    const SIKAYET_NEDENLERI = [
+        ['SPAM', 'Spam veya reklam'],
+        ['HAKARET', 'Hakaret, taciz veya nefret söylemi'],
+        ['CINSEL', 'Cinsel içerik'],
+        ['SIDDET', 'Şiddet veya tehlikeli davranış'],
+        ['SAHTE', 'Sahte hesap ya da izinsiz kişisel bilgi'],
+        ['DIGER', 'Başka bir neden']
+    ];
+
+    function pencereAc(baslik, govde) {
+        const pencere = document.createElement('div');
+        pencere.className = 'modal-overlay active';
+        pencere.innerHTML = `<div class="modal-window" role="dialog" aria-modal="true" aria-label="${KeepUp.htmlKacis(baslik)}">
+            <div class="modal-header"><h3>${KeepUp.htmlKacis(baslik)}</h3><button type="button" class="close-modal-btn" data-kapat aria-label="Kapat">&times;</button></div>
+            ${govde}</div>`;
+        const kapat = () => { pencere.remove(); document.removeEventListener('keydown', escIleKapat); };
+        const escIleKapat = e => { if (e.key === 'Escape') kapat(); };
+        pencere.addEventListener('click', e => { if (e.target === pencere || e.target.closest('[data-kapat]')) kapat(); });
+        document.addEventListener('keydown', escIleKapat);
+        document.body.appendChild(pencere);
+        const ilk = pencere.querySelector('.modal-form button, .modal-form input');
+        if (ilk) ilk.focus();
+        return { pencere, kapat };
+    }
+
+    KeepUp.icerikMenusu = function (tur, hedefId, kullaniciId, ad) {
+        if (!KeepUp.girisGerekli()) return;
+        const { pencere, kapat } = pencereAc(ad, `<div class="modal-form">
+            <button type="button" class="menu-row" data-sikayet>🚩 ${SIKAYET_TURLERI[tur]} şikayet et</button>
+            <button type="button" class="menu-row" data-engelle>🚫 ${KeepUp.htmlKacis(ad)} adlı kişiyi engelle</button>
+        </div>`);
+        pencere.querySelector('[data-sikayet]').addEventListener('click', () => { kapat(); sikayetPenceresi(tur, hedefId); });
+        pencere.querySelector('[data-engelle]').addEventListener('click', () => { kapat(); engellemePenceresi(kullaniciId, ad); });
+    };
+
+    function sikayetPenceresi(tur, hedefId) {
+        const { pencere, kapat } = pencereAc(`${SIKAYET_TURLERI[tur]} Şikayet Et`, `<form class="modal-form">
+            ${SIKAYET_NEDENLERI.map(([kod, yazi]) => `<label class="reason-row"><input type="radio" name="neden" value="${kod}" required> ${yazi}</label>`).join('')}
+            <div class="form-group"><label for="sikayetAciklama">Eklemek istediğin (isteğe bağlı)</label><textarea id="sikayetAciklama" rows="3" maxlength="500"></textarea></div>
+            <p class="modal-sub">Şikayet ettiğin kişi bunu senin yaptığını görmez.</p>
+            <div class="form-error" role="alert"></div>
+            <div class="modal-footer"><button type="button" class="btn-secondary" data-kapat>Vazgeç</button><button type="submit" class="btn-primary">Gönder</button></div>
+        </form>`);
+        const form = pencere.querySelector('form');
+        form.addEventListener('submit', async e => {
+            e.preventDefault();
+            const buton = form.querySelector('[type=submit]');
+            buton.disabled = true;
+            try {
+                const yanit = await KeepUp.api('/api/reports', {
+                    method: 'POST', body: { tur, hedefId, neden: form.elements.neden.value, aciklama: form.querySelector('textarea').value }
+                });
+                kapat();
+                KeepUp.bildirim(yanit.mesaj);
+            } catch (hata) {
+                form.querySelector('.form-error').textContent = hata.message;
+                buton.disabled = false;
+            }
+        });
+    }
+
+    function engellemePenceresi(kullaniciId, ad) {
+        const { pencere } = pencereAc('Kullanıcıyı Engelle', `<div class="modal-form">
+            <p><strong>${KeepUp.htmlKacis(ad)}</strong> adlı kişiyi engellersen:</p>
+            <ul class="delete-list">
+                <li>Birbirinizin profilini, gönderilerini, yorumlarını, sohbet mesajlarını ve canlı konumunu görmezsiniz.</li>
+                <li>Takipleşmeniz biter. Birbirinizin düzenlediği, henüz başlamamış etkinliklerden çıkarılırsınız.</li>
+                <li>Ona haber verilmez. Engeli Profil → Profili Düzenle → "Engellediğim kişiler" bölümünden kaldırabilirsin.</li>
+            </ul>
+            <p class="modal-sub">Akış herkese açık olduğu için, giriş yapmadan bakan biri gönderilerini yine görebilir.</p>
+            <div class="form-error" role="alert"></div>
+            <div class="modal-footer"><button type="button" class="btn-secondary" data-kapat>Vazgeç</button><button type="button" class="btn-danger" data-onayla>Engelle</button></div>
+        </div>`);
+        const buton = pencere.querySelector('[data-onayla]');
+        buton.addEventListener('click', async () => {
+            buton.disabled = true;
+            try {
+                await KeepUp.api(`/api/users/${kullaniciId}/block`, { method: 'POST' });
+                // Bulunduğumuz sayfa o kişinin içeriğiyse artık açılmaz, akışa dönülür
+                const sayfa = await fetch(window.location.href);
+                if (sayfa.ok) window.location.reload(); else window.location.href = '/';
+            } catch (hata) {
+                pencere.querySelector('.form-error').textContent = hata.message;
+                buton.disabled = false;
+            }
+        });
+    }
+
+    document.addEventListener('click', e => {
+        const d = e.target.closest('[data-icerik-menusu]');
+        if (d) KeepUp.icerikMenusu(d.dataset.icerikMenusu, Number(d.dataset.hedefId), Number(d.dataset.kullaniciId), d.dataset.ad);
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+        KeepUp.rotaHaritalariniBaslat();
+
+        // Giriş gerektiren link/butonlar: data-require-login
+        document.querySelectorAll('[data-require-login]').forEach(oge => {
+            oge.addEventListener('click', e => {
+                if (!ben.girisYapildi) { e.preventDefault(); KeepUp.girisGerekli(); }
+            });
+        });
+        document.querySelectorAll('[data-logout]').forEach(oge => {
+            oge.addEventListener('click', e => { e.preventDefault(); KeepUp.logout(); });
+        });
+    });
+})();

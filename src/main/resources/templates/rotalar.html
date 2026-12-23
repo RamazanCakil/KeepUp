@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: bas('Paylaşılan Rotalar', true)}"></head>
+<body class="routes-page">
+
+    <header th:replace="~{fragments/layout :: ust('routes')}"></header>
+
+    <main class="feed-main-clean">
+        <div class="clean-feed-container">
+
+            <div class="feed-hero">
+                <div class="hero-header">
+                    <h1>Paylaşılan Rotalar</h1>
+                    <p>Topluluğun paylaştığı rotalar. Detayları incele, gruba katıl, birlikte tamamla.</p>
+                </div>
+
+                <div class="category-filters">
+                    <a th:href="@{/routes}" class="filter-item" th:classappend="${seciliTur == null} ? 'active'">
+                        <div class="filter-circle">🌟</div>
+                        <span class="filter-label">Tümü</span>
+                    </a>
+                    <a th:each="t : ${aktiviteTurleri}" th:href="@{/routes(tur=${t.name()})}" class="filter-item"
+                       th:classappend="${seciliTur == t} ? 'active'">
+                        <div class="filter-circle" th:text="${t.emoji}">🏃</div>
+                        <span class="filter-label" th:text="${t.gorunenAd}">Koşu</span>
+                    </a>
+                </div>
+
+                <div class="hero-cta-row">
+                    <button class="create-route-cta-btn" onclick="rotaSecimPenceresiniAc()">
+                        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+                        <span>Rotamı Paylaş</span>
+                    </button>
+                    <a th:href="@{/routes/create}" class="hero-secondary-btn">🗺️ Yeni Rota Çiz</a>
+                </div>
+            </div>
+
+            <div class="empty-state" th:if="${#lists.isEmpty(paylasilanRotalar)}">
+                <div class="empty-icon">🗺️</div>
+                <h3>Henüz paylaşılan bir rota yok</h3>
+                <p>Kayıtlı rotalarından birini seçip ilk grup etkinliğini sen başlat!</p>
+                <button class="btn-primary" onclick="rotaSecimPenceresiniAc()">Rotamı Paylaş</button>
+            </div>
+
+            <div class="posts-stream">
+                <article class="post-card shared-route-card-clean" th:each="ev : ${paylasilanRotalar}"
+                         th:classappend="${ev.durum.name() == 'COMPLETED'} ? 'is-completed'">
+
+                    <div class="post-header">
+                        <a class="user-meta" th:href="${ev.organizator != null} ? @{'/users/' + ${ev.organizator.kullaniciAdi}} : '#'">
+                            <img th:replace="~{fragments/layout :: avatar(${ev.organizatorAvatarUrl}, ${ev.organizatorAdSoyad}, ${'post-author-avatar' + (ev.organizator?.premiumMu ? ' gold-frame' : '')})}">
+                            <div class="post-author-info">
+                                <div class="author-row">
+                                    <h4 class="author-name"><span th:text="${ev.organizatorAdSoyad}">Organizatör</span><span th:replace="~{fragments/layout :: premiumRozet(${ev.organizator})}"></span></h4>
+                                    <span class="badge-my-route" th:if="${ev.organizatorMu(mevcutKullanici)}">🌟 Senin paylaşımın</span>
+                                    <span class="badge-joined" th:if="${!ev.organizatorMu(mevcutKullanici) && ev.katilimciMi(mevcutKullanici)}">✓ Katıldın</span>
+                                </div>
+                                <div class="post-sub-meta">
+                                    <span class="activity-tag" th:text="${ev.aktiviteTuru.emoji + ' ' + ev.aktiviteTuru.gorunenAd}">🏃‍♂️ Koşu</span>
+                                    <span class="separator">•</span>
+                                    <span th:text="${'Zorluk: ' + ev.zorluk}">Orta</span>
+                                </div>
+                            </div>
+                        </a>
+                        <span class="status-badge" th:classappend="${'status-' + ev.durum.name().toLowerCase()}" th:text="${ev.durum.gorunenAd}">Planlandı</span>
+                    </div>
+
+                    <div class="route-card-title-area">
+                        <h3 class="route-main-title">
+                            <a th:href="@{'/events/' + ${ev.id}}" th:text="${ev.baslik}">Rota</a>
+                        </h3>
+                    </div>
+
+                    <a th:href="@{'/events/' + ${ev.id}}" class="route-map-tap-link">
+                        <div class="shared-mini-map-box">
+                            <div class="shared-leaflet-mini-map" data-route-map="static" th:attr="data-coords=${ev.rota.rotaKoordinatlariJson}"></div>
+                            <div class="mini-map-badge">
+                                <span th:text="${ev.rota.mesafeKm + ' km'}">12.4 km</span>
+                                <span class="separator">•</span>
+                                <span th:text="${'~' + ev.rota.tahminiDakika + ' dk'}">65 dk</span>
+                            </div>
+                        </div>
+                    </a>
+
+                    <div class="shared-route-details-grid">
+                        <div class="detail-pill-box">
+                            <div class="pill-icon">📅</div>
+                            <div class="pill-texts">
+                                <span class="pill-label">Tarih & Saat</span>
+                                <strong class="pill-val" th:text="${#temporals.format(ev.etkinlikTarihi, 'dd MMMM yyyy') + ' • ' + #temporals.format(ev.etkinlikSaati, 'HH:mm')}">12 Haziran 2026 • 09:00</strong>
+                            </div>
+                        </div>
+                        <div class="detail-pill-box">
+                            <div class="pill-icon">📍</div>
+                            <div class="pill-texts">
+                                <span class="pill-label">Buluşma Noktası</span>
+                                <strong class="pill-val" th:text="${ev.bulusmaNoktasi}">Buluşma</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="route-card-participants-row">
+                        <div class="co-avatars-row">
+                            <img th:each="p, it : ${ev.katilimcilar}" th:if="${it.index < 6}"
+                                 th:src="${p.avatarUrl != null and !#strings.isEmpty(p.avatarUrl)} ? ${p.avatarUrl} : @{/images/avatar.svg}"
+                                 class="co-avatar" alt="" th:title="${p.adSoyad}" onerror="this.onerror=null;this.src='/images/avatar.svg';">
+                        </div>
+                        <span class="participants-count-text" th:text="${ev.katilimciSayisi + ' katılımcı'}">4 katılımcı</span>
+                    </div>
+
+                    <div class="post-detail-prompt">
+                        <a th:href="@{'/events/' + ${ev.id}}" class="btn-clean-detail-link">
+                            <div class="prompt-text">
+                                <span class="prompt-main" th:text="${ev.katilimciMi(mevcutKullanici)} ? '💬 Detaylar & grup sohbeti' : '🗺️ Detayları incele & gruba katıl'">Detaylar</span>
+                                <span class="prompt-sub">Rota haritası, açıklama ve katılımcılar</span>
+                            </div>
+                            <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg>
+                        </a>
+                    </div>
+                </article>
+            </div>
+        </div>
+    </main>
+
+    <!-- KAYITLI ROTALARIMDAN SEÇ -->
+    <div class="modal-overlay" id="selectSavedRouteModal">
+        <div class="modal-window select-route-modal-window">
+            <div class="modal-header">
+                <div>
+                    <h3>Kayıtlı Rotalarımdan Seç</h3>
+                    <p class="modal-sub">Paylaşmak istediğin rotayı seç; ardından başlık, yer, zaman ve açıklama ekle.</p>
+                </div>
+                <button class="close-modal-btn" onclick="rotaSecimPenceresiniKapat()">&times;</button>
+            </div>
+
+            <div class="modal-body saved-routes-modal-list">
+                <div class="empty-state" th:if="${#lists.isEmpty(kayitliRotalarim)}">
+                    <p>Henüz kayıtlı bir rotan yok. Önce haritadan bir rota çiz.</p>
+                    <a th:href="@{/routes/create}" class="btn-primary">+ Haritadan Yeni Rota Çiz</a>
+                </div>
+
+                <div class="modal-route-item" th:each="rota : ${kayitliRotalarim}">
+                    <div class="m-route-info">
+                        <div class="m-route-badges">
+                            <span class="stat-type" th:text="${rota.aktiviteTuru.emoji + ' ' + rota.aktiviteTuru.gorunenAd}">🏃 Koşu</span>
+                            <span class="stat-dist" th:text="${rota.mesafeKm + ' km'}">12.4 km</span>
+                            <span class="stat-dur" th:text="${'~' + rota.tahminiDakika + ' dk'}">65 dk</span>
+                        </div>
+                        <h4 class="m-route-title" th:text="${rota.baslik}">Rota</h4>
+                        <p class="m-route-desc" th:text="${rota.aciklama}">Açıklama</p>
+                    </div>
+                    <a th:href="@{'/routes/' + ${rota.id} + '/share'}" class="btn-select-and-share">
+                        <span>Seç & Paylaş</span>
+                        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg>
+                    </a>
+                </div>
+            </div>
+
+            <div class="modal-footer" style="justify-content: space-between;">
+                <a th:href="@{/routes/create}" class="create-new-route-link">+ Yeni Rota Çiz</a>
+                <button type="button" class="btn-secondary" onclick="rotaSecimPenceresiniKapat()">Kapat</button>
+            </div>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: altBilgi}"></footer>
+    <nav th:replace="~{fragments/layout :: altMenu('routes')}"></nav>
+
+    <script>
+        function rotaSecimPenceresiniAc() {
+            if (!KeepUp.girisGerekli()) return;
+            document.getElementById('selectSavedRouteModal').classList.add('active');
+        }
+        function rotaSecimPenceresiniKapat() {
+            document.getElementById('selectSavedRouteModal').classList.remove('active');
+        }
+        document.getElementById('selectSavedRouteModal').addEventListener('click', (e) => {
+            if (e.target.id === 'selectSavedRouteModal') rotaSecimPenceresiniKapat();
+        });
+        if (window.location.hash === '#share') rotaSecimPenceresiniAc();
+    </script>
+</body>
+</html>
