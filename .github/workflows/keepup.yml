@@ -1,0 +1,120 @@
+# KeepUp: her gönderimde derler ve test eder. AWS'ye yükleme yalnızca elle başlatılır:
+# GitHub > Actions > KeepUp > Run workflow > "AWS'ye yükle" kutusunu işaretle (main dalında).
+#
+# Yükleme için GitHub > Settings > Secrets and variables > Actions altında şunlar gerekir:
+#   AWS_SUNUCU            sunucunun sabit IP adresi
+#   AWS_KULLANICI         SSH kullanıcısı (Ubuntu sunucuda: ubuntu)
+#   AWS_SSH_ANAHTARI      sunucunun özel SSH anahtarı
+#   AWS_SUNUCU_KIMLIGI    sunucunun known_hosts satırı
+# Uygulamanın şifreleri buraya yazılmaz; sunucudaki /opt/keepup/gizli.properties dosyasında durur.
+name: KeepUp
+
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      yukle:
+        description: AWS'ye yükle
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  sunucu:
+    name: Sunucu ve site testleri
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Derle ve test et
+        run: |
+          sh ./mvnw -B -ntp verify
+          cp target/KeepUp-*.jar keepup.jar
+      - uses: actions/upload-artifact@v7
+        with:
+          name: keepup-jar
+          path: keepup.jar
+          if-no-files-found: error
+          retention-days: 7
+
+  mobil:
+    name: Mobil uygulama testleri
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobil
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobil/package-lock.json
+      - run: npm ci
+      - run: npm run tip-kontrol
+      - run: npm test
+
+  yukle:
+    name: AWS'ye yükle
+    needs: [sunucu, mobil]
+    if: github.event_name == 'workflow_dispatch' && inputs.yukle && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: aws-yukleme
+      cancel-in-progress: false
+    env:
+      SUNUCU: ${{ secrets.AWS_SUNUCU }}
+      KULLANICI: ${{ secrets.AWS_KULLANICI }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: keepup-jar
+      - name: SSH bağlantısını hazırla
+        env:
+          ANAHTAR: ${{ secrets.AWS_SSH_ANAHTARI }}
+          KIMLIK: ${{ secrets.AWS_SUNUCU_KIMLIGI }}
+        run: |
+          for ad in SUNUCU KULLANICI ANAHTAR KIMLIK; do
+            if [ -z "${!ad}" ]; then echo "::error::GitHub'da eksik gizli ayar var ($ad). Listesi bu dosyanın başında."; exit 1; fi
+          done
+          install -d -m 700 ~/.ssh
+          (umask 077; printf '%s\n' "$ANAHTAR" > ~/.ssh/aws)
+          printf '%s\n' "$KIMLIK" > ~/.ssh/known_hosts
+      - name: Yükle, yeniden başlat, açılmazsa eski sürüme dön
+        run: |
+          scp -i ~/.ssh/aws keepup.jar "$KULLANICI@$SUNUCU:/tmp/keepup-yeni.jar"
+          ssh -i ~/.ssh/aws "$KULLANICI@$SUNUCU" 'sudo bash -s' <<'BETIK'
+          set -euo pipefail
+          cd /opt/keepup
+          acildi_mi() {
+            for _ in $(seq 1 45); do
+              if curl -fsS -m 5 -o /dev/null http://127.0.0.1:8080/ 2>/dev/null; then return 0; fi
+              sleep 2
+            done
+            return 1
+          }
+          rm -f keepup-onceki.jar
+          if [ -f keepup.jar ]; then cp -p keepup.jar keepup-onceki.jar; fi
+          install -o keepup -g keepup -m 640 /tmp/keepup-yeni.jar keepup.jar
+          rm -f /tmp/keepup-yeni.jar
+          systemctl restart keepup || true
+          if acildi_mi; then echo "KeepUp yeni sürümle açıldı."; exit 0; fi
+          echo "Yeni sürüm açılmadı. Ayrıntı için sunucuda: sudo journalctl -u keepup -n 60"
+          if [ -f keepup-onceki.jar ]; then
+            mv keepup-onceki.jar keepup.jar
+            systemctl restart keepup || true
+            if acildi_mi; then echo "Eski sürüme dönüldü."; else echo "Eski sürüm de açılmadı."; fi
+          else
+            systemctl stop keepup || true
+          fi
+          exit 1
+          BETIK
