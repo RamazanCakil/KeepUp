@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: bas('Mesafeli Satış Sözleşmesi', false)}"></head>
+<body class="legal-page">
+
+    <header th:replace="~{fragments/layout :: ust('')}"></header>
+
+    <main class="legal-main">
+        <h1>Mesafeli Satış Sözleşmesi</h1>
+        <p th:replace="~{fragments/yasal :: taslak}"></p>
+        <p>Bu sayfada iki bölüm var: satın almadan önce bilmen gerekenleri özetleyen <a href="#on-bilgilendirme">Ön Bilgilendirme Formu</a> ve satın alınca kurulan <a href="#sozlesme">Mesafeli Satış Sözleşmesi</a>. İkisi de 6502 sayılı Tüketicinin Korunması Hakkında Kanun ve Mesafeli Sözleşmeler Yönetmeliği'ne göre hazırlanmıştır.</p>
+
+        <h2 id="on-bilgilendirme">Ön Bilgilendirme Formu</h2>
+
+        <h3>1. Satıcı</h3>
+        <table th:replace="~{fragments/yasal :: saticiTablosu}"></table>
+        <p>Şikâyetlerini de yukarıdaki e-posta adresine ve telefona iletebilirsin.</p>
+
+        <h3>2. Hizmetin özellikleri</h3>
+        <p>KeepUp Premium, KeepUp hesabına <span th:text="${sureGun}">30</span> gün boyunca şu özellikleri ekleyen dijital bir üyeliktir: Premium rozeti ve altın çerçeve, profil temaları, gelişmiş istatistikler ve kayıtlı rotaları GPX dosyası olarak indirme. Güncel bir internet tarayıcısı ve internet bağlantısı yeterlidir.</p>
+
+        <h3>3. Fiyat ve ödeme</h3>
+        <p>Tüm vergiler dahil toplam fiyat: <strong th:text="${#numbers.formatDecimal(fiyat, 1, 'POINT', 2, 'COMMA') + ' TL'}">1,00 TL</strong>. Teslimat ücreti veya başka bir ek ücret yoktur. Ödeme, banka veya kredi kartıyla tek çekim olarak iyzico üzerinden alınır.</p>
+
+        <h3>4. İfa (teslim)</h3>
+        <p>Üyelik, iyzico ödemeyi onayladığında hesabında açılır. Bu genellikle birkaç saniye sürer. Banka ya da iyzico ödemeyi incelemeye alırsa onaydan sonra açılır. Fiziksel gönderim yapılmaz.</p>
+
+        <h3>5. Süre ve yenileme</h3>
+        <p>Üyelik <span th:text="${sureGun}">30</span> gün sürer ve kendiliğinden yenilenmez. Süre bitince kartından yeniden para çekilmez.</p>
+
+        <h3>6. Cayma hakkı</h3>
+        <p>Satın aldığın günden itibaren <strong>14 gün</strong> içinde, neden göstermeden ve ceza ödemeden cayabilirsin. Premium özelliklerini kullanmış olman bu hakkı ortadan kaldırmaz. Caymak için bu süre içinde satıcının e-posta adresine açık bir bildirim göndermen yeterlidir. İstersen <a th:href="@{/iade}">İade ve Cayma</a> sayfasındaki örnek formu kullanabilirsin. Ödediğin tutarın tamamı, bildirimin ulaştıktan sonra en geç 14 gün içinde ödeme yaptığın karta iade edilir. İade için senden masraf alınmaz.</p>
+
+        <h3>7. Uyuşmazlık çözümü</h3>
+        <p>Şikâyet ve itirazlarını, kanundaki parasal sınırlara göre Tüketici Hakem Heyeti'ne ya da Tüketici Mahkemesi'ne iletebilirsin. Tüketici Mahkemesi'ne başvurmadan önce, 6502 sayılı Kanun'un 73/A maddesi uyarınca dava açılmadan önce arabulucuya başvurulması şarttır.</p>
+
+        <h2 id="sozlesme">Mesafeli Satış Sözleşmesi</h2>
+
+        <h3>Madde 1. Taraflar</h3>
+        <p><strong>Satıcı:</strong> <span th:replace="~{fragments/yasal :: alan(${satici.unvan}, 'ad soyad veya şirket unvanı')}"></span> (bilgileri yukarıdaki formun 1. bölümündedir).<br>
+        <strong>Alıcı:</strong> KeepUp hesabıyla siparişi veren ve ödeme adımında adını, adresini ve iletişim bilgilerini yazan kişi.</p>
+
+        <h3>Madde 2. Konu</h3>
+        <p>Bu sözleşme, Alıcı'nın KeepUp sitesinden elektronik ortamda satın aldığı KeepUp Premium üyeliğinin satışı ve ifasıyla ilgili hak ve yükümlülükleri düzenler. Ön Bilgilendirme Formu bu sözleşmenin ayrılmaz parçasıdır.</p>
+
+        <h3>Madde 3. Hizmet, bedel ve ödeme</h3>
+        <p>Hizmet: KeepUp Premium, <span th:text="${sureGun}">30</span> gün. Toplam bedel: <strong th:text="${#numbers.formatDecimal(fiyat, 1, 'POINT', 2, 'COMMA') + ' TL'}">1,00 TL</strong> (vergiler dahil). Bedel sipariş sırasında tek seferde ödenir.</p>
+
+        <h3>Madde 4. İfa</h3>
+        <p>Satıcı, ödeme onaylandığında üyeliği Alıcı'nın hesabında açar. Ödeme alındığı halde üyelik açılmazsa Satıcı üyeliği açar ya da Alıcı isterse bedelin tamamını iade eder.</p>
+
+        <h3>Madde 5. Cayma hakkı</h3>
+        <p>Alıcı, sözleşmenin kurulduğu günden itibaren 14 gün içinde gerekçe göstermeden cayma hakkına sahiptir. Kullanım koşulları, usulü ve iade süresi Ön Bilgilendirme Formu'nun 6. bölümündeki gibidir. Cayma halinde üyelik sona erer.</p>
+
+        <h3>Madde 6. Ayıplı hizmet</h3>
+        <p>Hizmet sözleşmede belirtildiği gibi sunulmazsa Alıcı, 6502 sayılı Kanun'un ayıplı hizmete ilişkin haklarını (hizmetin yeniden görülmesi, bedelden indirim, sözleşmeden dönme gibi) kullanabilir.</p>
+
+        <h3>Madde 7. Kişisel veriler</h3>
+        <p>Kişisel verilerin nasıl işlendiği <a th:href="@{/gizlilik}">Gizlilik ve Aydınlatma Metni</a>'nde açıklanır.</p>
+
+        <h3>Madde 8. Uyuşmazlıklar</h3>
+        <p>Ön Bilgilendirme Formu'nun 7. bölümü uygulanır.</p>
+
+        <h3>Madde 9. Yürürlük</h3>
+        <p>Alıcı ödeme adımında bu metinleri okuyup onayladığını işaretler. Sözleşme, siparişin onaylanıp ödemenin alınmasıyla kurulur. Onay zamanı ve metnin sürümü sipariş kaydında saklanır.</p>
+        <p th:replace="~{fragments/yasal :: surum}"></p>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: altBilgi}"></footer>
+    <nav th:replace="~{fragments/layout :: altMenu('')}"></nav>
+</body>
+</html>

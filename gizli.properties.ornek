@@ -1,0 +1,54 @@
+# Bu dosyayı "gizli.properties" adıyla kopyalayıp doldurun. gizli.properties'i kimseyle paylaşmayın, git'e eklemeyin.
+
+# iyzico panelindeki API ve güvenlik anahtarı. Sandbox (test) anahtarları "sandbox-" ile başlar.
+keepup.iyzico.api-key=
+keepup.iyzico.secret-key=
+
+# Test: https://sandbox-api.iyzipay.com   Canlı: https://api.iyzipay.com
+keepup.iyzico.base-url=https://sandbox-api.iyzipay.com
+
+# Sitenin adresi. Yayında https ile başlamalı, ör. https://www.siteniz.com
+keepup.site-url=http://localhost:8080
+
+# Oturumları imzalayan anahtar: uzun ve rastgele olmalı
+keepup.auth.secret=
+
+# ------------------------------------------------------------------
+# Yasal sayfalarda (gizlilik, mesafeli satış, iade, iletişim) görünen bilgiler. Bunlar gizli değildir, herkese gösterilir.
+# ------------------------------------------------------------------
+# Şahıs şirketiyse ad soyad, şirketse ticaret unvanı
+keepup.satici.unvan=
+keepup.satici.adres=
+keepup.satici.eposta=
+keepup.satici.telefon=
+# Esnaf/şahıs: vergi kimlik no. Tacir/şirket: MERSİS no
+keepup.satici.vergi-no=
+keepup.satici.mersis=
+keepup.satici.kep=
+keepup.satici.meslek-odasi=
+# Sitenin durduğu sunucu firması ve ülkesi, ör. "X Bilişim A.Ş., Türkiye"
+keepup.satici.sunucu=
+# Aşağıdaki e-posta kutusunun firması ve ülkesi, ör. "X Bilişim A.Ş., Türkiye"
+keepup.satici.eposta-firmasi=
+# Metinleri bir hukukçu onayladıktan sonra true yapın: "taslak" uyarısı kalkar. Yayında true olmadan uygulama açılmaz.
+keepup.yasal.metinler-onayli=false
+
+# ------------------------------------------------------------------
+# "Şifremi unuttum" e-postalarını gönderen kutu. Değerler e-posta firmanın SMTP ayarları sayfasında yazar.
+# Bilgisayarda denerken boş bırakabilirsin: e-posta gönderilmez, bağlantı konsola yazılır.
+# ------------------------------------------------------------------
+# SMTP sunucusu, ör. smtp.firma.com
+keepup.posta.sunucu=
+# 587 ya da 465
+keepup.posta.port=587
+# Kutunun tam adresi, ör. bilgi@siteniz.com
+keepup.posta.kullanici=
+keepup.posta.sifre=
+# Gönderen adres kutunun adresinden farklıysa yaz
+#keepup.posta.gonderen=
+
+# ------------------------------------------------------------------
+# Yalnızca canlı sunucuda
+# ------------------------------------------------------------------
+# MySQL'deki "keepup" kullanıcısının şifresi (en az 12 karakter)
+#keepup.db.sifre=

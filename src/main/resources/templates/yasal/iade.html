@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: bas('İade ve Cayma', false)}"></head>
+<body class="legal-page">
+
+    <header th:replace="~{fragments/layout :: ust('')}"></header>
+
+    <main class="legal-main">
+        <h1>İade ve Cayma</h1>
+        <p th:replace="~{fragments/yasal :: taslak}"></p>
+        <h2>Kısaca</h2>
+        <ul>
+            <li>Premium satın aldıktan sonra <strong>14 gün</strong> içinde neden göstermeden vazgeçebilirsin.</li>
+            <li>Premium özelliklerini kullanmış olsan da paranın <strong>tamamı</strong> iade edilir.</li>
+            <li>İade, ödeme yaptığın karta yapılır ve senden masraf alınmaz.</li>
+        </ul>
+
+        <h2>Nasıl vazgeçerim?</h2>
+        <ol>
+            <li>14 gün içinde <span th:replace="~{fragments/yasal :: alan(${satici.eposta}, 'e-posta')}"></span> adresine bir e-posta gönder.</li>
+            <li>Kullanıcı adını, satın alma tarihini ve vazgeçtiğini yaz. Aşağıdaki formu kullanabilirsin ama zorunlu değil.</li>
+            <li>Bildirimin ulaştıktan sonra en geç 14 gün içinde para iadesi başlatılır ve Premium üyeliğin kapanır. Paranın kartına yansıma süresi bankana göre değişebilir.</li>
+        </ol>
+
+        <h2>14 gün geçtiyse</h2>
+        <p>Premium kendiliğinden yenilenmediği için iptal etmen gereken bir şey yoktur, üyelik süresi dolunca biter. Ödeme alındığı halde Premium açılmadıysa, iki kez ödeme alındıysa ya da özellikler çalışmıyorsa 14 günlük süreye bakılmadan bize yazabilirsin.</p>
+
+        <h2>Teslimat</h2>
+        <p>KeepUp Premium dijital bir üyeliktir, kargo ile gönderim yoktur. Üyelik, ödeme onaylanınca hesabında açılır.</p>
+
+        <h2>Örnek cayma formu</h2>
+        <div class="legal-form">
+            <p><strong>Kime:</strong> <span th:replace="~{fragments/yasal :: alan(${satici.unvan}, 'ad soyad veya şirket unvanı')}"></span>, <span th:replace="~{fragments/yasal :: alan(${satici.adres}, 'merkez adresi')}"></span>, <span th:replace="~{fragments/yasal :: alan(${satici.eposta}, 'e-posta')}"></span></p>
+            <p>Bu formla, aşağıdaki hizmete ilişkin sözleşmeden cayma hakkımı kullandığımı beyan ederim.</p>
+            <p>Sipariş tarihi: ....................</p>
+            <p>Cayma hakkına konu hizmet: KeepUp Premium üyeliği</p>
+            <p>Hizmetin bedeli: ....................</p>
+            <p>KeepUp kullanıcı adı: ....................</p>
+            <p>Adı ve soyadı: ....................</p>
+            <p>Adresi: ....................</p>
+            <p>Tarih: ....................</p>
+            <p>İmza (yalnızca kâğıt üzerinde gönderiliyorsa): ....................</p>
+        </div>
+        <p th:replace="~{fragments/yasal :: surum}"></p>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: altBilgi}"></footer>
+    <nav th:replace="~{fragments/layout :: altMenu('')}"></nav>
+</body>
+</html>

@@ -1,0 +1,57 @@
+package com.ramazan.keepup.controller;
+
+import com.ramazan.keepup.data_transfer.ApiYaniti;
+import com.ramazan.keepup.data_transfer.YorumOlusturmaIstegi;
+import com.ramazan.keepup.data_transfer.PostYaniti;
+import com.ramazan.keepup.model.AktiviteTuru;
+import com.ramazan.keepup.model.Yorum;
+import com.ramazan.keepup.model.Kullanici;
+import com.ramazan.keepup.service.AuthService;
+import com.ramazan.keepup.service.PostService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Gönderiler aktivitelerden oluşturulur: POST /api/activities/{id}/share
+ */
+@RestController
+@RequestMapping("/api/posts")
+@RequiredArgsConstructor
+public class PostRestController {
+
+    private final PostService postService;
+    private final AuthService authService;
+
+    @GetMapping
+    public ResponseEntity<List<PostYaniti>> getPostlar(@RequestParam(name = "tur", required = false) AktiviteTuru tur) {
+        Kullanici ben = authService.mevcutKullaniciVeyaNull();
+        return ResponseEntity.ok(postService.yanitlaraDonustur(postService.getTureGorePostlar(tur, ben), ben));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<PostYaniti> getPostById(@PathVariable Long id) {
+        Kullanici ben = authService.mevcutKullaniciVeyaNull();
+        return ResponseEntity.ok(postService.yanitlaraDonustur(List.of(postService.getPostById(id, ben)), ben).get(0));
+    }
+
+    @PostMapping("/{id}/like")
+    public ResponseEntity<Map<String, Object>> begeniDegistir(@PathVariable Long id) {
+        return ResponseEntity.ok(postService.begeniDegistir(id, authService.kullaniciGerekli()));
+    }
+
+    @PostMapping("/{id}/comments")
+    public ResponseEntity<Yorum> yorumEkle(@PathVariable Long id, @RequestBody YorumOlusturmaIstegi istek) {
+        Kullanici ben = authService.kullaniciGerekli();
+        return ResponseEntity.ok(postService.yorumEkle(id, istek.getIcerik(), ben));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiYaniti<Void>> postSil(@PathVariable Long id) {
+        postService.postSil(id, authService.kullaniciGerekli());
+        return ResponseEntity.ok(ApiYaniti.ok("Gönderi silindi.", null));
+    }
+}

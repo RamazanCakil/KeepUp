@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: bas(${profilKullanicisi.adSoyad}, true)}"></head>
+<body class="profile-page">
+
+    <header th:replace="~{fragments/layout :: ust(${benMi} ? 'profile' : '')}"></header>
+
+    <!-- PROFİL ÜST BÖLÜM -->
+    <div class="profile-hero" th:classappend="${profilKullanicisi.aktifTema.cssSinifi}">
+        <div class="profile-hero-inner">
+            <div class="profile-avatar-wrap">
+                <img th:replace="~{fragments/layout :: avatar(${profilKullanicisi.avatarUrl}, ${profilKullanicisi.adSoyad}, ${'profile-hero-avatar' + (profilKullanicisi?.premiumMu ? ' gold-frame' : '')})}">
+            </div>
+            <div class="profile-hero-info">
+                <h1 class="profile-hero-name"><span th:text="${profilKullanicisi.adSoyad}">Ad Soyad</span><span th:replace="~{fragments/layout :: premiumRozet(${profilKullanicisi})}"></span></h1>
+                <p class="profile-hero-handle" th:text="${'@' + profilKullanicisi.kullaniciAdi}">@kullanici</p>
+                <p class="profile-hero-bio" th:if="${profilKullanicisi.bio != null}" th:text="${profilKullanicisi.bio}">Biyografi</p>
+                <p class="profile-hero-loc" th:if="${profilKullanicisi.konum != null}" th:text="${'📍 ' + profilKullanicisi.konum}">Konum</p>
+                <div class="profile-hero-follow">
+                    <span><strong th:text="${takipciSayisi}">0</strong> takipçi</span>
+                    <span><strong th:text="${takipEdilenSayisi}">0</strong> takip</span>
+                </div>
+                <div class="profile-hero-actions">
+                    <th:block th:if="${benMi}">
+                        <button class="btn-hero" onclick="duzenlemePenceresiniAc()">✏️ Profili Düzenle</button>
+                        <button class="btn-logout" data-logout>🚪 Çıkış Yap</button>
+                    </th:block>
+                    <th:block th:if="${!benMi}">
+                        <button th:if="${engelledimMi}" class="btn-hero" th:onclick="|engeliKaldir(${profilKullanicisi.id})|">Engeli Kaldır</button>
+                        <button th:unless="${engelledimMi}" class="btn-hero" id="followBtn" th:attr="data-following=${takipEdiliyorMu}"
+                                th:onclick="|takibiDegistir(${profilKullanicisi.id})|"
+                                th:text="${takipEdiliyorMu} ? 'Takipten Çık' : '+ Takip Et'">+ Takip Et</button>
+                        <th:block th:if="${!engelledimMi}"><button th:replace="~{fragments/layout :: icerikMenusu('KULLANICI', ${profilKullanicisi.id}, ${profilKullanicisi.id}, ${profilKullanicisi.adSoyad})}"></button></th:block>
+                    </th:block>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <p class="blocked-note" th:if="${engelledimMi}">🚫 Bu kişiyi engelledin. Birbirinizin gönderilerini, yorumlarını ve mesajlarını görmüyorsunuz.</p>
+
+    <div class="profile-stats-row" th:unless="${engelledimMi}">
+        <div class="p-stat-card">
+            <span class="p-stat-num" th:text="${toplamKm}">0</span>
+            <span class="p-stat-lbl">Toplam km</span>
+        </div>
+        <div class="p-stat-card">
+            <span class="p-stat-num" th:text="${aktiviteSayisi}">0</span>
+            <span class="p-stat-lbl">Aktivite</span>
+        </div>
+        <div class="p-stat-card">
+            <span class="p-stat-num" th:text="${toplamSaat}">0</span>
+            <span class="p-stat-lbl">Saat</span>
+        </div>
+        <div class="p-stat-card">
+            <span class="p-stat-num" th:text="${#lists.size(postlarim)}">0</span>
+            <span class="p-stat-lbl">Gönderi</span>
+        </div>
+    </div>
+
+    <div class="profile-body" th:unless="${engelledimMi}">
+        <div class="profile-tabs" role="tablist">
+            <button th:if="${benMi}" class="ptab" data-tab="activities">🏁 Aktivite Geçmişi</button>
+            <button th:if="${benMi}" class="ptab" data-tab="routes">🗺️ Rotalarım</button>
+            <button th:if="${benMi}" class="ptab" data-tab="stats">📊 İstatistikler</button>
+            <button class="ptab" data-tab="events">👥 Etkinlikler</button>
+            <button class="ptab" data-tab="posts">📸 Gönderiler</button>
+            <button th:if="${benMi && profilKullanicisi.rol == 'ADMIN'}" class="ptab" data-tab="reports">🚩 Şikayetler</button>
+            <button th:if="${benMi && profilKullanicisi.rol == 'ADMIN'}" class="ptab" data-tab="db">💾 Veritabanı</button>
+        </div>
+
+        <!-- AKTİVİTE GEÇMİŞİ -->
+        <div class="ptab-content" id="tab-activities" th:if="${benMi}">
+            <div class="section-header">
+                <span class="section-title">Aktivite Geçmişim</span>
+                <a th:href="@{/routes}" class="section-action-link">Bir rotaya katıl →</a>
+            </div>
+            <div class="empty-tab-state" th:if="${#lists.isEmpty(aktiviteler)}">
+                <div class="empty-icon">🏁</div>
+                <h4>Henüz tamamlanmış aktivite yok</h4>
+                <p>Paylaşılan bir rotaya katıl; etkinlik saati gelince canlı takiple tamamla, aktiviten buraya otomatik kaydedilsin.</p>
+                <a th:href="@{/routes}" class="btn-primary">Rotaları Keşfet</a>
+            </div>
+            <div class="activity-list">
+                <div class="activity-card" th:each="a : ${aktiviteler}">
+                    <div class="activity-map" data-route-map="static" th:attr="data-coords=${a.rotaKoordinatlariJson}"></div>
+                    <div class="activity-body">
+                        <div class="activity-top">
+                            <span class="activity-type" th:text="${a.aktiviteTuru.emoji + ' ' + a.aktiviteTuru.gorunenAd}">Koşu</span>
+                            <span class="activity-date" th:text="${#temporals.format(a.tamamlanmaZamani, 'dd MMM yyyy HH:mm')}">tarih</span>
+                        </div>
+                        <h4 class="activity-title" th:text="${a.baslik}">Aktivite</h4>
+                        <div class="activity-badges">
+                            <span class="badge-ok" th:if="${a.rotaTamamlandi}">✓ Rota tamamlandı</span>
+                            <a class="badge-link" th:if="${a.etkinlikId != null}" th:href="@{'/events/' + ${a.etkinlikId}}">👥 Grup etkinliği</a>
+                        </div>
+                        <div class="activity-stats">
+                            <div><span>Mesafe</span><strong th:text="${#numbers.formatDecimal(a.mesafeKm, 1, 2) + ' km'}">5 km</strong></div>
+                            <div><span>Süre</span><strong th:text="${a.sureMetni}">30 dk</strong></div>
+                            <div><span>Ort. hız</span><strong th:text="${a.ortHiz}">10 km/sa</strong></div>
+                            <div><span>Tempo</span><strong th:text="${a.tempo ?: '-'}">5:00</strong></div>
+                        </div>
+                        <div class="activity-actions">
+                            <a th:if="${!a.postOlarakPaylasildi}" th:href="@{'/activities/' + ${a.id} + '/share'}" class="btn-primary btn-sm">📸 Fotoğrafla Paylaş</a>
+                            <a th:if="${a.postOlarakPaylasildi && a.postId != null}" th:href="@{'/posts/' + ${a.postId}}" class="btn-secondary-outline btn-sm">Gönderiyi gör</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ROTALARIM -->
+        <div class="ptab-content" id="tab-routes" th:if="${benMi}">
+            <div class="section-header">
+                <span class="section-title">Kayıtlı Rotalarım <small>(yalnızca sen görürsün)</small></span>
+                <a th:href="@{/routes/create}" class="section-action-link">+ Yeni Rota Çiz</a>
+            </div>
+            <div class="empty-tab-state" th:if="${#lists.isEmpty(rotalarim)}">
+                <div class="empty-icon">🗺️</div>
+                <h4>Henüz kaydedilmiş rota yok</h4>
+                <p>Haritadan başlangıç ve bitiş noktası seçerek ilk rotanı oluştur.</p>
+                <a th:href="@{/routes/create}" class="btn-primary">+ Haritadan Rota Çiz</a>
+            </div>
+            <div class="route-card-list">
+                <div class="my-route-card" th:each="r : ${rotalarim}" th:attr="data-route-id=${r.id}">
+                    <div class="my-route-thumb" data-route-map="static" th:attr="data-coords=${r.rotaKoordinatlariJson}"></div>
+                    <div class="my-route-info">
+                        <h4 class="my-route-title" th:text="${r.baslik}">Rota</h4>
+                        <div class="my-route-meta">
+                            <span th:text="${r.aktiviteTuru.emoji}">🏃</span>
+                            <span th:text="${r.mesafeKm + ' km'}">12.4 km</span>
+                            <span class="dot">•</span>
+                            <span th:text="${'~' + r.tahminiDakika + ' dk'}">65 dk</span>
+                            <span class="dot">•</span>
+                            <span th:text="${r.zorluk}">Orta</span>
+                        </div>
+                    </div>
+                    <div class="my-route-actions">
+                        <a th:href="@{'/routes/' + ${r.id} + '/share'}" class="route-share-pill">🚀 Paylaş</a>
+                        <a th:href="@{'/routes/' + ${r.id} + '/gpx'}" class="btn-secondary-outline btn-sm" th:title="${profilKullanicisi.premiumMu} ? 'Rotayı GPX dosyası olarak indir' : 'GPX indirme Premium üyelere özel'" th:text="${profilKullanicisi.premiumMu} ? '📥 GPX' : '👑 GPX'">📥 GPX</a>
+                        <button class="route-delete-btn" th:onclick="|rotaSil(${r.id})|" title="Rotayı sil">🗑️</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- İSTATİSTİKLER (Premium) -->
+        <div class="ptab-content" id="tab-stats" th:if="${benMi}">
+            <div class="section-header">
+                <span class="section-title">İstatistiklerim</span>
+            </div>
+            <div class="empty-tab-state" th:if="${istatistikler == null}">
+                <div class="empty-icon">👑</div>
+                <h4>Gelişmiş istatistikler Premium'a özel</h4>
+                <p>Haftalık mesafe grafiğini, aylık karşılaştırmanı ve kişisel rekorlarını gör.</p>
+                <a th:href="@{/premium}" class="btn-primary">Premium'u İncele</a>
+            </div>
+            <th:block th:if="${istatistikler != null}">
+                <div class="stats-card">
+                    <h4>Haftalık mesafe (km), son 8 hafta</h4>
+                    <div class="week-chart" role="list">
+                        <div class="week-col" role="listitem" tabindex="0" th:each="h : ${istatistikler.haftalar}"
+                             th:attr="aria-label=${h.etiket + ' haftası: ' + #numbers.formatDecimal(h.km, 1, 1) + ' km'}">
+                            <span class="week-tip" th:text="${h.etiket + ' haftası: ' + #numbers.formatDecimal(h.km, 1, 1) + ' km'}">hafta</span>
+                            <div class="week-area">
+                                <span class="week-val" th:if="${h.etiketGoster}" th:text="${#numbers.formatDecimal(h.km, 1, 1)}">12,4</span>
+                                <div class="week-bar" th:style="${'height:' + (h.yuzde * 0.85) + '%'}"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="week-labels" aria-hidden="true">
+                        <span th:each="h : ${istatistikler.haftalar}" th:text="${h.etiket}">22 Ara</span>
+                    </div>
+                </div>
+                <div class="stats-card">
+                    <h4>Aylık karşılaştırma</h4>
+                    <div class="stats-tiles">
+                        <div><span>Bu ay</span><strong th:text="${#numbers.formatDecimal(istatistikler.buAyKm, 1, 1) + ' km'}">0 km</strong></div>
+                        <div><span>Geçen ay</span><strong th:text="${#numbers.formatDecimal(istatistikler.gecenAyKm, 1, 1) + ' km'}">0 km</strong></div>
+                    </div>
+                </div>
+                <div class="stats-card">
+                    <h4>🏆 Kişisel rekorlar</h4>
+                    <div class="stats-tiles">
+                        <div><span>En uzun mesafe</span><strong th:text="${istatistikler.enUzunMesafeKm > 0 ? #numbers.formatDecimal(istatistikler.enUzunMesafeKm, 1, 1) + ' km' : '-'}">12 km</strong></div>
+                        <div><span>En uzun süre</span><strong th:text="${istatistikler.enUzunSure}">1 sa</strong></div>
+                        <div><span>En yüksek ort. hız</span><strong th:text="${istatistikler.enYuksekOrtHiz}">11 km/sa</strong></div>
+                    </div>
+                </div>
+            </th:block>
+        </div>
+
+        <!-- ETKİNLİKLER -->
+        <div class="ptab-content" id="tab-events">
+            <div class="section-header">
+                <span class="section-title" th:text="${benMi} ? 'Katıldığım Etkinlikler' : 'Katıldığı Etkinlikler'">Etkinlikler</span>
+                <a th:href="@{/routes}" class="section-action-link">Tüm Rotalar →</a>
+            </div>
+            <div class="empty-tab-state" th:if="${#lists.isEmpty(etkinliklerim)}">
+                <div class="empty-icon">👥</div>
+                <h4>Henüz etkinlik yok</h4>
+                <a th:if="${benMi}" th:href="@{/routes}" class="btn-primary">Rotaları Keşfet</a>
+            </div>
+            <div class="events-list">
+                <div class="my-event-card" th:each="ev : ${etkinliklerim}">
+                    <div class="my-event-date-box">
+                        <span class="ev-day" th:text="${#temporals.format(ev.etkinlikTarihi, 'dd')}">12</span>
+                        <span class="ev-month" th:text="${#temporals.format(ev.etkinlikTarihi, 'MMM')}">Haz</span>
+                        <span class="ev-time-txt" th:text="${#temporals.format(ev.etkinlikSaati, 'HH:mm')}">09:00</span>
+                    </div>
+                    <div class="my-event-info">
+                        <span class="my-event-type">
+                            <span th:text="${ev.aktiviteTuru.emoji + ' ' + ev.aktiviteTuru.gorunenAd}">Koşu</span>
+                            <span class="status-badge" th:classappend="${'status-' + ev.durum.name().toLowerCase()}" th:text="${ev.durum.gorunenAd}">Planlandı</span>
+                        </span>
+                        <h3 class="my-event-title" th:text="${ev.baslik}">Etkinlik</h3>
+                        <span class="my-event-place" th:text="${'📍 ' + ev.bulusmaNoktasi}">Buluşma</span>
+                    </div>
+                    <a th:href="@{'/events/' + ${ev.id}}" class="btn-event-view">Görüntüle →</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- GÖNDERİLER -->
+        <div class="ptab-content" id="tab-posts">
+            <div class="section-header">
+                <span class="section-title">Paylaşılan Gönderiler</span>
+            </div>
+            <div class="empty-tab-state" th:if="${#lists.isEmpty(postlarim)}">
+                <div class="empty-icon">📸</div>
+                <h4>Henüz gönderi yok</h4>
+                <p th:if="${benMi}">Aktivite geçmişindeki bir aktiviteyi fotoğrafla paylaşabilirsin.</p>
+            </div>
+            <div class="my-posts-grid">
+                <article class="my-post-card" th:each="post : ${postlarim}">
+                    <a th:href="@{'/posts/' + ${post.id}}">
+                        <img th:if="${post.gorselUrl != null}" th:src="${post.gorselUrl}" th:alt="${post.baslik}" class="my-post-img" loading="lazy">
+                        <div th:if="${post.gorselUrl == null}" class="my-post-img-placeholder"><span th:text="${post.aktiviteTuru.emoji}">🏃</span></div>
+                    </a>
+                    <div class="my-post-body">
+                        <h4 class="my-post-title" th:text="${post.baslik}">Başlık</h4>
+                        <div class="my-post-meta">
+                            <span th:text="${post.aktiviteTuru.emoji}"></span>
+                            <span th:if="${post.mesafeKm != null}" th:text="${#numbers.formatDecimal(post.mesafeKm, 1, 1) + ' km'}"></span>
+                            <span th:text="${'❤️ ' + post.begeniSayisi}"></span>
+                        </div>
+                        <a th:href="@{'/posts/' + ${post.id}}" class="my-post-link">Detaylar →</a>
+                    </div>
+                </article>
+            </div>
+        </div>
+
+        <!-- ŞİKAYETLER (yalnızca ADMIN) -->
+        <div class="ptab-content" id="tab-reports" th:if="${benMi && profilKullanicisi.rol == 'ADMIN'}">
+            <div class="section-header">
+                <span class="section-title">Şikayetler</span>
+                <select id="reportStatus" class="report-status" aria-label="Hangi şikayetler" onchange="sikayetleriGetir()">
+                    <option value="ACIK">Bekleyenler</option>
+                    <option value="KALDIRILDI">İşlem yapılanlar</option>
+                    <option value="KAPATILDI">Kapatılanlar</option>
+                </select>
+            </div>
+            <div id="reportList"></div>
+        </div>
+
+        <!-- VERİTABANI (yalnızca ADMIN) -->
+        <div class="ptab-content" id="tab-db" th:if="${benMi && profilKullanicisi.rol == 'ADMIN'}">
+            <div class="db-card">
+                <h3 class="db-card-title">🐬 MySQL Yedekleme (yönetici)</h3>
+                <p class="db-card-sub">Tüm veritabanını MySQL uyumlu .sql dosyası olarak indir veya projedeki yedeği güncelle.</p>
+                <div class="db-btn-row">
+                    <a href="/api/database/export-sql" class="btn-db-primary" download="keepup_mysql_dump.sql">📥 SQL Dosyasını İndir</a>
+                    <button type="button" class="btn-db-secondary" onclick="projeDokumunuGuncelle(this)">💾 Projedeki SQL Yedeğini Güncelle</button>
+                </div>
+                <div class="db-guide">
+                    <h4>MySQL'e geçiş</h4>
+                    <ol>
+                        <li><code>keepup_mysql_dump.sql</code> dosyasını MySQL Workbench/CLI ile çalıştır.</li>
+                        <li><code>application.properties</code> içinde <code>spring.profiles.active=mysql</code> satırını aç.</li>
+                        <li>Uygulamayı yeniden başlat.</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PROFİL DÜZENLE -->
+    <div class="modal-overlay" id="editProfileModal" th:if="${benMi}">
+        <div class="modal-window">
+            <div class="modal-header">
+                <h3>Profili Düzenle</h3>
+                <button class="close-modal-btn" onclick="duzenlemePenceresiniKapat()">&times;</button>
+            </div>
+            <form id="editProfileForm" class="modal-form">
+                <div class="avatar-edit-row">
+                    <img id="editAvatarPreview" th:src="${profilKullanicisi.avatarUrl != null} ? ${profilKullanicisi.avatarUrl} : @{/images/avatar.svg}" alt="" onerror="this.onerror=null;this.src='/images/avatar.svg'">
+                    <div>
+                        <label class="btn-secondary-outline btn-sm" for="avatarInput">📷 Fotoğraf Yükle</label>
+                        <button type="button" class="btn-text-danger" onclick="avatariKaldir()">Kaldır</button>
+                        <input type="file" id="avatarInput" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+                    </div>
+                </div>
+                <input type="hidden" id="editAvatarUrl" th:value="${profilKullanicisi.avatarUrl}">
+                <div class="form-group">
+                    <label for="editFullName">Ad Soyad *</label>
+                    <input type="text" id="editFullName" th:value="${profilKullanicisi.adSoyad}" maxlength="150" required>
+                </div>
+                <div class="form-group">
+                    <label for="editLocation">Konum</label>
+                    <input type="text" id="editLocation" th:value="${profilKullanicisi.konum}" maxlength="120">
+                </div>
+                <div class="form-group">
+                    <label for="editBio">Biyografi</label>
+                    <textarea id="editBio" rows="3" maxlength="500" th:text="${profilKullanicisi.bio}"></textarea>
+                </div>
+                <div class="form-error" id="editError"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary" onclick="duzenlemePenceresiniKapat()">Vazgeç</button>
+                    <button type="submit" class="btn-primary">Kaydet</button>
+                </div>
+                <button type="button" class="btn-text-plain" onclick="engellenenleriAc()">Engellediğim kişiler</button>
+                <button type="button" class="btn-text-danger" onclick="hesapSilmePenceresiniAc()">Hesabımı sil</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ENGELLEDİĞİM KİŞİLER -->
+    <div class="modal-overlay" id="blockedModal" th:if="${benMi}">
+        <div class="modal-window">
+            <div class="modal-header">
+                <h3>Engellediğim Kişiler</h3>
+                <button class="close-modal-btn" onclick="document.getElementById('blockedModal').classList.remove('active')" aria-label="Kapat">&times;</button>
+            </div>
+            <div class="modal-form" id="blockedList"></div>
+        </div>
+    </div>
+
+    <!-- HESABIMI SİL -->
+    <div class="modal-overlay" id="deleteAccountModal" th:if="${benMi}">
+        <div class="modal-window">
+            <div class="modal-header">
+                <h3>Hesabımı Sil</h3>
+                <button class="close-modal-btn" onclick="hesapSilmePenceresiniKapat()" aria-label="Kapat">&times;</button>
+            </div>
+            <form id="deleteAccountForm" class="modal-form">
+                <p>Hesabın hemen ve kalıcı olarak silinir, geri alınamaz.</p>
+                <ul class="delete-list">
+                    <li>Profilin, rotaların, aktivite geçmişin, gönderilerin, fotoğrafların, yorumların ve mesajların silinir.</li>
+                    <li>Düzenlediğin etkinlikler ve sohbetleri katılanlar için de silinir.</li>
+                    <li th:if="${profilKullanicisi.premiumMu}">Premium üyeliğin biter, kalan günler için kendiliğinden iade yapılmaz. <a th:href="@{/iade}" target="_blank">İade hakkın</a> varsa önce iade iste.</li>
+                    <li>Premium sipariş kaydın varsa yasal süre boyunca adın ve e-postan olmadan saklanır.</li>
+                </ul>
+                <div class="form-group">
+                    <label for="deletePassword">Onaylamak için şifreni yaz</label>
+                    <input type="password" id="deletePassword" autocomplete="current-password" required>
+                </div>
+                <div class="form-error" id="deleteError" role="alert"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary" onclick="hesapSilmePenceresiniKapat()">Vazgeç</button>
+                    <button type="submit" class="btn-danger" id="deleteAccountBtn">Hesabımı Kalıcı Olarak Sil</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <footer th:replace="~{fragments/layout :: altBilgi}"></footer>
+    <nav th:replace="~{fragments/layout :: altMenu(${benMi} ? 'profile' : '')}"></nav>
+
+    <script th:inline="javascript">
+        const BASLANGIC_SEKMESI = /*[[${sekme}]]*/ 'activities';
+
+        // ---- Sekmeler (harita boyutları sekme açılınca yeniden hesaplanır) ----
+        function sekmeGoster(ad) {
+            const buton = document.querySelector(`.ptab[data-tab="${ad}"]`) || document.querySelector('.ptab');
+            if (!buton) return;
+            ad = buton.dataset.tab;
+            document.querySelectorAll('.ptab').forEach(b => b.classList.toggle('active', b === buton));
+            document.querySelectorAll('.ptab-content').forEach(c => c.classList.toggle('active', c.id === 'tab-' + ad));
+            const panel = document.getElementById('tab-' + ad);
+            if (panel) panel.querySelectorAll('[data-route-map]').forEach(oge => {
+                if (!oge.dataset.mapReady) { oge.dataset.mapReady = '1'; KeepUp.rotaHaritasiCiz(oge, oge.dataset.coords, { interactive: false, padding: 10 }); }
+            });
+            if (ad === 'reports') sikayetleriGetir();
+            history.replaceState(null, '', location.pathname + (location.pathname === '/profile' ? '?sekme=' + ad : ''));
+        }
+        // Gizli sekmelerdeki haritaları uygulama.js hemen çizmesin (boyutları 0 olur); sekme açılınca çizilir
+        document.querySelectorAll('.ptab-content [data-route-map]').forEach(oge => oge.dataset.mapReady = 'pending');
+        document.querySelectorAll('.ptab').forEach(b => b.addEventListener('click', () => sekmeGoster(b.dataset.tab)));
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('.ptab-content [data-route-map]').forEach(oge => delete oge.dataset.mapReady);
+            sekmeGoster(BASLANGIC_SEKMESI);
+            if (new URLSearchParams(location.search).get('saved')) KeepUp.bildirim('Rota kaydedildi! “Paylaş” ile tarih ve saat ekleyebilirsin.');
+        });
+
+        async function rotaSil(id) {
+            if (!confirm('Bu rota silinsin mi?')) return;
+            try {
+                await KeepUp.api(`/api/routes/${id}`, { method: 'DELETE' });
+                document.querySelector(`[data-route-id="${id}"]`).remove();
+                KeepUp.bildirim('Rota silindi.');
+            } catch (e) { KeepUp.bildirim(e.message, 'error'); }
+        }
+
+        async function takibiDegistir(kullaniciId) {
+            if (!KeepUp.girisGerekli()) return;
+            const buton = document.getElementById('followBtn');
+            const takipEdiliyor = buton.dataset.following === 'true';
+            try {
+                await KeepUp.api(`/api/users/${kullaniciId}/follow`, { method: takipEdiliyor ? 'DELETE' : 'POST' });
+                location.reload();
+            } catch (e) { KeepUp.bildirim(e.message, 'error'); }
+        }
+
+        // ---- Profil düzenleme ----
+        function duzenlemePenceresiniAc() { document.getElementById('editProfileModal').classList.add('active'); }
+        function duzenlemePenceresiniKapat() { document.getElementById('editProfileModal').classList.remove('active'); }
+        function avatariKaldir() {
+            document.getElementById('editAvatarUrl').value = '';
+            document.getElementById('editAvatarPreview').src = '/images/avatar.svg';
+        }
+        const avatarGirdisi = document.getElementById('avatarInput');
+        if (avatarGirdisi) avatarGirdisi.addEventListener('change', async () => {
+            const f = avatarGirdisi.files[0];
+            if (!f) return;
+            try {
+                const url = await KeepUp.gorselYukle(f);
+                document.getElementById('editAvatarUrl').value = url;
+                document.getElementById('editAvatarPreview').src = url;
+            } catch (e) { KeepUp.bildirim(e.message, 'error'); }
+        });
+        const duzenlemeFormu = document.getElementById('editProfileForm');
+        if (duzenlemeFormu) duzenlemeFormu.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                await KeepUp.api('/api/users/me', {
+                    method: 'PUT',
+                    body: {
+                        adSoyad: document.getElementById('editFullName').value,
+                        konum: document.getElementById('editLocation').value,
+                        bio: document.getElementById('editBio').value,
+                        avatarUrl: document.getElementById('editAvatarUrl').value
+                    }
+                });
+                location.reload();
+            } catch (istisna) { document.getElementById('editError').textContent = istisna.message; }
+        });
+
+        // ---- Hesap silme ----
+        function hesapSilmePenceresiniAc() {
+            duzenlemePenceresiniKapat();
+            document.getElementById('deleteAccountModal').classList.add('active');
+            document.getElementById('deletePassword').focus();
+        }
+        function hesapSilmePenceresiniKapat() {
+            document.getElementById('deleteAccountModal').classList.remove('active');
+            document.getElementById('deleteAccountForm').reset();
+            document.getElementById('deleteError').textContent = '';
+        }
+        const silmeFormu = document.getElementById('deleteAccountForm');
+        if (silmeFormu) silmeFormu.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const buton = document.getElementById('deleteAccountBtn');
+            buton.disabled = true;
+            try {
+                await KeepUp.api('/api/auth/hesabimi-sil', { method: 'POST', body: { sifre: document.getElementById('deletePassword').value } });
+                location.href = '/';
+            } catch (istisna) {
+                document.getElementById('deleteError').textContent = istisna.message;
+                buton.disabled = false;
+            }
+        });
+
+        // ---- Engelleme ----
+        async function engeliKaldir(kullaniciId) {
+            try {
+                await KeepUp.api(`/api/users/${kullaniciId}/block`, { method: 'DELETE' });
+                location.reload();
+            } catch (e) { KeepUp.bildirim(e.message, 'error'); }
+        }
+
+        async function engellenenleriAc() {
+            duzenlemePenceresiniKapat();
+            const liste = document.getElementById('blockedList'), esc = KeepUp.htmlKacis;
+            liste.textContent = 'Yükleniyor...';
+            document.getElementById('blockedModal').classList.add('active');
+            try {
+                const kisiler = (await KeepUp.api('/api/users/me/blocked')).veri;
+                liste.innerHTML = kisiler.length === 0 ? '<p>Kimseyi engellemedin.</p>' : kisiler.map(k => `
+                    <div class="blocked-row">
+                        <img src="${esc(KeepUp.avatar(k.avatarUrl))}" class="comment-avatar" alt="" onerror="this.onerror=null;this.src='/images/avatar.svg'">
+                        <div><strong>${esc(k.adSoyad)}</strong><small>@${esc(k.kullaniciAdi)}</small></div>
+                        <button type="button" class="btn-secondary-outline btn-sm" onclick="engeliKaldir(${k.id})">Engeli Kaldır</button>
+                    </div>`).join('');
+            } catch (e) { liste.textContent = e.message; }
+        }
+
+        // ---- Şikayetler (yönetici) ----
+        const SIKAYET_SAYFASI = {
+            GONDERI: s => `/posts/${s.hedefId}`,
+            ETKINLIK: s => `/events/${s.hedefId}`,
+            KULLANICI: s => `/users/${encodeURIComponent(s.sikayetEdilen.kullaniciAdi)}`
+        };
+
+        async function sikayetleriGetir() {
+            const liste = document.getElementById('reportList'), esc = KeepUp.htmlKacis;
+            const durum = document.getElementById('reportStatus').value;
+            try {
+                const sikayetler = (await KeepUp.api('/api/admin/reports?durum=' + durum)).veri;
+                liste.innerHTML = sikayetler.length === 0 ? '<div class="empty-tab-state"><h4>Burada şikayet yok</h4></div>' : sikayetler.map(s => {
+                    const acik = s.durum === 'ACIK', askida = s.sikayetEdilen.askidaMi, sayfa = SIKAYET_SAYFASI[s.tur];
+                    return `<article class="report-card">
+                        <div class="report-head"><strong>${esc(s.turAdi)}: ${esc(s.neden)}</strong><small>${new Date(s.olusturulmaZamani).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' })}</small></div>
+                        <blockquote>${esc(s.icerikMetni) || '(yazı yok)'}</blockquote>
+                        ${s.aciklama ? `<p>Şikayet edenin notu: ${esc(s.aciklama)}</p>` : ''}
+                        <p>Sahibi: <strong>${esc(s.sikayetEdilen.adSoyad)}</strong> @${esc(s.sikayetEdilen.kullaniciAdi)}${askida ? ' (askıda)' : ''} · Şikayet eden: @${esc(s.sikayetEden.kullaniciAdi)}</p>
+                        <div class="report-actions">
+                            ${acik && sayfa && !askida ? `<a class="btn-secondary-outline btn-sm" href="${sayfa(s)}" target="_blank">Sayfasını aç</a>` : ''}
+                            ${acik && s.tur !== 'KULLANICI' ? `<button class="btn-danger btn-sm" onclick="sikayetIslemi(this, 'POST', '/api/admin/reports/${s.id}/remove', 'Bu içerik kalıcı olarak silinsin mi?')">İçeriği Kaldır</button>` : ''}
+                            ${askida
+                                ? `<button class="btn-secondary-outline btn-sm" onclick="sikayetIslemi(this, 'DELETE', '/api/admin/users/${s.sikayetEdilen.id}/suspend', 'Hesap yeniden açılsın mı?')">Askıyı Kaldır</button>`
+                                : `<button class="btn-secondary-outline btn-sm" onclick="sikayetIslemi(this, 'POST', '/api/admin/users/${s.sikayetEdilen.id}/suspend', 'Bu kişi giriş yapamasın ve içerikleri görünmesin mi? İstediğinde geri açabilirsin.')">Hesabı Askıya Al</button>`}
+                            ${acik ? `<button class="btn-secondary-outline btn-sm" onclick="sikayetIslemi(this, 'POST', '/api/admin/reports/${s.id}/close')">Sorun Yok, Kapat</button>` : ''}
+                        </div>
+                    </article>`;
+                }).join('');
+            } catch (e) { liste.textContent = e.message; }
+        }
+
+        async function sikayetIslemi(buton, method, adres, soru) {
+            if (soru && !confirm(soru)) return;
+            buton.disabled = true;
+            try {
+                KeepUp.bildirim((await KeepUp.api(adres, { method })).mesaj);
+                sikayetleriGetir();
+            } catch (e) {
+                KeepUp.bildirim(e.message, 'error');
+                buton.disabled = false;
+            }
+        }
+
+        async function projeDokumunuGuncelle(buton) {
+            buton.disabled = true;
+            try {
+                const r = await KeepUp.api('/api/database/save-dump', { method: 'POST' });
+                KeepUp.bildirim('SQL yedeği güncellendi: ' + r.yol);
+            } catch (e) { KeepUp.bildirim(e.message, 'error'); }
+            finally { buton.disabled = false; }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: bas('Rota Oluştur', true)}"></head>
+<body class="create-route-page">
+
+    <header th:replace="~{fragments/layout :: ust('routes')}"></header>
+
+    <main class="feed-main create-route-layout">
+        <div class="create-header-banner">
+            <div class="banner-top-row">
+                <a th:href="@{/profile(sekme='routes')}" class="back-pill-btn">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"></path></svg>
+                    <span>Rotalarım</span>
+                </a>
+                <span class="step-badge">Adım 1: Haritadan çiz & kaydet</span>
+            </div>
+            <h1 class="banner-title">Rota Oluştur</h1>
+            <p class="banner-subtitle">Haritaya tıklayarak başlangıç, ara noktalar ve bitiş noktasını seç. Rota yollara/patikalara göre otomatik çizilir.</p>
+        </div>
+
+        <div class="map-builder-container">
+            <div class="map-viewport-wrapper">
+                <div id="builderMap" class="builder-leaflet-map"></div>
+
+                <div class="map-floating-controls">
+                    <button type="button" class="map-float-btn" id="findLocationBtn" title="Konumuma git">📍</button>
+                    <button type="button" class="map-float-btn" id="undoPointBtn" title="Son noktayı geri al">↶</button>
+                    <button type="button" class="map-float-btn" id="clearPointsBtn" title="Tümünü temizle">🗑️</button>
+                </div>
+
+                <div class="map-live-metrics">
+                    <div class="metric-item">
+                        <span class="m-label">Mesafe</span>
+                        <strong class="m-val" id="displayDistance">0.0 km</strong>
+                    </div>
+                    <div class="metric-divider">|</div>
+                    <div class="metric-item">
+                        <span class="m-label">Tahmini Süre</span>
+                        <strong class="m-val" id="displayDuration">0 dk</strong>
+                    </div>
+                    <div class="metric-divider">|</div>
+                    <div class="metric-item">
+                        <span class="m-label">Nokta</span>
+                        <strong class="m-val" id="displayPointCount">0</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="map-help-hint">
+                💡 İlk tıklama <strong>başlangıç</strong>, son tıklama <strong>bitiş</strong> noktasıdır. Aradaki tıklamalar rotanın geçeceği yerlerdir.
+                <label class="snap-toggle"><input type="checkbox" id="snapToggle" checked> Yollara / patikalara uydur</label>
+            </div>
+
+            <div class="route-bottom-sheet">
+                <form id="saveRouteForm">
+                    <div class="form-group">
+                        <label for="routeTitle">Rota Başlığı *</label>
+                        <input type="text" id="routeTitle" placeholder="Örn: Belgrad Ormanı Neşet Suyu Turu" maxlength="120" required>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="routeActivityType">Aktivite Türü *</label>
+                            <select id="routeActivityType" required>
+                                <option th:each="t : ${aktiviteTurleri}" th:value="${t.name()}" th:text="${t.emoji + ' ' + t.gorunenAd}">Koşu</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="routeDifficulty">Zorluk</label>
+                            <select id="routeDifficulty">
+                                <option value="Kolay">Kolay</option>
+                                <option value="Orta" selected>Orta</option>
+                                <option value="Zor">Zor</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="startName">Başlangıç Yeri</label>
+                            <input type="text" id="startName" placeholder="Örn: Neşet Suyu Otoparkı">
+                        </div>
+                        <div class="form-group">
+                            <label for="endName">Bitiş Yeri</label>
+                            <input type="text" id="endName" placeholder="Örn: Bentler">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="routeDescription">Açıklama</label>
+                        <textarea id="routeDescription" rows="2" placeholder="Zemin durumu, manzara, parkur detayları..."></textarea>
+                    </div>
+
+                    <div class="form-error" id="formError"></div>
+
+                    <button type="submit" class="btn-save-route-gradient" id="saveRouteBtn">
+                        <span>Rotayı Kaydet</span>
+                    </button>
+                    <p class="form-hint">Kaydedilen rotalar yalnızca sana görünür. Sonra “Paylaş” ile tarih/saat ekleyip herkese açabilirsin.</p>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <nav th:replace="~{fragments/layout :: altMenu('routes')}"></nav>
+
+    <script>
+        let harita;
+        let araNoktalar = [];       // Kullanıcının tıkladığı noktalar
+        let isaretciler = [];
+        let rotaCizgisi = null;
+        let rotaKoordinatlari = [];     // Çizilen (yola uydurulmuş) tam rota
+        let toplamMesafeKm = 0;
+        let rotalamaSirasi = 0;
+
+        const HIZ_KMSA = { RUNNING: 10, CYCLING: 20, HIKING: 4, WALKING: 5 };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            harita = L.map('builderMap', { zoomControl: true }).setView([41.0082, 28.9784], 12);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(harita);
+            harita.on('click', e => araNoktaEkle([e.latlng.lat, e.latlng.lng]));
+
+            // Konum izni varsa haritayı kullanıcının bulunduğu yere ortala
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(p => harita.setView([p.coords.latitude, p.coords.longitude], 14), () => {}, { timeout: 4000 });
+            }
+
+            document.getElementById('clearPointsBtn').addEventListener('click', haritayiTemizle);
+            document.getElementById('undoPointBtn').addEventListener('click', noktayiGeriAl);
+            document.getElementById('snapToggle').addEventListener('change', rotayiGuncelle);
+            document.getElementById('routeActivityType').addEventListener('change', () => { rotayiGuncelle(); });
+            document.getElementById('findLocationBtn').addEventListener('click', () => {
+                if (!navigator.geolocation) return KeepUp.bildirim('Tarayıcınız konum desteklemiyor.', 'error');
+                navigator.geolocation.getCurrentPosition(
+                    p => harita.setView([p.coords.latitude, p.coords.longitude], 15),
+                    () => KeepUp.bildirim('Konum alınamadı, tarayıcı izinlerini kontrol edin.', 'error'));
+            });
+            document.getElementById('saveRouteForm').addEventListener('submit', rotayiKaydet);
+        });
+
+        function araNoktaEkle(latlng) {
+            araNoktalar.push(latlng);
+            isaretcileriYenidenCiz();
+            rotayiGuncelle();
+        }
+
+        function noktayiGeriAl() {
+            araNoktalar.pop();
+            isaretcileriYenidenCiz();
+            rotayiGuncelle();
+        }
+
+        function haritayiTemizle() {
+            araNoktalar = [];
+            isaretcileriYenidenCiz();
+            rotayiGuncelle();
+        }
+
+        function isaretcileriYenidenCiz() {
+            isaretciler.forEach(m => harita.removeLayer(m));
+            isaretciler = araNoktalar.map((nokta, i) => {
+                const baslangicMi = i === 0, bitisMi = i === araNoktalar.length - 1 && i > 0;
+                const renk = baslangicMi ? '#10b981' : bitisMi ? '#ef4444' : '#0284c7';
+                return L.circleMarker(nokta, { radius: baslangicMi || bitisMi ? 9 : 6, color: '#fff', weight: 3, fillColor: renk, fillOpacity: 1 })
+                    .addTo(harita).bindTooltip(baslangicMi ? 'Başlangıç' : bitisMi ? 'Bitiş' : `Nokta ${i + 1}`);
+            });
+            document.getElementById('displayPointCount').textContent = araNoktalar.length;
+        }
+
+        async function rotayiGuncelle() {
+            const sira = ++rotalamaSirasi;
+            if (rotaCizgisi) { harita.removeLayer(rotaCizgisi); rotaCizgisi = null; }
+            if (araNoktalar.length < 2) { rotaKoordinatlari = araNoktalar.slice(); mesafeyiAyarla(0); return; }
+
+            let koordinatlar = null;
+            if (document.getElementById('snapToggle').checked) {
+                koordinatlar = await yolaUyanRotayiGetir(araNoktalar);
+            }
+            if (sira !== rotalamaSirasi) return; // daha yeni bir istek var
+            rotaKoordinatlari = koordinatlar || araNoktalar.slice();
+            rotaCizgisi = L.polyline(rotaKoordinatlari, { color: '#0284c7', weight: 5, opacity: 0.9 }).addTo(harita);
+            mesafeyiAyarla(KeepUp.yolUzunluguKm(rotaKoordinatlari));
+        }
+
+        /** OSM tabanlı açık rota servisi (yaya / bisiklet). Ulaşılamazsa düz çizgi kullanılır. */
+        async function yolaUyanRotayiGetir(noktalar) {
+            const tur = document.getElementById('routeActivityType').value;
+            const profil = tur === 'CYCLING' ? 'routed-bike' : 'routed-foot';
+            const koordinatMetni = noktalar.map(p => `${p[1].toFixed(6)},${p[0].toFixed(6)}`).join(';');
+            try {
+                const yanit = await fetch(`https://routing.openstreetmap.de/${profil}/route/v1/driving/${koordinatMetni}?overview=full&geometries=geojson`);
+                if (!yanit.ok) return null;
+                const veri = await yanit.json();
+                if (!veri.routes || !veri.routes.length) return null;
+                return veri.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function mesafeyiAyarla(km) {
+            toplamMesafeKm = km;
+            const tur = document.getElementById('routeActivityType').value;
+            const dakika = Math.round(km / (HIZ_KMSA[tur] || 10) * 60);
+            document.getElementById('displayDistance').textContent = km.toFixed(2) + ' km';
+            document.getElementById('displayDuration').textContent = dakika + ' dk';
+        }
+
+        async function rotayiKaydet(e) {
+            e.preventDefault();
+            const hata = document.getElementById('formError');
+            hata.textContent = '';
+            if (!KeepUp.girisGerekli()) return;
+            if (araNoktalar.length < 2 || rotaKoordinatlari.length < 2) {
+                hata.textContent = 'Rotayı oluşturmak için haritada en az 2 nokta seç.';
+                return;
+            }
+            const buton = document.getElementById('saveRouteBtn');
+            buton.disabled = true;
+            const tur = document.getElementById('routeActivityType').value;
+            // Çok uzun rotalarda koordinatları seyrelt (en fazla ~800 nokta)
+            const adim = Math.ceil(rotaKoordinatlari.length / 800);
+            const seyreltilmis = rotaKoordinatlari.filter((_, i) => i % adim === 0 || i === rotaKoordinatlari.length - 1)
+                .map(p => [Number(p[0].toFixed(6)), Number(p[1].toFixed(6))]);
+            const istekGovdesi = {
+                baslik: document.getElementById('routeTitle').value.trim(),
+                aciklama: document.getElementById('routeDescription').value.trim(),
+                aktiviteTuru: tur,
+                zorluk: document.getElementById('routeDifficulty').value,
+                mesafeKm: Number(toplamMesafeKm.toFixed(2)),
+                tahminiDakika: Math.max(1, Math.round(toplamMesafeKm / (HIZ_KMSA[tur] || 10) * 60)),
+                baslangicKonumAdi: document.getElementById('startName').value.trim(),
+                bitisKonumAdi: document.getElementById('endName').value.trim(),
+                baslangicLat: seyreltilmis[0][0], baslangicLng: seyreltilmis[0][1],
+                bitisLat: seyreltilmis[seyreltilmis.length - 1][0], bitisLng: seyreltilmis[seyreltilmis.length - 1][1],
+                rotaKoordinatlariJson: JSON.stringify(seyreltilmis)
+            };
+            try {
+                await KeepUp.api('/api/routes', { method: 'POST', body: istekGovdesi });
+                window.location.href = '/profile?sekme=routes&saved=1';
+            } catch (istisna) {
+                hata.textContent = istisna.message;
+                buton.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,702 @@
+# KeepUp: Her Buton Hangi Koda Gidiyor?
+
+Bu doküman, sitedeki her link ve butonun arkasındaki yolu adım adım gösterir:
+
+**Buton → URL + HTTP metodu → Controller sınıfı.metodu → Service sınıfı.metodu → Repository metodu → Tablo**
+
+Kod, `/mnt/project-files/KeepUp` klasöründeki güncel hâline göre yazıldı (Aralık 2026).
+
+---
+
+## 0. Önce bilmen gereken 4 şey
+
+### 0.1 İki tür controller var
+
+| Tür | Ne döndürür | Nasıl çağrılır | Örnek |
+|---|---|---|---|
+| `@Controller` | HTML sayfa adı (Thymeleaf) | Linke tıklayınca tarayıcı sayfayı açar (GET) | `RotaController.rotalarSayfasi()` → `rotalar.html` |
+| `@RestController` | JSON veri | Sayfadaki JavaScript `KeepUp.api(...)` ile `fetch` yapar | `GrupEtkinligiRestController.etkinligeKatil()` |
+
+`KeepUp.api()` fonksiyonu `static/js/uygulama.js` içindedir. JSON gönderir, cevap 401 olursa giriş sayfasına yönlendirir.
+
+### 0.2 Her istekte önce güvenlik filtresi çalışır
+
+Hangi butona basılırsa basılsın, istek controller'a varmadan önce şu yol izlenir:
+
+1. **`JwtKimlikDogrulamaFiltresi.doFilterInternal()`**: istekteki oturum çerezinden (veya `Authorization: Bearer`) token'ı alır (`tokenAyikla()`).
+2. **`TokenService.dogrula(token)`**: token'ın imzasını ve süresini kontrol eder, içindeki kullanıcı id'sini ve şifre izini verir.
+3. **`KullaniciRepository.findById(id)`** → tablo `users`: kullanıcıyı veritabanından okur. **`TokenService.oturumGecerliMi()`** ile token alındıktan sonra şifrenin değişip değişmediğine bakar; değiştiyse oturum geçersizdir.
+4. **`kimlikDogrula()`**: kullanıcıyı `SecurityContextHolder`'a koyar (artık "giriş yapmış" sayılır).
+5. **`GuvenlikConfig`** kuralları kontrol edilir: ör. `/profile`, `/chat/**`, `/live/**` ve çoğu `/api/**` giriş ister; `/api/database/**` yalnızca ADMIN.
+
+Sonraki adımlarda geçen **`AuthService.kullaniciGerekli()`** ve **`AuthService.mevcutKullaniciVeyaNull()`** veritabanına gitmez; sadece bu filtrenin `SecurityContext`'e koyduğu kullanıcıyı okur. `kullaniciGerekli()` kullanıcı yoksa 401 hatası atar.
+
+### 0.3 Her HTML sayfada ortak çalışan kod
+
+**`AktifKullaniciAdvice.mevcutKullanici()`** her `@Controller` sayfasında otomatik çalışır, `AuthService.mevcutKullaniciVeyaNull()` ile giriş yapan kullanıcıyı modele `mevcutKullanici` adıyla koyar. Üst menüde "Giriş Yap" mı yoksa profil resmi mi görüneceğine bu karar verir.
+
+### 0.4 Repository metotları nereden geliyor?
+
+- `findById`, `findAll`, `save`, `delete`, `count`, `flush`: Spring Data `JpaRepository`'den **hazır** gelir, biz yazmadık.
+- `findByKullaniciIdOrderBy...` gibi uzun isimli metotlar: **isimden otomatik SQL** üretilir.
+- `@Query` yazanlar (ör. `sumMesafeByKullaniciId`, `findByKatilimciKullaniciId`): SQL'i (JPQL) elle yazdık.
+
+**Tablo isimleri:** `users`, `routes`, `group_events` (+ `event_participants`), `chat_messages`, `activities`, `posts` (+ `post_gallery_images`, `post_participants`), `post_likes`, `comments`, `follows`.
+
+---
+
+## 1. Sayfa açan adresler (GET, `@Controller`)
+
+Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir kez anlatılıyor; sonraki bölümlerde "→ **S3**" gibi kısaltmayla bunlara atıf yapılıyor.
+
+### S1. Akış: `GET /` veya `GET /feed` (opsiyonel `?tur=RUNNING`)
+- **Controller:** `AnasayfaController.akis(tur, model)`
+- **Service:** `AuthService.mevcutKullaniciVeyaNull()`: giriş yapan kullanıcıyı alır (yoksa null).
+- **Service:** `PostService.getTureGorePostlar(tur)`: herkese açık gönderileri getirir.
+  - **Repository:** tür yoksa `PostRepository.findByGorunurlukOrderByOlusturulmaZamaniDesc(PUBLIC)`, tür varsa `findByGorunurlukAndAktiviteTuruOrderByOlusturulmaZamaniDesc(PUBLIC, tur)` → `posts`
+- **Service:** `PostService.begenilenPostIdleri(ben)`: kalp ikonunu dolu göstermek için.
+  - **Repository:** `PostBegeniRepository.findBegenilenPostIdleri(kullaniciId)` → `post_likes`
+- **Service (giriş yaptıysa):** `AktiviteService.getKullaniciAktiviteleri(id)`: "Aktiviteni paylaş" kutusu için henüz paylaşılmamış aktiviteler.
+  - **Repository:** `AktiviteRepository.findByKullaniciIdOrderByTamamlanmaZamaniDesc(id)` → `activities`
+- **Sonuç:** `index.html`
+
+### S2. Gönderi detayı: `GET /posts/{id}`
+- **Controller:** `AnasayfaController.postDetay(id, model)`
+- **Service:** `PostService.getPostById(id)`: gönderiyi bulur, yoksa 404.
+  - **Repository:** `PostRepository.findById(id)` → `posts` (yorumlar `post.yorumlar` ilişkisiyle `comments` tablosundan gelir)
+- **Service:** `PostService.begenilenPostIdleri(ben)` → `PostBegeniRepository.findBegenilenPostIdleri` → `post_likes`
+- Controller ayrıca `sahibiMi` hesaplar ("Gönderiyi Sil" butonu sadece sahibine görünür).
+- **Sonuç:** `post-detay.html`
+
+### S3. Kendi profilim: `GET /profile` (opsiyonel `?sekme=activities|routes|stats|events|posts|db`) *(giriş gerekir)*
+- **Controller:** `AnasayfaController.profilim(sekme, model)` → içeride `profiliDoldur(ben, ben, model)`
+- **Service:** `AuthService.kullaniciGerekli()`: giriş yoksa login'e atar.
+- **Service:** `AktiviteService.getKullaniciAktiviteleri(id)` → `AktiviteRepository.findByKullaniciIdOrderByTamamlanmaZamaniDesc` → `activities`
+- **Service:** `GrupEtkinligiService.getKullaniciEtkinlikleri(kullanici)` → `GrupEtkinligiRepository.findByKatilimciKullaniciId` (`@Query`) → `group_events` + `event_participants`
+- **Repository (controller doğrudan):** `AktiviteRepository.sumMesafeByKullaniciId` ve `sumSureDakikaByKullaniciId` → `activities` (toplam km / saat)
+- **Service:** `RotaService.getKullaniciRotalari(kullanici)` → `RotaRepository.findByKullaniciIdOrderByOlusturulmaZamaniDesc` → `routes`
+- **Service:** `PostService.getKullaniciPostlari(id)` → `PostRepository.findByKullaniciIdOrderByOlusturulmaZamaniDesc` → `posts`
+- **Service:** `TakipService.getTakipciSayisi(id)` → `TakipRepository.countByTakipEdilenId` → `follows`
+- **Service:** `TakipService.getTakipEdilenSayisi(id)` → `TakipRepository.countByTakipciId` → `follows`
+- **Sonuç:** `profil.html`
+
+### S4. Başkasının profili: `GET /users/{kullaniciAdi}`
+- **Controller:** `AnasayfaController.kullaniciProfili(kullaniciAdi, model)`
+- **Service:** `KullaniciService.getByKullaniciAdi(kullaniciAdi)` → `KullaniciRepository.findByKullaniciAdi` → `users`
+- Kendi adınsa `redirect:/profile` (→ **S3**).
+- Değilse **S3**'teki `profiliDoldur(...)` aynı şekilde çalışır (rotalar ve aktiviteler gizlenir), ek olarak:
+  - **Service:** `TakipService.takipEdiyorMu(benId, onunId)` → `TakipRepository.existsByTakipciIdAndTakipEdilenId` → `follows` ("Takip Et / Takipten Çık" yazısı için)
+- **Sonuç:** `profil.html`
+
+### S5. Giriş sayfası: `GET /login`
+- **Controller:** `AnasayfaController.loginSayfasi()`
+- **Service:** `AuthService.mevcutKullaniciVeyaNull()`: zaten giriş yaptıysan `redirect:/`.
+- Repository yok. **Sonuç:** `login.html`
+
+### S6. Kayıt sayfası: `GET /register`
+- **Controller:** `AnasayfaController.kayitSayfasi()`. Mantık S5 ile aynı. **Sonuç:** `kayit.html`
+
+### S7. Paylaşılan rotalar: `GET /routes` (opsiyonel `?tur=...`)
+- **Controller:** `RotaController.rotalarSayfasi(tur, model)`
+- **Service:** `GrupEtkinligiService.getTumEtkinlikler(tur)`: paylaşılan rotalar; tamamlananlar en sonda.
+  - **Repository:** `GrupEtkinligiRepository.findAllByOrderByEtkinlikTarihiAscEtkinlikSaatiAsc()` → `group_events`
+- **Service:** `RotaService.getKullaniciRotalari(ben)`: "Rotamı Paylaş" penceresindeki kayıtlı rotalarım.
+  - **Repository:** `RotaRepository.findByKullaniciIdOrderByOlusturulmaZamaniDesc` → `routes`
+- **Sonuç:** `rotalar.html`
+
+### S8. Rota çiz: `GET /routes/create` *(giriş gerekir)*
+- **Controller:** `RotaController.rotaOlusturSayfasi(model)`: sadece aktivite türlerini (`AktiviteTuru.values()`) modele koyar.
+- Service/Repository yok. **Sonuç:** `rota-olustur.html`
+
+### S9. Rotayı paylaş formu: `GET /routes/{id}/share` *(giriş gerekir)*
+- **Controller:** `RotaController.rotaPaylasSayfasi(id, model)`
+- **Service:** `RotaService.getSahipOlunanRota(id, ben)`: rota senin değilse 403.
+  - **Repository:** `RotaRepository.findById(id)` → `routes`
+- **Sonuç:** `rota-paylas.html`
+
+### S10. Etkinlik (paylaşılan rota) detayı: `GET /events/{id}`
+- **Controller:** `RotaController.etkinlikDetaySayfasi(id, model)`
+- **Service:** `GrupEtkinligiService.getEtkinlikById(id)` → `GrupEtkinligiRepository.findById` → `group_events`
+- **Service:** `GrupEtkinligiService.durumuGuncelle(etkinlik)`: saati geldiyse PLANNED → ACTIVE, herkes bitirdiyse/12 saat geçtiyse → COMPLETED.
+  - **Repository:** `AktiviteRepository.countDistinctKullanicilarByEtkinlikId` → `activities`; durum değişirse `GrupEtkinligiRepository.save` → `group_events` ve `ChatService.sistemMesajiGonder` → `ChatMesajiRepository.save` → `chat_messages`
+- **Service:** `GrupEtkinligiService.bitirdiMi(etkinlik, ben)` → `AktiviteRepository.existsByGrupEtkinligiIdAndKullaniciId` → `activities`
+- Entity metotları: `etkinlik.katilimciMi(ben)`, `etkinlik.organizatorMu(ben)` (hangi butonların görüneceğini belirler).
+- **Sonuç:** `etkinlik-detay.html`
+
+### S11. Sohbet menüsü: `GET /chat` *(giriş gerekir)*
+- **Controller:** `ChatController.chatAnasayfa(model)`
+- **Service:** `GrupEtkinligiService.getKullaniciEtkinlikleri(ben)` → `GrupEtkinligiRepository.findByKatilimciKullaniciId` → `group_events`
+- Grubun varsa ilk (bitmemiş) grubun sohbetine `redirect:/chat/{id}` (→ **S12**); yoksa boş `chat.html`.
+
+### S12. Bir grubun sohbeti: `GET /chat/{etkinlikId}` *(giriş gerekir)*
+- **Controller:** `ChatController.etkinlikChatSayfasi(etkinlikId, model)`
+- **Service:** `GrupEtkinligiService.getEtkinlikById` → `GrupEtkinligiRepository.findById` → `group_events`
+- Katılımcı değilsen `redirect:/events/{id}` (→ **S10**).
+- **Service:** `GrupEtkinligiService.durumuGuncelle(etkinlik)` (S10'daki gibi)
+- **Service:** `ChatService.getMesajlar(etkinlikId, ben)`: önce `katilimciGerekli()` kontrolü yapar.
+  - **Repository:** `GrupEtkinligiRepository.findById` + `ChatMesajiRepository.findByGrupEtkinligiIdOrderByGonderilmeZamaniAsc` → `chat_messages`
+- **Service:** `GrupEtkinligiService.getKullaniciEtkinlikleri(ben)`: üstteki grup çipleri için.
+- **Sonuç:** `chat.html`
+
+### S13. Canlı takip ekranı: `GET /live/{etkinlikId}` *(giriş gerekir)*
+- **Controller:** `RotaController.canliAktivite(etkinlikId, model)`
+- **Service:** `GrupEtkinligiService.getEtkinlikById` + `durumuGuncelle` (S10'daki gibi)
+- Katılımcı değilsen `redirect:/events/{id}`.
+- **Service:** `GrupEtkinligiService.bitirdiMi(etkinlik, ben)` → `AktiviteRepository.existsByGrupEtkinligiIdAndKullaniciId` → `activities`
+- **Sonuç:** `canli-aktivite.html`
+- Not: `GET /live` (id'siz) → `RotaController.canliAnasayfa()` → `redirect:/chat`.
+
+### S14. Aktiviteyi paylaş formu: `GET /activities/{id}/share` *(giriş gerekir)*
+- **Controller:** `AnasayfaController.aktivitePaylasSayfasi(id, model)`
+- **Service:** `AktiviteService.getSahipOlunanAktivite(id, ben)`: aktivite senin değilse 403.
+  - **Repository:** `AktiviteRepository.findById(id)` → `activities`
+- Zaten paylaşıldıysa `redirect:/posts/{postId}` (→ **S2**).
+- **Service:** `AktiviteService.ozeteDonustur(aktivite)`: entity'yi ekrana uygun DTO'ya (`AktiviteOzetiYaniti`) çevirir.
+- **Sonuç:** `aktivite-paylas.html`
+
+### Yönlendirme adresleri (sadece başka sayfaya atar)
+- `GET /stories`, `GET /photos-stories` → `AnasayfaController.hikayeler()` → `redirect:/feed`
+- `GET /activity-history` → `AnasayfaController.aktiviteGecmisi()` → `redirect:/profile?sekme=activities`
+
+---
+
+## 2. Üst menü ve alt menü (her sayfada, `fragments/layout.html`)
+
+| Buton | Adres | Gittiği yer |
+|---|---|---|
+| KeepUp logosu | `GET /` | → **S1** |
+| Akış | `GET /` | → **S1** |
+| Rotalar | `GET /routes` | → **S7** |
+| Sohbet | `GET /chat` | → **S11** |
+| + (Rota çiz) / alt menü ortadaki + | `GET /routes/create` | → **S8** |
+| Profil resmi / alt menü Profil | `GET /profile` (giriş yoksa `/login`) | → **S3** (veya **S5**) |
+| 👑 Premium | `GET /premium` | → **Bölüm 18** |
+| Giriş Yap | `GET /login` | → **S5** |
+| Kayıt Ol | `GET /register` | → **S6** |
+
+---
+
+## 3. Akış sayfası (`index.html`)
+
+**Tür filtreleri (Tümü / Koşu / Bisiklet...)**: `GET /feed?tur=...` → **S1**
+
+**Giriş Yap** (giriş yapmamışsan): `GET /login?redirect=/feed` → **S5**
+
+**Paylaşılmamış aktivite çipi**: `GET /activities/{id}/share` → **S14**
+
+**Rotaları Keşfet / Paylaşılan Rotalara Göz At**: `GET /routes` → **S7**
+
+**Kullanıcı adı / avatar**: `GET /users/{kullaniciAdi}` → **S4**
+
+**Gönderi fotoğrafı, başlığı, "Detay"**: `GET /posts/{id}` → **S2**
+
+**Yorum ikonu**: `GET /posts/{id}#comments` → **S2** (giriş yoksa login)
+
+**❤️ Beğen**: `POST /api/posts/{id}/like`
+- **JS:** `KeepUp.begeniDegistir(postId, buton)` (uygulama.js)
+- **Controller:** `PostRestController.begeniDegistir(id)`
+- **Service:** `AuthService.kullaniciGerekli()`: giriş şart.
+- **Service:** `PostService.begeniDegistir(postId, kullanici)`: beğendiysen geri alır, beğenmediysen beğenir.
+  - **Repository:** `PostRepository.findById` → `posts` (gönderi var mı)
+  - **Repository:** `PostBegeniRepository.findByKullaniciIdAndPostId` → `post_likes` (daha önce beğenmiş mi)
+  - **Repository:** varsa `PostBegeniRepository.delete`, yoksa `PostBegeniRepository.save` → `post_likes`
+  - **Repository:** `PostBegeniRepository.flush()` + `countByPostId` → yeni beğeni sayısı
+  - **Repository:** `PostRepository.save(post)` → `posts.begeni_sayisi` güncellenir
+- **Sonuç:** JSON `{begeniSayisi, benBegendim}`; kalp ikonu ve sayı güncellenir.
+
+**🔗 Paylaş (bağlantı)**: sunucuya gitmez. `KeepUp.postBaglantisiniPaylas(id)` linki panoya kopyalar.
+
+---
+
+## 4. Giriş sayfası (`login.html`)
+
+**Giriş Yap / Kayıt Ol sekmeleri**: `GET /login` → **S5**, `GET /register` → **S6**
+
+**"Giriş Yap →" (form)**: `POST /api/auth/login`
+- **JS:** `girisYap(kullaniciAdiVeyaEmail, sifre)`
+- **Controller:** `AuthRestController.login(GirisIstegi istek, HttpServletRequest http)`
+- **Service:** `AuthService.login(istek, ip)` (çok fazla hatalı denemede geçici olarak durdurur)
+  - **Repository:** `KullaniciRepository.findByKullaniciAdi(sorgu)`, bulamazsa `findByEmail(sorgu)` → `users`
+  - Şifre kontrolü: `PasswordEncoder.matches(...)` (BCrypt)
+  - `TokenService.uret(kullanici)`: imzalı token üretir
+- **Controller:** `oturumCerezi(token)`: token'ı HttpOnly çerez olarak `Set-Cookie` ile gönderir.
+- **Sonuç:** tarayıcı `redirect` parametresindeki sayfaya ya da `/`'a gider.
+
+**"Şifremi unuttum"**: `GET /sifremi-unuttum` → `AnasayfaController.sifremiUnuttumSayfasi()` → `sifremi-unuttum.html`
+
+**"Bağlantı Gönder" (`sifremi-unuttum.html`)**: `POST /api/auth/sifremi-unuttum`
+- **Controller:** `AuthRestController.sifremiUnuttum(SifremiUnuttumIstegi istek, HttpServletRequest http)`
+- **Service:** `SifreSifirlamaService.baglantiGonder(email, ip)`
+  - **Repository:** `KullaniciRepository.findByEmail` → `users` (yoksa da aynı yanıt döner, kimin üye olduğu anlaşılmaz)
+  - `TokenService.sifirlamaTokeniUret(kullanici)`: 30 dakika geçerli, tek kullanımlık anahtar (veritabanına yazılmaz)
+  - `EpostaService.gonder(...)`: SMTP ile e-posta yollar. E-posta ayarı yoksa bilgisayarında bağlantıyı konsola yazar.
+
+**"Şifremi Değiştir" (`sifre-yenile.html`, e-postadaki bağlantıyla açılır)**: `POST /api/auth/sifre-yenile`
+- **Controller:** `AuthRestController.sifreYenile(SifreYenilemeIstegi istek, HttpServletRequest http)`
+- **Service:** `SifreSifirlamaService.yeniSifreBelirle(token, yeniSifre, ip)`
+  - **Repository:** `KullaniciRepository.kilitleyerekBul` → `users`
+  - `TokenService.sifirlamaTokeniGecerliMi(...)`: imza ve süre kontrolü
+  - `PasswordEncoder.encode` ile yeni şifre kaydedilir (UPDATE). Eski oturumların hepsi kapanır.
+
+**"← Giriş yapmadan akışa göz at"**: `GET /` → **S1**
+
+---
+
+## 5. Kayıt sayfası (`kayit.html`)
+
+**"Hesabımı Oluştur →"**: `POST /api/auth/register`
+- **Controller:** `AuthRestController.kayitOl(KayitIstegi istek, HttpServletRequest http)` (`@Valid` ile alanlar doğrulanır)
+- **Service:** `AuthService.kayitOl(istek, ip)`
+  - Kullanıcı adını temizler ve kurala uyuyor mu bakar.
+  - **Repository:** `KullaniciRepository.existsByKullaniciAdi` → `users` (ad alınmış mı)
+  - **Repository:** `KullaniciRepository.findByEmail` → `users` (e-posta kayıtlı mı)
+  - Şifreyi `PasswordEncoder.encode` ile hash'ler.
+  - **Repository:** `KullaniciRepository.save(kullanici)` → `users` (INSERT)
+  - `TokenService.uret()` ile token üretir.
+- **Controller:** oturum çerezini koyar, kullanıcı direkt giriş yapmış olur.
+
+**Giriş Yap sekmesi / akışa göz at**: → **S5** / **S1**
+
+---
+
+## 6. Rotalar sayfası (`rotalar.html`)
+
+**Tür filtreleri**: `GET /routes?tur=...` → **S7**
+
+**"Rotamı Paylaş"** butonları: sunucuya gitmez, kayıtlı rotalarını gösteren pencereyi açar (`rotaSecimPenceresiniAc()`). Liste S7 açılırken zaten modele konmuştu.
+- Pencerede **rota seç ve paylaş**: `GET /routes/{id}/share` → **S9**
+- Pencerede **+ Yeni Rota Çiz**: `GET /routes/create` → **S8**
+- **Kapat / ×**: sadece pencereyi kapatır.
+
+**"🗺️ Yeni Rota Çiz"**: `GET /routes/create` → **S8**
+
+**Organizatör adı**: `GET /users/{kullaniciAdi}` → **S4**
+
+**Etkinlik başlığı / harita / Detay**: `GET /events/{id}` → **S10**
+
+---
+
+## 7. Rota çizme sayfası (`rota-olustur.html`)
+
+**← Geri**: `GET /profile?sekme=routes` → **S3**
+
+**📍 Konumuma git, ↶ Geri al, 🗑️ Temizle, "yola yapıştır" anahtarı**: sunucuya gitmez. Harita tarayıcıda (Leaflet) değişir. "Yola yapıştır" açıksa yol çizgisi **dış servis** `routing.openstreetmap.de`'den alınır (bizim controller değil).
+
+**"Rotayı Kaydet"**: `POST /api/routes`
+- **JS:** `rotayiKaydet()`; başlık, tür, noktalar, mesafe vb. gönderir.
+- **Controller:** `RotaRestController.rotaOlustur(RotaOlusturmaIstegi istek)`
+- **Service:** `AuthService.kullaniciGerekli()`
+- **Service:** `RotaService.rotaOlustur(istek, sahip)`
+  - Başlık boş mu, en az 2 nokta var mı kontrol eder.
+  - Süre verilmediyse `dakikaTahminEt(km, tur)` ile hesaplar.
+  - **Repository:** `RotaRepository.save(rota)` → `routes` (INSERT)
+- **Sonuç:** `/profile?sekme=routes&saved=1` → **S3**
+
+---
+
+## 8. Rota paylaşma sayfası (`rota-paylas.html`)
+
+**← Geri**: `GET /profile?sekme=routes` → **S3**
+
+**Aktivite türü butonları**: sunucuya gitmez, seçimi gizli alana yazar.
+
+**"Paylaş" (yayınla)**: `POST /api/events`
+- **JS:** `yayinla()`; rotaId, başlık, tarih, saat, buluşma noktası, açıklama, tür, zorluk gönderir.
+- **Controller:** `GrupEtkinligiRestController.etkinlikOlustur(EtkinlikOlusturmaIstegi istek)`
+- **Service:** `AuthService.kullaniciGerekli()`
+- **Service:** `GrupEtkinligiService.etkinlikOlustur(istek, organizator)`
+  - **Service:** `RotaService.getSahipOlunanRota(rotaId, organizator)` → `RotaRepository.findById` → `routes` (rota senin mi)
+  - Tarih geçmişte mi kontrol eder; organizatörü ilk katılımcı yapar; durum = PLANNED.
+  - **Repository:** `GrupEtkinligiRepository.save(etkinlik)` → `group_events` + `event_participants`
+  - **Service:** `ChatService.sistemMesajiGonder(...)`: "🗺️ ... bu rotayı paylaştı" mesajı.
+    - **Repository:** `ChatMesajiRepository.save` → `chat_messages` (+ WebSocket `/topic/event.{id}.chat` yayını)
+- **Sonuç:** `/events/{id}?shared=1` → **S10**
+
+---
+
+## 9. Etkinlik detay sayfası (`etkinlik-detay.html`)
+
+**← Geri**: `GET /routes` → **S7**
+
+**Katılımcı kartı**: `GET /users/{kullaniciAdi}` → **S4**
+
+**"Giriş yap ve gruba katıl"** (giriş yoksa): `GET /login?redirect=/events/{id}` → **S5**
+
+**"Gruba Katıl"**: `POST /api/events/{id}/join`
+- **JS:** `grupEtkinligineKatil(etkinlikId)`
+- **Controller:** `GrupEtkinligiRestController.etkinligeKatil(id)`
+- **Service:** `AuthService.kullaniciGerekli()`
+- **Service:** `GrupEtkinligiService.etkinligeKatil(etkinlikId, kullanici)`
+  - **Repository:** `GrupEtkinligiRepository.findById` → `group_events`
+  - Tamamlanmışsa hata; zaten katılımcı değilsen listeye ekler.
+  - **Repository:** `GrupEtkinligiRepository.save` → `event_participants` (yeni satır)
+  - **Service:** `ChatService.sistemMesajiGonder("👋 ... gruba katıldı!")` → `ChatMesajiRepository.save` → `chat_messages`
+- **Sonuç:** JSON içinde `chatUrl` → tarayıcı `/chat/{id}`'ye gider → **S12**
+
+**"💬 Grup Sohbeti / Grup Sohbetine Git"**: `GET /chat/{id}` → **S12**
+
+**"🔴 Canlı Takibe Katıl"** (etkinlik ACTIVE ise): `GET /live/{id}` → **S13**
+
+**"Aktivite geçmişimde gör"**: `GET /profile?sekme=activities` → **S3**
+
+**"▶️ Şimdi Başlat (organizatör)"**: `POST /api/events/{id}/start`
+- **JS:** `simdiBaslat(etkinlikId)`
+- **Controller:** `GrupEtkinligiRestController.etkinligiBaslat(id)`
+- **Service:** `GrupEtkinligiService.etkinligiBaslat(etkinlikId, kullanici)`
+  - **Repository:** `GrupEtkinligiRepository.findById` → `group_events`
+  - Organizatör değilsen 403; tamamlandıysa hata.
+  - `aktiflestir(etkinlik)`: durum = ACTIVE, başlama zamanı = şimdi.
+    - **Repository:** `GrupEtkinligiRepository.save` → `group_events`
+    - **Service:** `ChatService.sistemMesajiGonder("🚀 Aktivite başladı!")` → `ChatMesajiRepository.save` → `chat_messages`
+    - `durumuBildir()`: WebSocket `/topic/event.{id}.system` yayını
+- **Sonuç:** tarayıcı `/live/{id}`'ye gider → **S13**
+
+**"Gruptan Ayrıl"**: `POST /api/events/{id}/leave`
+- **JS:** `grupEtkinligindenAyril(etkinlikId)`
+- **Controller:** `GrupEtkinligiRestController.etkinliktenAyril(id)`
+- **Service:** `GrupEtkinligiService.etkinliktenAyril(etkinlikId, kullanici)`
+  - **Repository:** `GrupEtkinligiRepository.findById` → `group_events`
+  - Organizatör ayrılamaz; `etkinlik.katilimciCikar(kullanici)` listeden çıkarır.
+  - **Repository:** `GrupEtkinligiRepository.save` → `event_participants` (satır silinir)
+  - **Service:** `ChatService.sistemMesajiGonder("... gruptan ayrıldı.")` → `ChatMesajiRepository.save` → `chat_messages`
+- **Sonuç:** sayfa yenilenir → **S10**
+
+---
+
+## 10. Sohbet sayfası (`chat.html`)
+
+**"Paylaşılan Rotaları Keşfet"** (hiç grubun yoksa): `GET /routes` → **S7**
+
+**Üstteki grup çipleri**: `GET /chat/{id}` → **S12**
+
+**← (etkinliğe dön)**: `GET /events/{id}` → **S10**
+
+**"🔴 Canlı Takip"** (ACTIVE ise): `GET /live/{id}` → **S13**
+
+**Gönder (mesaj formu)**: `POST /api/events/{etkinlikId}/messages`
+- **JS:** form `submit` → `KeepUp.api(..., {method:'POST', body:{icerik}})`
+- **Controller:** `ChatRestController.mesajGonder(etkinlikId, ChatMesajiGondermeIstegi istek)`
+- **Service:** `ChatService.mesajGonder(etkinlikId, icerik, gonderen)`
+  - `katilimciGerekli()` → **Repository:** `GrupEtkinligiRepository.findById` → `group_events` (katılımcı değilsen 403)
+  - Boş mu, 1000 karakteri geçiyor mu kontrol eder.
+  - **Repository:** `ChatMesajiRepository.save(mesaj)` → `chat_messages` (INSERT)
+  - `yayinla()`: WebSocket `/topic/event.{id}.chat`
+- **Sonuç:** mesaj ekrana eklenir.
+
+**Otomatik (her 3 saniyede): yeni mesajları çek**: `GET /api/events/{etkinlikId}/messages?sonra={sonMesajId}`
+- **JS:** `yokla()` (`setInterval(yokla, 3000)`)
+- **Controller:** `ChatRestController.getMesajlar(etkinlikId, sonra)`
+- **Service:** `ChatService.getSonrakiMesajlar(etkinlikId, sonra, kullanici)`
+  - `katilimciGerekli()` → `GrupEtkinligiRepository.findById` → `group_events`
+  - **Repository:** `ChatMesajiRepository.findByGrupEtkinligiIdAndIdGreaterThanOrderByIdAsc` → `chat_messages` (sadece yeni mesajlar)
+
+---
+
+## 11. Canlı takip sayfası (`canli-aktivite.html`)
+
+**← (rota detayı)**: `GET /events/{id}` → **S10**
+
+**💬 (sohbeti yeni sekmede aç)**: `GET /chat/{id}` → **S12**
+
+**"▶️ Şimdi Başlat (organizatör)"**: `POST /api/events/{id}/start`. Zincir **Bölüm 9**'daki "Şimdi Başlat" ile aynı (`GrupEtkinligiRestController.etkinligiBaslat` → `GrupEtkinligiService.etkinligiBaslat` → `GrupEtkinligiRepository.save` + `ChatMesajiRepository.save`). Bu sayfada yönlendirme yapmaz, ekranı ACTIVE moduna geçirir.
+
+**"📍 GPS ile Takibi Başlat" / "🧪 Simülasyon"**: tıklayınca sunucuya gitmez (`takibiBaslat()`), ama her yeni konumda şu çağrı yapılır:
+
+**Konum gönder (otomatik, her GPS noktasında)**: `POST /api/events/{etkinlikId}/live-locations`
+- **JS:** `konumGonder(lat, lng, rakim)`
+- **Controller:** `CanliKonumController.konumGuncelle(etkinlikId, KonumGuncellemeIstegi istek)`
+- **Service:** `ChatService.katilimciGerekli(etkinlikId, ben)` → `GrupEtkinligiRepository.findById` → `group_events`
+- Controller: etkinlik ACTIVE değilse veya lat/lng boşsa hata.
+- **Service:** `CanliKonumService.konumGuncelle(etkinlikId, kullanici, istek)`
+  - **Repository YOK:** konum veritabanına yazılmaz, bellekteki `ConcurrentHashMap`'te tutulur (hızlı ve geçici).
+  - WebSocket `/topic/event.{id}.location` yayını.
+
+**Diğer katılımcıları çek (otomatik, her 4 saniyede)**: `GET /api/events/{etkinlikId}/live-locations`
+- **JS:** `digerleriniYokla()`
+- **Controller:** `CanliKonumController.getEtkinlikKonumlari(etkinlikId)`
+- **Service:** `ChatService.katilimciGerekli` → `GrupEtkinligiRepository.findById` → `group_events`
+- **Service:** `CanliKonumService.getEtkinlikAktifKonumlari(etkinlikId)`: son 2 dakikada konum gönderenler (bellekten, repository yok).
+
+**Durum kontrolü (otomatik, her 5 saniyede)**: `GET /api/events/{id}/status`
+- **JS:** `durumuYokla()`
+- **Controller:** `GrupEtkinligiRestController.getEtkinlikDurumu(id)`
+- **Service:** `GrupEtkinligiService.getEtkinlikById` → `GrupEtkinligiRepository.findById` → `group_events`
+- **Service:** `GrupEtkinligiService.durumuGuncelle(etkinlik)` (S10'daki gibi; gerekirse `save` + sistem mesajı)
+- **Service:** `GrupEtkinligiService.bitirdiMi` → `AktiviteRepository.existsByGrupEtkinligiIdAndKullaniciId` → `activities`
+- **Sonuç:** JSON `{durum, baslangicZamani, katilimciSayisi, bitirdiMi}` ile ekran PLANNED/ACTIVE/COMPLETED'e göre değişir.
+
+**"Bitir 🏁"** (veya bitiş noktasına varınca otomatik): `POST /api/activities/finish`
+- **JS:** `bitisiOnayla()` → `aktiviteyiBitir(bitiseUlasildi)`; mesafe, süre, hız, tempo, iz koordinatları gönderilir.
+- **Controller:** `AktiviteRestController.aktiviteyiBitir(AktiviteBitirmeIstegi istek)`
+- **Service:** `AuthService.kullaniciGerekli()`
+- **Service:** `AktiviteService.aktiviteyiBitir(kullanici, istek)`
+  - **Service:** `GrupEtkinligiService.getEtkinlikById` → `GrupEtkinligiRepository.findById` → `group_events`
+  - Katılımcı değilsen 403.
+  - **Repository:** `AktiviteRepository.findFirstByGrupEtkinligiIdAndKullaniciId` → `activities` (zaten bitirdiysen eski kaydı döner, çift kayıt olmaz)
+  - Tempo, kalori (`kaloriTahminEt`), ortalama hız (`hiziBicimlendir`) eksikse hesaplanır.
+  - **Repository:** `AktiviteRepository.save(aktivite)` → `activities` (INSERT, aktivite geçmişine kayıt)
+  - **Service:** `CanliKonumService.kullaniciKonumunuKaldir(...)`: bellekteki konumunu siler.
+  - **Service:** `GrupEtkinligiService.durumuGuncelle(etkinlik)`: herkes bitirdiyse etkinlik COMPLETED olur (`GrupEtkinligiRepository.save` + "🏁 Aktivite tamamlandı!" mesajı → `chat_messages`).
+  - `ozeteDonustur()`: DTO'ya çevirir.
+- **Sonuç:** "Rota tamamlandı!" penceresi açılır.
+
+**Bitiş penceresinde "📸 Fotoğraf ekle & akışta paylaş"**: `GET /activities/{id}/share` → **S14**
+
+**"Aktivite geçmişime git"**: `GET /profile?sekme=activities` → **S3**
+
+---
+
+## 12. Aktivite paylaşma sayfası (`aktivite-paylas.html`)
+
+**← Geri**: `GET /profile?sekme=activities` → **S3**
+
+**Fotoğraf seç (dosya alanı)**: `POST /api/upload` (multipart, alan adı `dosya`)
+- **JS:** `KeepUp.gorselYukle(dosya)` (uygulama.js)
+- **Controller:** `DosyaYuklemeController.dosyaYukle(MultipartFile dosya)`
+- **Service:** `DosyaDepolamaService.gorselKaydet(dosya, kullaniciId)`
+  - Sadece JPG/PNG/WEBP/GIF kabul eder, rastgele (UUID) dosya adı verir.
+  - **Repository YOK:** dosya diskteki `uploads/` klasörüne yazılır, veritabanına değil.
+- **Sonuç:** JSON `{url: "/uploads/xxx.jpg"}`; fotoğraf önizlemede görünür.
+
+**✕ (fotoğrafı kaldır)**: sunucuya gitmez, listeden çıkarır.
+
+**"Akışta Paylaş"**: `POST /api/activities/{id}/share`
+- **JS:** form `submit`; başlık, hikaye, fotoğraf URL'leri gönderir.
+- **Controller:** `AktiviteRestController.postOlarakPaylas(id, govde)`
+- **Service:** `AktiviteService.aktiviteyiPostOlarakPaylas(aktiviteId, kullanici, baslik, hikaye, gorseller)`
+  - `getSahipOlunanAktivite()` → **Repository:** `AktiviteRepository.findById` → `activities` (senin mi)
+  - Zaten paylaşıldıysa veya fotoğraf yoksa hata.
+  - Grup etkinliğiyse diğer katılımcıları gönderiye etiketler.
+  - **Service:** `PostService.postOlustur(postIstegi, kullanici)`
+    - **Repository:** `PostRepository.save(post)` → `posts` + `post_gallery_images` + `post_participants`
+  - Aktiviteye `post` bağlanır, `postOlarakPaylasildi = true`.
+  - **Repository:** `AktiviteRepository.save(aktivite)` → `activities` (post_id güncellenir)
+- **Sonuç:** `/posts/{postId}` → **S2**
+
+---
+
+## 13. Gönderi detay sayfası (`post-detay.html`)
+
+**← Geri**: sunucuya gitmez, `history.back()` (geçmiş yoksa `/` → **S1**).
+
+**Kullanıcı adı / etiketli katılımcı kartı**: `GET /users/{kullaniciAdi}` → **S4**
+
+**❤️ Beğen**: `POST /api/posts/{id}/like`. Zincir **Bölüm 3**'teki ile aynı.
+
+**💬 Yorum ikonu**: sunucuya gitmez, yorum kutusuna odaklanır (`yorumAlaninaOdaklan()`).
+
+**🔗 Paylaş**: sunucuya gitmez (bağlantıyı kopyalar).
+
+**Yorum "Gönder"**: `POST /api/posts/{id}/comments`
+- **JS:** `yorumGonder(event, postId)`
+- **Controller:** `PostRestController.yorumEkle(id, YorumOlusturmaIstegi istek)`
+- **Service:** `AuthService.kullaniciGerekli()`
+- **Service:** `PostService.yorumEkle(postId, icerik, kullanici)`
+  - **Repository:** `PostRepository.findById` → `posts`
+  - Boş mu / 1000 karakteri geçiyor mu kontrol eder.
+  - **Repository:** `YorumRepository.save(yorum)` → `comments` (INSERT)
+- **Sonuç:** yorum listeye eklenir, sayaç +1.
+
+**Yorum ✕ (sil)**: `DELETE /api/comments/{yorumId}`
+- **JS:** `yorumSil(yorumId, buton)`
+- **Controller:** `YorumRestController.yorumSil(yorumId)`
+- **Service:** `PostService.yorumSil(yorumId, kullanici)`
+  - **Repository:** `YorumRepository.findById` → `comments`
+  - Sadece yorumu yazan **veya** gönderi sahibi silebilir; değilse 403.
+  - **Repository:** `YorumRepository.delete(yorum)` → `comments` (DELETE)
+
+**"Yorum yapmak için giriş yap"**: `GET /login?redirect=/posts/{id}#comments` → **S5**
+
+**"Gönderiyi Sil"** (sadece sahibi görür): `DELETE /api/posts/{id}`
+- **JS:** `postSil(postId)`
+- **Controller:** `PostRestController.postSil(id)`
+- **Service:** `PostService.postSil(postId, kullanici)`
+  - **Repository:** `PostRepository.findById` → `posts`; sahibi değilsen 403.
+  - **Repository:** `AktiviteRepository.findByPostId` → `activities`; bağlı aktivitenin `post`'u boşaltılır, `postOlarakPaylasildi=false`, `AktiviteRepository.save` (aktivite tekrar paylaşılabilir olur).
+  - **Repository:** `PostBegeniRepository.deleteByPostId` → `post_likes`
+  - **Repository:** `PostRepository.delete(post)` → `posts` (yorumlar ve galeri ilişkiyle birlikte silinir)
+- **Sonuç:** `/profile?sekme=posts` → **S3**
+
+---
+
+## 14. Profil sayfası (`profil.html`)
+
+**Sekmeler (Aktivite Geçmişi / Rotalarım / Etkinlikler / Gönderiler / Veritabanı)**: sunucuya gitmez; tüm veriler S3 açılırken zaten yüklendi, JS (`sekmeGoster()`) sadece göster/gizle yapar.
+
+### Kendi profilinde
+
+**"✏️ Profili Düzenle"**: pencereyi açar (`duzenlemePenceresiniAc()`), sunucuya gitmez.
+
+**Pencerede profil fotoğrafı seç**: `POST /api/upload`. Zincir **Bölüm 12**'deki fotoğraf yükleme ile aynı (`DosyaYuklemeController.dosyaYukle` → `DosyaDepolamaService.gorselKaydet`, diske yazar).
+
+**Pencerede "Kaldır" (avatar) / "Vazgeç" / ×**: sunucuya gitmez.
+
+**Pencerede "Kaydet"**: `PUT /api/users/me`
+- **Controller:** `KullaniciRestController.beniGuncelle(govde)`
+- **Service:** `AuthService.kullaniciGerekli()`
+- **Service:** `KullaniciService.profilGuncelle(kullaniciId, govde)`
+  - **Repository:** `KullaniciRepository.findById` → `users`
+  - Ad Soyad boş olamaz; bio, konum, avatarUrl güncellenir.
+  - **Repository:** `KullaniciRepository.save(kullanici)` → `users` (UPDATE)
+- **Sonuç:** sayfa yenilenir → **S3**
+
+**Pencerede "Hesabımı sil"**: onay penceresini açar (`hesapSilmePenceresiniAc()`), sunucuya gitmez.
+
+**"Hesabımı Kalıcı Olarak Sil"**: `POST /api/auth/hesabimi-sil`
+- **Controller:** `AuthRestController.hesabimiSil(HesapSilmeIstegi istek)`
+- **Service:** `HesapSilmeService.sil(kullaniciId, sifre)` (tek işlemde; bir adım başarısız olursa hiçbiri silinmez)
+  - Şifre kontrolü: `PasswordEncoder.matches(...)`
+  - **Repository:** sırayla `ChatMesajiRepository`, `AktiviteRepository`, `GrupEtkinligiRepository`, `RotaRepository`, `PostRepository`, `PostBegeniRepository`, `YorumRepository`, `TakipRepository`, `PremiumOdemeRepository` içindeki silme metotları
+  - **Repository:** `KullaniciRepository.delete` → `users`. Ödenmiş siparişi varsa satır silinmez, kişisel bilgileri boşaltılır.
+  - `DosyaDepolamaService.kullanicininTumDosyalariniSil`: fotoğrafları diskten siler.
+- **Sonuç:** oturum kapanır → **S1**
+
+**"🚪 Çıkış Yap"**: `POST /api/auth/logout`
+- **JS:** `KeepUp.logout()` (`data-logout` özelliği)
+- **Controller:** `AuthRestController.logout()`: oturum çerezini boş ve süresi 0 olarak gönderir (siler).
+- Service/Repository yok (token sunucuda saklanmadığı için silinecek kayıt yok).
+- **Sonuç:** `/` → **S1**
+
+**Aktivite Geçmişi sekmesi**
+- "👥 Grup etkinliği": `GET /events/{id}` → **S10**
+- "📸 Fotoğrafla Paylaş": `GET /activities/{id}/share` → **S14**
+- "Gönderiyi gör": `GET /posts/{postId}` → **S2**
+- "Bir rotaya katıl → / Rotaları Keşfet": `GET /routes` → **S7**
+
+**Rotalarım sekmesi**
+- "+ Yeni Rota Çiz / Haritadan Rota Çiz": `GET /routes/create` → **S8**
+- "🚀 Paylaş": `GET /routes/{id}/share` → **S9**
+- **"🗑️ Rotayı sil"**: `DELETE /api/routes/{id}`
+  - **JS:** `rotaSil(id)`
+  - **Controller:** `RotaRestController.rotaSil(id)`
+  - **Service:** `RotaService.rotaSil(id, kullanici)`
+    - `getSahipOlunanRota()` → **Repository:** `RotaRepository.findById` → `routes` (senin mi)
+    - **Repository:** `GrupEtkinligiRepository.findByRotaId` → `group_events` (paylaşılmışsa silinemez)
+    - **Repository:** `RotaRepository.delete(rota)` → `routes` (DELETE)
+
+**Etkinlikler sekmesi**
+- "Görüntüle →": `GET /events/{id}` → **S10**
+- "Tüm Rotalar → / Rotaları Keşfet": `GET /routes` → **S7**
+
+**Gönderiler sekmesi**
+- Gönderi kartı / "Detaylar →": `GET /posts/{id}` → **S2**
+
+**Veritabanı sekmesi (sadece ADMIN)**
+- **"📥 SQL Dosyasını İndir"**: `GET /api/database/export-sql`
+  - **Controller:** `VeritabaniController.veritabaniSqlDisaAktar()`
+  - **Service:** `VeritabaniYedekService.sqlDokumuUret()`
+    - **Repository:** her tablonun `findAll()`'u: `KullaniciRepository`, `RotaRepository`, `PostRepository`, `AktiviteRepository`, `TakipRepository`, `YorumRepository`, `GrupEtkinligiRepository`, `ChatMesajiRepository` (+ `PostBegeniRepository`)
+    - Hepsini `INSERT INTO ...` satırlarına çevirir.
+  - **Sonuç:** `keepup_mysql_dump.sql` dosyası indirilir.
+- **"💾 Projedeki SQL Yedeğini Güncelle"**: `POST /api/database/save-dump`
+  - **JS:** `projeDokumunuGuncelle(buton)`
+  - **Controller:** `VeritabaniController.dokumuDiskeKaydet()`
+  - **Service:** `VeritabaniYedekService.dokumuDosyayaKaydet(yol)` → içeride `sqlDokumuUret()` (yukarıdaki repository'ler) → dosyayı proje klasörüne yazar.
+
+### Başkasının profilinde
+
+**"Takip Et"**: `POST /api/users/{id}/follow`
+- **JS:** `takibiDegistir(kullaniciId)` (takip etmiyorsan POST)
+- **Controller:** `KullaniciRestController.kullaniciTakipEt(id)`
+- **Service:** `TakipService.kullaniciTakipEt(takipciId, hedefId)`
+  - Kendini takip edemezsin.
+  - **Repository:** `KullaniciRepository.findById` (iki kez: sen ve hedef) → `users`
+  - **Repository:** `TakipRepository.existsByTakipciIdAndTakipEdilenId` → `follows` (zaten takip ediyor mu)
+  - **Repository:** `TakipRepository.save(takip)` → `follows` (INSERT)
+- **Service:** `TakipService.getTakipciSayisi(id)` → `TakipRepository.countByTakipEdilenId` → `follows`
+- **Sonuç:** JSON `{takipEdiliyorMu: true, takipciSayisi}`
+
+**"Takipten Çık"**: `DELETE /api/users/{id}/follow`
+- **Controller:** `KullaniciRestController.kullaniciTakiptenCik(id)`
+- **Service:** `TakipService.kullaniciTakiptenCik(takipciId, hedefId)`
+  - **Repository:** `TakipRepository.existsByTakipciIdAndTakipEdilenId` → `follows`
+  - **Repository:** `TakipRepository.deleteByTakipciIdAndTakipEdilenId` → `follows` (DELETE)
+- **Service:** `TakipService.getTakipciSayisi(id)` → `TakipRepository.countByTakipEdilenId`
+
+---
+
+## 15. Hata sayfası (`error.html`)
+
+**"Akışa Dön"**: `GET /` → **S1**
+
+API (`@RestController`) hatalarını `GenelHataYoneticisi` (`@RestControllerAdvice`) yakalar ve JSON döner (`{basarili:false, mesaj}`): `KaynakBulunamadiException` → 404, `ErisimEngellendiException` → 403, `YetkisizException` → 401, `HataliIstekException` → 400. Sayfa açan `@Controller`'larda bir hata olursa Spring Boot'un varsayılan hata mekanizması `error.html` sayfasını gösterir.
+
+---
+
+## 16. Butonsuz çalışan arka plan işi
+
+**`EtkinlikZamanlayici.etkinlikDurumlariniGuncelle()`**: kimse tıklamadan her 30 saniyede bir çalışır (`@Scheduled`).
+- **Repository:** `GrupEtkinligiRepository.findByDurumIn(PLANNED, ACTIVE)` → `group_events`
+- Her biri için **Service:** `GrupEtkinligiService.durumuGuncelle(etkinlik)`: saati gelen etkinliği ACTIVE yapar, süresi dolanı COMPLETED yapar (`save` + sohbete sistem mesajı).
+
+---
+
+## 17. Kodda olup hiçbir butonun kullanmadığı API'ler
+
+Bunlar çalışıyor ama arayüzden çağrılmıyor (Postman ile denenebilir; sunumda "ileride mobil uygulama için" diye anlatılabilir):
+
+| Adres | Controller.metot | Service / Repository |
+|---|---|---|
+| `GET /api/auth/me` | `AuthRestController.getMevcutKullanici` | `AuthService.kullaniciGerekli` |
+| `GET /api/activities/my` | `AktiviteRestController.getAktivitelerim` | `AktiviteService.getKullaniciAktiviteleri` → `AktiviteRepository.findByKullaniciIdOrderByTamamlanmaZamaniDesc` |
+| `GET /api/activities/{id}` | `AktiviteRestController.getAktiviteById` | `AktiviteService.getSahipOlunanAktivite` → `AktiviteRepository.findById` |
+| `DELETE /api/activities/{id}` | `AktiviteRestController.sil` | `AktiviteService.aktiviteSil` → `AktiviteRepository.delete` |
+| `GET /api/events` | `GrupEtkinligiRestController.getEtkinlikler` | `GrupEtkinligiService.getTumEtkinlikler` → `GrupEtkinligiRepository.findAllByOrderBy...` |
+| `GET /api/events/{id}` | `GrupEtkinligiRestController.getEtkinlikById` | `GrupEtkinligiService.getEtkinlikById` → `findById` |
+| `GET /api/routes` | `RotaRestController.getRotalarim` | `RotaService.getKullaniciRotalari` → `RotaRepository.findByKullaniciIdOrderBy...` |
+| `GET /api/routes/{id}` | `RotaRestController.getRotaById` | `RotaService.getSahipOlunanRota` → `RotaRepository.findById` |
+| `GET /api/posts` | `PostRestController.getPostlar` | `PostService.getTureGorePostlar` → `PostRepository.findByGorunurluk...` |
+| `GET /api/posts/{id}` | `PostRestController.getPostById` | `PostService.getPostById` → `PostRepository.findById` |
+| `GET /api/comments/post/{postId}` | `YorumRestController.getPostYorumlari` | (service yok) `YorumRepository.findByPostIdOrderByOlusturulmaZamaniAsc` |
+| `GET /api/users/{id}/profile` | `KullaniciRestController.getKullaniciProfili` | `KullaniciService.idIleBul`, `TakipService`, `AktiviteRepository.sum...`, `RotaRepository` |
+| `GET /api/users/{id}/followers` | `KullaniciRestController.getTakipciler` | `TakipService.getTakipciler` → `TakipRepository.findByTakipEdilenId` |
+| `GET /api/users/{id}/following` | `KullaniciRestController.getTakipEdilenler` | `TakipService.getTakipEdilenler` → `TakipRepository.findByTakipciId` |
+| `GET /api/users/feed/following` | `KullaniciRestController.getTakipAkisi` | `TakipService.getTakipAkisi` → `TakipRepository.findTakipEdilenKullaniciIdleri` + `PostRepository.findAllByOrderByOlusturulmaZamaniDesc` |
+| `GET /api/database/status` | `VeritabaniController.getVeritabaniDurumu` | (service yok) 4 repository'nin `count()`'u |
+
+---
+
+## 18. Premium (`premium.html`)
+
+Fiyat ve süre `application.properties` içindedir: `keepup.premium.fiyat=1.00`, `keepup.premium.sure-gun=30`. Ödeme **iyzico Ödeme Formu** ile alınır; anahtarlar `gizli.properties` dosyasındadır, anahtar yoksa satış kapalıdır.
+
+Üyelik `users.premium_until` sütununda tutulur. `Kullanici.isPremiumMu()` bu tarihin gelecekte olup olmadığına bakar; süre dolunca üyelik kendiliğinden biter. Rozet `layout.html` içindeki `premiumRozet` parçasıdır.
+
+**Sayfanın açılması**: `GET /premium` (giriş gerekmez)
+- **Controller:** `PremiumController.premiumSayfasi(odeme, model)`
+- **Service:** `PremiumService.getOdemeler(ben)` → `PremiumOdemeRepository` → `premium_orders`
+
+**"iyzico ile Öde"**: `POST /api/premium/buy`
+- **Controller:** `PremiumRestController.odemeBaslat(bilgi, istek)`
+- **Service:** `PremiumService.odemeBaslat(kullanici, bilgi, ip)`
+  - **Repository:** `PremiumOdemeRepository.save` → `premium_orders` (INSERT, durum BEKLIYOR)
+  - **Service:** `IyzicoService.odemeSayfasiAc()` → iyzico'dan ödeme sayfası adresi ve token alır. TC kimlik no ve adres yalnızca iyzico'ya gider, kaydedilmez.
+- **Sonuç:** tarayıcı iyzico'nun sayfasına gider, kart bilgisi orada girilir. Üyelik henüz AÇILMAZ.
+
+**Ödeme bitince iyzico'nun geri göndermesi**: `POST /premium/odeme-sonucu`
+- **Controller:** `PremiumController.odemeSonucu(token)`
+- **Service:** `PremiumService.sonucuIsle(token)`
+  - `IyzicoService.sonucuSorgula(token)`: gerçek sonucu iyzico'ya sorar, imzayı doğrular.
+  - **Repository:** `PremiumOdemeRepository.kilitleyerekBul(token)` → tutar ve sipariş no uyuyorsa durum BASARILI
+  - **Repository:** `KullaniciRepository.kilitleyerekBul(id)` → `users.premium_until` 30 gün uzar
+- Aynı `sonucuIsle` metodunu iki yer daha çağırır: iyzico bildirimi (`POST /api/premium/iyzico-webhook`) ve kullanıcı sayfayı kapattıysa her 5 dakikada bir çalışan `OdemeZamanlayici`. Kaç kez çağrılırsa çağrılsın süre bir kez eklenir.
+
+**Tema seçme**: `PUT /api/premium/theme`
+- **JS:** `temaSec(buton)`
+- **Controller:** `PremiumRestController.temaSec(istek)`
+- **Service:** `PremiumService.temaSec(kullanici, tema)`: Premium değilse 403. `KullaniciRepository.findById` + `save` → `users.profile_theme`
+
+**Profil → "📊 İstatistikler" sekmesi**: veriler S3 açılırken yüklenir.
+- **Service:** `PremiumService.getIstatistikler(kullanici)` → `AktiviteRepository.findByKullaniciIdOrderByTamamlanmaZamaniDesc` → `activities`
+
+**Profil → Rotalarım → "📥 GPX"**: `GET /routes/{id}/gpx`
+- **Controller:** `PremiumController.gpxIndir(id)`: Premium değilse `/premium` sayfasına yönlendirir.
+- **Service:** `RotaService.getSahipOlunanRota()` (senin mi) → `GpxService.rotadanGpx(rota)` → `.gpx` dosyası
+
+---
+
+## Sunumda dikkat çekebileceğin 3 nokta
+
+1. **Katmanlar her zaman aynı sırada:** Controller isteği alır ve kimin yaptığını sorar (`AuthService`), Service kuralları uygular (sahibi mi, boş mu, geçmiş tarih mi), Repository sadece veritabanı işini yapar.
+2. **Bazı yerlerde controller service'i atlayıp repository'yi direkt çağırıyor:** `AnasayfaController.profiliDoldur` (`AktiviteRepository.sum...`), `KullaniciRestController.getKullaniciProfili`, `YorumRestController.getPostYorumlari`, `VeritabaniController.getVeritabaniDurumu`. Hoca sorarsa: "sadece okuma ve basit sayım olduğu için" denebilir; daha temiz olanı bunları da service'e taşımaktır.
+3. **Veritabanına gitmeyen iki özel durum:** canlı konumlar bellekte (`CanliKonumService`), yüklenen fotoğraflar diskte (`DosyaDepolamaService`) tutulur.

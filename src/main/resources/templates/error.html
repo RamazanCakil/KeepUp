@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: bas('Hata', false)}"></head>
+<body class="error-page">
+    <header th:replace="~{fragments/layout :: ust('')}"></header>
+    <main class="feed-main-clean">
+        <div class="clean-feed-container">
+            <div class="empty-state">
+                <div class="empty-icon" th:text="${status == 404} ? '🧭' : (${status == 403} ? '🔒' : '⚠️')">⚠️</div>
+                <h3 th:text="${status == 404} ? 'Aradığın sayfa bulunamadı' : (${status == 403} ? 'Bu sayfaya erişim yetkin yok' : 'Bir şeyler ters gitti')">Hata</h3>
+                <p th:text="${message != null && !#strings.isEmpty(message) && message != 'No message available'} ? ${message} : 'Bağlantı hatalı ya da içerik kaldırılmış olabilir.'">Açıklama</p>
+                <a th:href="@{/}" class="btn-primary">Akışa Dön</a>
+            </div>
+        </div>
+    </main>
+    <footer th:replace="~{fragments/layout :: altBilgi}"></footer>
+    <nav th:replace="~{fragments/layout :: altMenu('')}"></nav>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: bas('Rotayı Paylaş', true)}"></head>
+<body class="route-share-page">
+
+    <header th:replace="~{fragments/layout :: ust('routes')}"></header>
+
+    <main class="feed-main route-share-layout">
+        <div class="share-header-banner">
+            <div class="banner-top-row">
+                <a th:href="@{/profile(sekme='routes')}" class="back-pill-btn">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"></path></svg>
+                    <span>Rotalarım</span>
+                </a>
+                <span class="step-badge">Adım 2: Zaman & detay ekle</span>
+            </div>
+            <h1 class="banner-title">Rotayı Paylaş</h1>
+            <p class="banner-subtitle" th:text="${'Seçilen rota: ' + rota.baslik}">Seçilen Rota</p>
+        </div>
+
+        <div class="share-content-container">
+            <div class="share-map-wrapper">
+                <div class="share-preview-map" data-route-map="interactive" th:attr="data-coords=${rota.rotaKoordinatlariJson}"></div>
+                <div class="map-overlay-badge">
+                    <span class="badge-dist" th:text="${rota.mesafeKm + ' km'}">12.4 km</span>
+                    <span class="badge-time" th:text="${'~' + rota.tahminiDakika + ' dk'}">65 dk</span>
+                </div>
+            </div>
+
+            <div class="share-bottom-sheet">
+                <form id="publishEventForm">
+                    <input type="hidden" id="routeId" th:value="${rota.id}">
+
+                    <div class="form-group">
+                        <label for="eventTitle">Başlık *</label>
+                        <input type="text" id="eventTitle" th:value="${rota.baslik}" maxlength="120" required>
+                    </div>
+
+                    <div class="form-row date-time-row">
+                        <div class="form-group">
+                            <label for="eventDate">Tarih *</label>
+                            <input type="date" id="eventDate" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="eventTime">Başlangıç Saati *</label>
+                            <input type="time" id="eventTime" value="09:00" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="meetingPoint">Yer / Buluşma Noktası *</label>
+                        <input type="text" id="meetingPoint" placeholder="Örn: Neşet Suyu Otopark Girişi" th:value="${rota.baslangicKonumAdi}" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Aktivite Türü *</label>
+                        <div class="activity-selector-grid">
+                            <button type="button" class="activity-select-btn" th:each="t : ${aktiviteTurleri}"
+                                    th:attr="data-type=${t.name()}" th:classappend="${t == rota.aktiviteTuru} ? 'active'">
+                                <span class="act-icon" th:text="${t.emoji}">🏃</span>
+                                <span class="act-name" th:text="${t.gorunenAd}">Koşu</span>
+                            </button>
+                        </div>
+                        <input type="hidden" id="selectedActivityType" th:value="${rota.aktiviteTuru.name()}">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="eventDifficulty">Zorluk</label>
+                        <select id="eventDifficulty">
+                            <option value="Kolay" th:selected="${rota.zorluk == 'Kolay'}">Kolay</option>
+                            <option value="Orta" th:selected="${rota.zorluk == 'Orta'}">Orta</option>
+                            <option value="Zor" th:selected="${rota.zorluk == 'Zor'}">Zor</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="longDescription">Açıklama *</label>
+                        <textarea id="longDescription" rows="4" required
+                                  placeholder="Tempo nasıl olacak? Yanına ne almalı? Buluşma detayları..."
+                                  th:text="${rota.aciklama}"></textarea>
+                    </div>
+
+                    <div class="form-error" id="formError"></div>
+
+                    <button type="submit" class="btn-share-gradient" id="publishBtn">
+                        <span>Rotayı Paylaş</span>
+                    </button>
+                    <p class="form-hint">Paylaşınca herkes rotayı görüp katılabilir. Katılanlar otomatik olarak grup sohbetine eklenir; saat geldiğinde canlı takip başlar.</p>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <nav th:replace="~{fragments/layout :: altMenu('routes')}"></nav>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const butonlar = document.querySelectorAll('.activity-select-btn');
+            butonlar.forEach(buton => buton.addEventListener('click', () => {
+                butonlar.forEach(b => b.classList.remove('active'));
+                buton.classList.add('active');
+                document.getElementById('selectedActivityType').value = buton.dataset.type;
+            }));
+
+            const doldur = n => String(n).padStart(2, '0');
+            const d = new Date(); d.setDate(d.getDate() + 1);
+            const tarihGirdisi = document.getElementById('eventDate');
+            tarihGirdisi.value = `${d.getFullYear()}-${doldur(d.getMonth() + 1)}-${doldur(d.getDate())}`;
+            const t = new Date();
+            tarihGirdisi.min = `${t.getFullYear()}-${doldur(t.getMonth() + 1)}-${doldur(t.getDate())}`;
+
+            document.getElementById('publishEventForm').addEventListener('submit', yayinla);
+        });
+
+        async function yayinla(e) {
+            e.preventDefault();
+            const hata = document.getElementById('formError');
+            hata.textContent = '';
+            const tarih = document.getElementById('eventDate').value;
+            const saat = document.getElementById('eventTime').value;
+            if (new Date(`${tarih}T${saat}`) < new Date(Date.now() - 5 * 60000)) {
+                hata.textContent = 'Tarih ve saat geçmişte olamaz.';
+                return;
+            }
+            const buton = document.getElementById('publishBtn');
+            buton.disabled = true;
+            try {
+                const etkinlik = await KeepUp.api('/api/events', {
+                    method: 'POST',
+                    body: {
+                        rotaId: parseInt(document.getElementById('routeId').value),
+                        baslik: document.getElementById('eventTitle').value.trim(),
+                        etkinlikTarihi: tarih,
+                        etkinlikSaati: saat,
+                        bulusmaNoktasi: document.getElementById('meetingPoint').value.trim(),
+                        uzunAciklama: document.getElementById('longDescription').value.trim(),
+                        aktiviteTuru: document.getElementById('selectedActivityType').value,
+                        zorluk: document.getElementById('eventDifficulty').value
+                    }
+                });
+                window.location.href = '/events/' + etkinlik.id + '?shared=1';
+            } catch (istisna) {
+                hata.textContent = istisna.message;
+                buton.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>

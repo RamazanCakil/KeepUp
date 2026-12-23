@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kayıt Ol - KeepUp</title>
+    <link rel="stylesheet" th:href="@{/css/stil.css}" href="/css/stil.css">
+    <style>
+        body { background: linear-gradient(135deg, #0f4c2a 0%, #1a7a3f 50%, #2d9b5a 100%); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; }
+        .auth-container { background: white; border-radius: 24px; padding: 48px 40px; width: 100%; max-width: 480px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+        .auth-brand { text-align: center; margin-bottom: 28px; }
+        .auth-brand .logo { font-size: 40px; display: block; margin-bottom: 6px; }
+        .auth-brand h1 { font-size: 26px; font-weight: 800; color: #0f4c2a; margin: 0; }
+        .auth-brand p { color: #64748b; font-size: 13px; margin: 4px 0 0; }
+        .auth-tabs { display: flex; border-radius: 12px; background: #f1f5f9; padding: 4px; margin-bottom: 24px; gap: 4px; }
+        .auth-tab { flex: 1; text-align: center; padding: 10px; border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; border: none; background: none; color: #64748b; text-decoration: none; transition: all 0.2s; }
+        .auth-tab.active { background: white; color: #0f4c2a; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .form-group input, .form-group textarea { width: 100%; padding: 12px 14px; border: 2px solid #e2e8f0; border-radius: 12px; font-size: 14px; font-family: inherit; outline: none; transition: border-color 0.2s; box-sizing: border-box; }
+        .form-group input:focus, .form-group textarea:focus { border-color: #2d9b5a; }
+        .form-group textarea { resize: none; height: 70px; }
+        .activity-select { display: flex; gap: 8px; flex-wrap: wrap; }
+        .activity-chip { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border: 2px solid #e2e8f0; border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.2s; background: white; }
+        .activity-chip.selected { border-color: #2d9b5a; background: #f0fdf4; color: #0f4c2a; }
+        .btn-auth { width: 100%; padding: 15px; background: linear-gradient(135deg, #0f4c2a, #2d9b5a); color: white; border: none; border-radius: 14px; font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit; transition: transform 0.2s; margin-top: 8px; }
+        .btn-auth:hover { transform: translateY(-1px); }
+        .error-msg { background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; padding: 12px 16px; border-radius: 10px; font-size: 13px; margin-bottom: 14px; display: none; }
+        .success-msg { background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; padding: 12px 16px; border-radius: 10px; font-size: 13px; margin-bottom: 14px; display: none; }
+        .notice-check { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: #374151; margin: 4px 0 8px; }
+        .notice-check input { margin-top: 3px; }
+        .notice-check a { color: #15803d; text-decoration: underline; }
+        .terms { font-size: 12px; color: #94a3b8; text-align: center; margin-top: 12px; line-height: 1.6; }
+    </style>
+</head>
+<body>
+    <div class="auth-container">
+        <div class="auth-brand">
+            <span class="logo">⛰️</span>
+            <h1>KeepUp'a Katıl</h1>
+            <p>Doğada birlikte daha güçlüyüz</p>
+        </div>
+
+        <div class="auth-tabs">
+            <a href="/login" class="auth-tab">Giriş Yap</a>
+            <a href="/register" class="auth-tab active">Kayıt Ol</a>
+        </div>
+
+        <div id="errorMsg" class="error-msg"></div>
+        <div id="successMsg" class="success-msg"></div>
+
+        <form id="registerForm">
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Ad Soyad</label>
+                    <input type="text" id="fullName" placeholder="Ramazan Demir" required>
+                </div>
+                <div class="form-group">
+                    <label>Kullanıcı Adı</label>
+                    <input type="text" id="username" placeholder="ramazan_outdoor" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>E-posta</label>
+                <input type="email" id="email" placeholder="ramazan@example.com" required>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Şifre</label>
+                    <input type="password" id="password" placeholder="En az 8 karakter" required minlength="8" maxlength="72" autocomplete="new-password">
+                </div>
+                <div class="form-group">
+                    <label>Şifre Tekrar</label>
+                    <input type="password" id="passwordConfirm" placeholder="••••••" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Şehir / Konum (İsteğe bağlı)</label>
+                <input type="text" id="location" placeholder="İstanbul, Türkiye">
+            </div>
+
+            <div class="form-group">
+                <label>Kısa Biyografi (İsteğe bağlı)</label>
+                <textarea id="bio" placeholder="Doğa tutkunu, hafta sonu koşucusu 🌲"></textarea>
+            </div>
+
+            <label class="notice-check"><input type="checkbox" id="privacyRead" required>
+                <span><a href="/gizlilik" target="_blank">Gizlilik ve Aydınlatma Metni</a>'ni okudum ve anladım.</span></label>
+
+            <button type="submit" class="btn-auth">Hesabımı Oluştur →</button>
+
+            <p class="terms"><a href="/">← Giriş yapmadan akışa göz at</a></p>
+        </form>
+    </div>
+
+    <script>
+        // Giriş sonrası dönülecek sayfa (yalnızca site içi adresler kabul edilir)
+        function yonlendirmeHedefi() {
+            const r = new URLSearchParams(window.location.search).get('redirect');
+            try {
+                const u = new URL(r || '/', window.location.origin);
+                return u.origin === window.location.origin ? u.pathname + u.search + u.hash : '/';
+            } catch (e) { return '/'; }
+        }
+        document.querySelectorAll('.auth-tab').forEach(a => {
+            const r = new URLSearchParams(window.location.search).get('redirect');
+            if (r) a.href = a.getAttribute('href') + '?redirect=' + encodeURIComponent(r);
+        });
+        function hataGoster(mesaj) { const oge = document.getElementById('errorMsg'); oge.textContent = mesaj; oge.style.display = 'block'; }
+        function basariGoster(mesaj) { const oge = document.getElementById('successMsg'); oge.textContent = mesaj; oge.style.display = 'block'; }
+        function mesajlariGizle() { document.getElementById('errorMsg').style.display = 'none'; document.getElementById('successMsg').style.display = 'none'; }
+
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            mesajlariGizle();
+            const sifre = document.getElementById('password').value;
+            if (sifre !== document.getElementById('passwordConfirm').value) {
+                hataGoster('Şifreler birbiriyle eşleşmiyor.');
+                return;
+            }
+            const istekGovdesi = {
+                adSoyad: document.getElementById('fullName').value.trim(),
+                kullaniciAdi: document.getElementById('username').value.trim(),
+                email: document.getElementById('email').value.trim(),
+                sifre,
+                aydinlatmaOkundu: document.getElementById('privacyRead').checked,
+                konum: document.getElementById('location').value.trim() || null,
+                bio: document.getElementById('bio').value.trim() || null
+            };
+            const buton = document.querySelector('.btn-auth');
+            buton.disabled = true;
+            try {
+                const yanit = await fetch('/api/auth/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(istekGovdesi)
+                });
+                const yanitGovdesi = await yanit.json().catch(() => ({}));
+                if (yanit.ok && yanitGovdesi.basarili) {
+                    basariGoster('Hesabınız oluşturuldu! Yönlendiriliyorsunuz...');
+                    window.location.href = yonlendirmeHedefi();
+                } else {
+                    hataGoster(yanitGovdesi.mesaj || 'Kayıt sırasında bir hata oluştu.');
+                }
+            } catch (hata) {
+                hataGoster('Sunucuya bağlanılamadı. Lütfen tekrar deneyin.');
+            } finally {
+                buton.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>

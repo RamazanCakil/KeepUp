@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: bas('Grup Sohbeti', false)}"></head>
+<body class="chat-page">
+
+    <header th:replace="~{fragments/layout :: ust('chat')}"></header>
+
+    <!-- HİÇ GRUBA KATILMAMIŞ -->
+    <main class="feed-main-clean" th:if="${etkinlik == null}">
+        <div class="clean-feed-container">
+            <div class="empty-state">
+                <div class="empty-icon">💬</div>
+                <h3>Henüz bir gruba katılmadın</h3>
+                <p>Paylaşılan bir rotaya katıldığında o rotanın grup sohbetine otomatik eklenirsin.</p>
+                <a th:href="@{/routes}" class="btn-primary">Paylaşılan Rotaları Keşfet</a>
+            </div>
+        </div>
+    </main>
+
+    <main class="chat-main-container" th:if="${etkinlik != null}">
+
+        <!-- GRUPLARIM (birden fazla gruba katıldıysan) -->
+        <div class="chat-group-switcher" th:if="${#lists.size(etkinliklerim) > 1}">
+            <a th:each="g : ${etkinliklerim}" th:href="@{'/chat/' + ${g.id}}" class="chat-group-chip"
+               th:classappend="${g.id == etkinlik.id} ? 'active'">
+                <span th:text="${g.aktiviteTuru.emoji}">🏃</span>
+                <span class="chip-title" th:text="${g.baslik}">Grup</span>
+                <span class="chip-status" th:if="${g.durum.name() == 'ACTIVE'}">● canlı</span>
+            </a>
+        </div>
+
+        <div class="chat-header-banner">
+            <div class="chat-top-nav-bar">
+                <a th:href="@{'/events/' + ${etkinlik.id}}" class="chat-back-btn">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"></path></svg>
+                    <span>Rota Detayı</span>
+                </a>
+                <a th:if="${etkinlik.durum.name() == 'ACTIVE'}" th:href="@{'/live/' + ${etkinlik.id}}" class="btn-live-pill">🔴 Canlı Takip</a>
+            </div>
+
+            <div class="chat-title-center">
+                <h1 class="chat-screen-title" th:text="${etkinlik.baslik}">Grup Sohbeti</h1>
+                <p class="chat-event-subtitle"
+                   th:text="${etkinlik.aktiviteTuru.gorunenAd + ' • ' + #temporals.format(etkinlik.etkinlikTarihi, 'dd MMM') + ' ' + #temporals.format(etkinlik.etkinlikSaati, 'HH:mm') + ' • ' + etkinlik.durum.gorunenAd}">Bilgi</p>
+            </div>
+
+            <div class="chat-members-row">
+                <div class="member-circle-wrap" th:each="uye, iter : ${etkinlik.katilimcilar}">
+                    <div class="member-circle-avatar" th:classappend="'color-style-' + ${iter.index % 3}">
+                        <img th:replace="~{fragments/layout :: avatar(${uye.avatarUrl}, ${uye.adSoyad}, '')}">
+                    </div>
+                    <span class="member-mini-name" th:text="${#strings.substringBefore(uye.adSoyad + ' ', ' ')}">Ad</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="chat-card-window">
+            <div class="chat-messages-stream" id="chatMessagesStream">
+                <th:block th:each="msg : ${mesajlar}">
+                    <div class="chat-system-message" th:if="${msg.sistemMesajiMi}" th:attr="data-id=${msg.id}">
+                        <span th:text="${msg.icerik}">Sistem</span>
+                    </div>
+                    <div class="message-row my-message-row" th:if="${!msg.sistemMesajiMi && msg.gonderenId == mevcutKullanici.id}" th:attr="data-id=${msg.id}">
+                        <div class="message-bubble my-bubble"><p class="bubble-text" th:text="${msg.icerik}">Mesaj</p></div>
+                        <span class="bubble-time" th:text="${#temporals.format(msg.gonderilmeZamani, 'HH:mm')}">11:20</span>
+                    </div>
+                    <div class="message-row other-message-row" th:if="${!msg.sistemMesajiMi && msg.gonderenId != mevcutKullanici.id}" th:attr="data-id=${msg.id}">
+                        <img th:replace="~{fragments/layout :: avatar(${msg.gonderenAvatarUrl}, ${msg.gonderenAdSoyad}, 'other-avatar')}">
+                        <div class="bubble-and-time">
+                            <div class="other-sender-name" th:text="${msg.gonderenAdSoyad}">İsim</div>
+                            <div class="message-bubble other-bubble"><p class="bubble-text" th:text="${msg.icerik}">Mesaj</p></div>
+                            <span class="bubble-time" th:text="${#temporals.format(msg.gonderilmeZamani, 'HH:mm')}">11:30</span>
+                            <th:block th:if="${msg.gonderenId != null}"><button th:replace="~{fragments/layout :: icerikMenusu('MESAJ', ${msg.id}, ${msg.gonderenId}, ${msg.gonderenAdSoyad})}"></button></th:block>
+                        </div>
+                    </div>
+                </th:block>
+            </div>
+
+            <form class="chat-input-bar" id="chatMessageForm">
+                <input type="text" id="chatInputMessage" placeholder="Gruba bir mesaj yaz..." autocomplete="off" maxlength="1000" required>
+                <button type="submit" class="btn-send-message" id="sendBtn" aria-label="Gönder">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                </button>
+            </form>
+        </div>
+    </main>
+
+    <nav th:replace="~{fragments/layout :: altMenu('chat')}"></nav>
+
+    <script th:if="${etkinlik != null}" th:inline="javascript">
+        const ETKINLIK_ID = /*[[${etkinlik.id}]]*/ 0;
+        const akis = document.getElementById('chatMessagesStream');
+        const girdi = document.getElementById('chatInputMessage');
+        let sonId = 0;
+        akis.querySelectorAll('[data-id]').forEach(oge => { sonId = Math.max(sonId, parseInt(oge.dataset.id) || 0); });
+
+        const enAltaKaydir = () => { akis.scrollTop = akis.scrollHeight; };
+        const saatMetni = iso => { const d = new Date(iso); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+
+        function mesajEkle(m) {
+            if (!m || m.id <= sonId) return;
+            sonId = m.id;
+            const esc = KeepUp.htmlKacis;
+            const oge = document.createElement('div');
+            oge.dataset.id = m.id;
+            if (m.sistemMesajiMi) {
+                oge.className = 'chat-system-message';
+                oge.innerHTML = `<span>${esc(m.icerik)}</span>`;
+            } else if (m.gonderenId === KeepUp.ben.kullaniciId) {
+                oge.className = 'message-row my-message-row';
+                oge.innerHTML = `<div class="message-bubble my-bubble"><p class="bubble-text">${esc(m.icerik)}</p></div><span class="bubble-time">${saatMetni(m.gonderilmeZamani)}</span>`;
+            } else {
+                oge.className = 'message-row other-message-row';
+                oge.innerHTML = `<img src="${esc(KeepUp.avatar(m.gonderenAvatarUrl))}" class="other-avatar" alt="" onerror="this.onerror=null;this.src='/images/avatar.svg'">
+                    <div class="bubble-and-time"><div class="other-sender-name">${esc(m.gonderenAdSoyad)}</div>
+                    <div class="message-bubble other-bubble"><p class="bubble-text">${esc(m.icerik)}</p></div>
+                    <span class="bubble-time">${saatMetni(m.gonderilmeZamani)}</span>
+                    <button type="button" class="content-menu-btn" aria-label="Şikayet et veya engelle" title="Şikayet et veya engelle" data-icerik-menusu="MESAJ"
+                        data-hedef-id="${m.id}" data-kullanici-id="${m.gonderenId}" data-ad="${esc(m.gonderenAdSoyad)}">⋯</button></div>`;
+            }
+            const altaYakin = akis.scrollHeight - akis.scrollTop - akis.clientHeight < 120;
+            akis.appendChild(oge);
+            if (altaYakin || m.gonderenId === KeepUp.ben.kullaniciId) enAltaKaydir();
+        }
+
+        async function yokla() {
+            try {
+                const mesajlar = await KeepUp.api(`/api/events/${ETKINLIK_ID}/messages?sonra=${sonId}`);
+                mesajlar.forEach(mesajEkle);
+            } catch (e) { /* bağlantı hatası: sonraki denemede tekrar */ }
+        }
+
+        document.getElementById('chatMessageForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const metin = girdi.value.trim();
+            if (!metin) return;
+            const buton = document.getElementById('sendBtn');
+            buton.disabled = true;
+            try {
+                const m = await KeepUp.api(`/api/events/${ETKINLIK_ID}/messages`, { method: 'POST', body: { icerik: metin } });
+                girdi.value = '';
+                mesajEkle(m);
+            } catch (hata) {
+                KeepUp.bildirim(hata.message, 'error');
+            } finally {
+                buton.disabled = false;
+                girdi.focus();
+            }
+        });
+
+        enAltaKaydir();
+        setInterval(yokla, 3000);
+    </script>
+</body>
+</html>

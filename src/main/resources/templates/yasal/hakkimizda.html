@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: bas('Hakkımızda ve İletişim', false)}"></head>
+<body class="legal-page">
+
+    <header th:replace="~{fragments/layout :: ust('')}"></header>
+
+    <main class="legal-main">
+        <h1>Hakkımızda ve İletişim</h1>
+        <p th:replace="~{fragments/yasal :: taslak}"></p>
+        <p>KeepUp, koşu, yürüyüş, doğa yürüyüşü ve bisiklet rotalarını haritada çizip arkadaşlarınla birlikte tamamlamanı sağlayan bir uygulamadır.</p>
+
+        <h2>İletişim</h2>
+        <table th:replace="~{fragments/yasal :: saticiTablosu}"></table>
+
+        <h2>İşlem rehberi: Premium nasıl satın alınır?</h2>
+        <ol>
+            <li>Giriş yap ve <a th:href="@{/premium}">Premium</a> sayfasında "Premium'a Geç"e bas.</li>
+            <li>Fatura bilgilerini yaz. Ödemeye geçmeden önce yanlış yazdığın bilgileri aynı formda düzeltebilirsin.</li>
+            <li>Sipariş özetini kontrol et, sözleşmeyi onayla ve ödeme düğmesine bas.</li>
+            <li>Kart bilgini iyzico'nun ödeme sayfasında gir. Ödeme onaylanınca üyeliğin açılır.</li>
+        </ol>
+        <p>Siparişinin tarihi ve tutarı Premium sayfasındaki ödeme geçmişinde görünür. Sözleşme metnine her zaman <a th:href="@{/mesafeli-satis}">Mesafeli Satış Sözleşmesi</a> sayfasından ulaşabilirsin. Kişisel verilerin için <a th:href="@{/gizlilik}">gizlilik metnine</a>, vazgeçme ve şikâyet yolları için <a th:href="@{/iade}">iade sayfasına</a> bak.</p>
+        <p th:replace="~{fragments/yasal :: surum}"></p>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: altBilgi}"></footer>
+    <nav th:replace="~{fragments/layout :: altMenu('')}"></nav>
+</body>
+</html>

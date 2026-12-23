@@ -1,0 +1,24 @@
+# /etc/systemd/system/keepup.service
+[Unit]
+Description=KeepUp
+After=network-online.target mysql.service
+Wants=network-online.target
+Requires=mysql.service
+
+[Service]
+User=keepup
+WorkingDirectory=/opt/keepup
+Environment=SPRING_PROFILES_ACTIVE=yayin
+# Etkinlik saatleri Türkiye saatine göredir
+ExecStart=/usr/bin/java -Xmx768m -Duser.timezone=Europe/Istanbul -jar /opt/keepup/keepup.jar
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/keepup
+
+[Install]
+WantedBy=multi-user.target

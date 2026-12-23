@@ -1,0 +1,186 @@
+package com.ramazan.keepup.controller;
+
+import com.ramazan.keepup.data_transfer.ApiYaniti;
+import com.ramazan.keepup.data_transfer.PostYaniti;
+import com.ramazan.keepup.data_transfer.KullaniciProfiliYaniti;
+import com.ramazan.keepup.exception.KaynakBulunamadiException;
+import com.ramazan.keepup.model.GrupEtkinligi;
+import com.ramazan.keepup.model.Kullanici;
+import com.ramazan.keepup.repository.AktiviteRepository;
+import com.ramazan.keepup.repository.RotaRepository;
+import com.ramazan.keepup.service.AuthService;
+import com.ramazan.keepup.service.EngellemeService;
+import com.ramazan.keepup.service.TakipService;
+import com.ramazan.keepup.service.PostService;
+import com.ramazan.keepup.service.GrupEtkinligiService;
+import com.ramazan.keepup.service.KullaniciService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/users")
+@RequiredArgsConstructor
+public class KullaniciRestController {
+
+    private final KullaniciService kullaniciService;
+    private final TakipService takipService;
+    private final AuthService authService;
+    private final AktiviteRepository aktiviteRepository;
+    private final RotaRepository rotaRepository;
+    private final PostService postService;
+    private final GrupEtkinligiService grupEtkinligiService;
+    private final EngellemeService engellemeService;
+
+    /**
+     * Kullanıcı profilini ve Strava tarzı özet istatistiklerini getirir.
+     */
+    @GetMapping("/{id}/profile")
+    public ResponseEntity<ApiYaniti<KullaniciProfiliYaniti>> getKullaniciProfili(@PathVariable Long id) {
+        Kullanici kullanici = profiliAcikKullanici(id);
+
+        Kullanici mevcut = authService.mevcutKullaniciVeyaNull();
+        boolean takipEdiliyorMu = (mevcut != null && !mevcut.getId().equals(kullanici.getId()))
+                && takipService.takipEdiyorMu(mevcut.getId(), kullanici.getId());
+
+        Double toplamMesafe = aktiviteRepository.sumMesafeByKullaniciId(kullanici.getId());
+        Long toplamSure = aktiviteRepository.sumSureDakikaByKullaniciId(kullanici.getId());
+        Long toplamKalori = aktiviteRepository.sumKaloriByKullaniciId(kullanici.getId());
+        Long toplamAdim = aktiviteRepository.sumAdimSayisiByKullaniciId(kullanici.getId());
+        long aktiviteSayisi = aktiviteRepository.countByKullaniciId(kullanici.getId());
+        long rotaSayisi = rotaRepository.findByKullaniciIdOrderByOlusturulmaZamaniDesc(kullanici.getId()).size();
+
+        KullaniciProfiliYaniti yanit = KullaniciProfiliYaniti.builder()
+                .id(kullanici.getId())
+                .kullaniciAdi(kullanici.getKullaniciAdi())
+                .adSoyad(kullanici.getAdSoyad())
+                .avatarUrl(kullanici.getAvatarUrl())
+                .premiumMu(kullanici.isPremiumMu())
+                .tema(kullanici.getAktifTema())
+                .bio(kullanici.getBio())
+                .konum(kullanici.getKonum())
+                .olusturulmaZamani(kullanici.getOlusturulmaZamani())
+                .takipciSayisi(takipService.getTakipciSayisi(kullanici.getId()))
+                .takipEdilenSayisi(takipService.getTakipEdilenSayisi(kullanici.getId()))
+                .takipEdiliyorMu(takipEdiliyorMu)
+                .engelledimMi(engellemeService.engelledimMi(mevcut, kullanici.getId()))
+                .toplamAktivite(aktiviteSayisi)
+                .toplamMesafeKm(toplamMesafe != null ? Math.round(toplamMesafe * 10.0) / 10.0 : 0.0)
+                .toplamSureDakika(toplamSure != null ? toplamSure : 0L)
+                .toplamKalori(toplamKalori != null ? toplamKalori : 0L)
+                .toplamAdim(toplamAdim != null ? toplamAdim : 0L)
+                .kayitliRotaSayisi(rotaSayisi)
+                .build();
+
+        return ResponseEntity.ok(ApiYaniti.ok(yanit));
+    }
+
+    /** Profildeki "Gönderiler" sekmesi (mobil uygulama) */
+    @GetMapping("/{id}/posts")
+    public ResponseEntity<List<PostYaniti>> getKullaniciPostlari(@PathVariable Long id) {
+        profiliAcikKullanici(id);
+        Kullanici ben = authService.mevcutKullaniciVeyaNull();
+        if (engellemeService.engelledimMi(ben, id)) return ResponseEntity.ok(List.of());
+        return ResponseEntity.ok(postService.yanitlaraDonustur(postService.getKullaniciPostlari(id), ben));
+    }
+
+    /** Profildeki "Etkinlikler" sekmesi ve uygulamadaki sohbet listesi (mobil uygulama) */
+    @GetMapping("/{id}/events")
+    public ResponseEntity<List<GrupEtkinligi>> getKullaniciEtkinlikleri(@PathVariable Long id) {
+        Kullanici kullanici = profiliAcikKullanici(id), ben = authService.mevcutKullaniciVeyaNull();
+        if (engellemeService.engelledimMi(ben, id)) return ResponseEntity.ok(List.of());
+        return ResponseEntity.ok(grupEtkinligiService.getKullaniciEtkinlikleri(kullanici, ben));
+    }
+
+    /** Silinmiş, askıya alınmış ya da beni engellemiş hesapların profili açılmaz. */
+    private Kullanici profiliAcikKullanici(Long id) {
+        Kullanici kullanici = kullaniciService.idIleBul(id)
+                .orElseThrow(() -> new KaynakBulunamadiException("Kullanıcı bulunamadı: " + id));
+        return kullaniciService.getGorunurProfil(kullanici, authService.mevcutKullaniciVeyaNull());
+    }
+
+    /** Engellediğim kişiler */
+    @GetMapping("/me/blocked")
+    public ResponseEntity<ApiYaniti<List<Kullanici>>> getEngellediklerim() {
+        return ResponseEntity.ok(ApiYaniti.ok(engellemeService.getEngellediklerim(authService.kullaniciGerekli())));
+    }
+
+    @PostMapping("/{id}/block")
+    public ResponseEntity<ApiYaniti<Void>> engelle(@PathVariable Long id) {
+        engellemeService.engelle(authService.kullaniciGerekli(), id);
+        return ResponseEntity.ok(ApiYaniti.ok("Kullanıcı engellendi.", null));
+    }
+
+    @DeleteMapping("/{id}/block")
+    public ResponseEntity<ApiYaniti<Void>> engeliKaldir(@PathVariable Long id) {
+        engellemeService.engeliKaldir(authService.kullaniciGerekli(), id);
+        return ResponseEntity.ok(ApiYaniti.ok("Engel kaldırıldı.", null));
+    }
+
+    /** Kendi profil bilgilerini güncelle (ad, biyografi, konum, profil fotoğrafı) */
+    @PutMapping("/me")
+    public ResponseEntity<ApiYaniti<Kullanici>> beniGuncelle(@RequestBody Map<String, String> govde) {
+        Kullanici ben = authService.kullaniciGerekli();
+        return ResponseEntity.ok(ApiYaniti.ok("Profil güncellendi.", kullaniciService.profilGuncelle(ben.getId(), govde)));
+    }
+
+    /**
+     * Bir sporcuyu takip et.
+     */
+    @PostMapping("/{id}/follow")
+    public ResponseEntity<ApiYaniti<Map<String, Object>>> kullaniciTakipEt(@PathVariable Long id) {
+        Kullanici mevcut = authService.kullaniciGerekli();
+        boolean takipEdildi = takipService.kullaniciTakipEt(mevcut.getId(), id);
+
+        long yeniTakipciSayisi = takipService.getTakipciSayisi(id);
+        return ResponseEntity.ok(ApiYaniti.ok(
+                takipEdildi ? "Kullanıcı başarıyla takip edildi." : "Zaten takip ediyorsunuz.",
+                Map.of("takipEdiliyorMu", true, "takipciSayisi", yeniTakipciSayisi)
+        ));
+    }
+
+    /**
+     * Bir sporcuyu takipten çık.
+     */
+    @DeleteMapping("/{id}/follow")
+    public ResponseEntity<ApiYaniti<Map<String, Object>>> kullaniciTakiptenCik(@PathVariable Long id) {
+        Kullanici mevcut = authService.kullaniciGerekli();
+        boolean takiptenCikildi = takipService.kullaniciTakiptenCik(mevcut.getId(), id);
+
+        long yeniTakipciSayisi = takipService.getTakipciSayisi(id);
+        return ResponseEntity.ok(ApiYaniti.ok(
+                takiptenCikildi ? "Takipten çıkıldı." : "Zaten takip etmiyordunuz.",
+                Map.of("takipEdiliyorMu", false, "takipciSayisi", yeniTakipciSayisi)
+        ));
+    }
+
+    /**
+     * Kullanıcının takipçileri.
+     */
+    @GetMapping("/{id}/followers")
+    public ResponseEntity<ApiYaniti<List<Kullanici>>> getTakipciler(@PathVariable Long id) {
+        List<Kullanici> takipciler = takipService.getTakipciler(id, authService.kullaniciGerekli());
+        return ResponseEntity.ok(ApiYaniti.ok(takipciler));
+    }
+
+    /**
+     * Kullanıcının takip ettiği kişiler.
+     */
+    @GetMapping("/{id}/following")
+    public ResponseEntity<ApiYaniti<List<Kullanici>>> getTakipEdilenler(@PathVariable Long id) {
+        List<Kullanici> takipEdilenler = takipService.getTakipEdilenler(id, authService.kullaniciGerekli());
+        return ResponseEntity.ok(ApiYaniti.ok(takipEdilenler));
+    }
+
+    /**
+     * Yalnızca takip edilen sporcuların gönderileri (Following Feed).
+     */
+    @GetMapping("/feed/following")
+    public ResponseEntity<ApiYaniti<List<PostYaniti>>> getTakipAkisi() {
+        Kullanici mevcut = authService.kullaniciGerekli();
+        return ResponseEntity.ok(ApiYaniti.ok(postService.yanitlaraDonustur(takipService.getTakipAkisi(mevcut), mevcut)));
+    }
+}

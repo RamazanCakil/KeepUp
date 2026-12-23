@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: bas(${post.baslik}, true)}"></head>
+<body class="story-detail-page">
+
+    <header th:replace="~{fragments/layout :: ust('feed')}"></header>
+
+    <main class="feed-main detail-container">
+        <div class="story-header-banner">
+            <div class="banner-top-row">
+                <a href="javascript:history.length > 1 ? history.back() : location.href='/'" class="back-pill-btn">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"></path></svg>
+                    <span>Geri</span>
+                </a>
+                <span class="activity-type-badge" th:text="${post.aktiviteTuru.emoji + ' ' + post.aktiviteTuru.gorunenAd}">🚴‍♂️ Bisiklet</span>
+            </div>
+            <h1 class="banner-title" th:text="${post.baslik}">Aktivite</h1>
+            <p class="banner-subtitle" th:text="${post.konum}">Konum</p>
+        </div>
+
+        <article class="story-card" th:attr="data-post-id=${post.id}">
+            <div class="story-user-header">
+                <a class="story-user-info" th:href="${post.kullanici != null} ? @{'/users/' + ${post.kullanici.kullaniciAdi}} : '#'">
+                    <img th:replace="~{fragments/layout :: avatar(${post.kullaniciAvatarUrl}, ${post.kullaniciAdSoyad}, ${'story-avatar' + (post.kullanici?.premiumMu ? ' gold-frame' : '')})}">
+                    <div class="story-meta">
+                        <h3 class="user-name"><span th:text="${post.kullaniciAdSoyad}">Kullanıcı</span><span th:replace="~{fragments/layout :: premiumRozet(${post.kullanici})}"></span></h3>
+                        <p class="user-subtext">
+                            <span th:text="${post.kullaniciEtiket}">@kullanici</span> •
+                            <span th:text="${#temporals.format(post.olusturulmaZamani, 'dd MMMM yyyy HH:mm')}">tarih</span>
+                        </p>
+                    </div>
+                </a>
+                <button th:if="${sahibiMi}" class="btn-text-danger" th:onclick="|postSil(${post.id})|">Gönderiyi Sil</button>
+                <th:block th:if="${!sahibiMi && post.kullanici != null}"><button th:replace="~{fragments/layout :: icerikMenusu('GONDERI', ${post.id}, ${post.kullanici.id}, ${post.kullaniciAdSoyad})}"></button></th:block>
+            </div>
+
+            <!-- FOTOĞRAFLAR -->
+            <div class="story-gallery-section" th:if="${!#lists.isEmpty(post.galeriGorselleri)}">
+                <div class="gallery-scroll-stream">
+                    <div class="gallery-photo-item" th:each="gorselUrl, iter : ${post.galeriGorselleri}">
+                        <img th:src="${gorselUrl}" th:alt="${'Fotoğraf ' + iter.count}" loading="lazy">
+                        <div class="photo-badge" th:if="${#lists.size(post.galeriGorselleri) > 1}" th:text="${iter.count + ' / ' + #lists.size(post.galeriGorselleri)}">1/3</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ETKİLEŞİM -->
+            <div class="story-actions-bar">
+                <div class="actions-left">
+                    <button class="action-btn like-btn" th:classappend="${begenildi} ? 'liked'" th:onclick="|KeepUp.begeniDegistir(${post.id}, this)|" aria-label="Beğen">
+                        <svg class="heart-icon" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+                        <span class="action-count" th:text="${post.begeniSayisi}">0</span>
+                    </button>
+                    <button class="action-btn comment-btn" onclick="yorumAlaninaOdaklan()" aria-label="Yorum yap">
+                        <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+                        <span class="action-count" id="commentCountBtn" th:text="${#lists.size(yorumlar)}">0</span>
+                    </button>
+                    <button class="action-btn share-btn" th:onclick="|KeepUp.postBaglantisiniPaylas(${post.id})|" aria-label="Bağlantıyı paylaş">
+                        <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- HİKAYE -->
+            <div class="story-quote-section" th:if="${post.hikaye != null && !post.hikaye.isBlank()}">
+                <h2 class="story-label">Hikayem</h2>
+                <div class="story-full-body" th:text="${post.hikaye}">Hikaye</div>
+            </div>
+
+            <!-- METRİKLER -->
+            <div class="detailed-metrics-section">
+                <h3 class="metrics-section-title">📊 Aktivite Verileri</h3>
+                <div class="story-stats-grid enhanced-metrics-grid">
+                    <div class="story-stat-card">
+                        <span class="label">📏 Mesafe</span>
+                        <strong class="value" th:text="${post.mesafeKm != null ? #numbers.formatDecimal(post.mesafeKm, 1, 2) + ' km' : '-'}">12.3 km</strong>
+                    </div>
+                    <div class="story-stat-card">
+                        <span class="label">⏱️ Süre</span>
+                        <strong class="value" th:text="${post.sureDakika != null ? post.sureDakika + ' dk' : '-'}">64 dk</strong>
+                    </div>
+                    <div class="story-stat-card" th:if="${post.ortHiz != null}">
+                        <span class="label">⚡ Ort. Hız</span>
+                        <strong class="value" th:text="${post.ortHiz}">11.5 km/sa</strong>
+                    </div>
+                    <div class="story-stat-card" th:if="${post.maksHiz != null && !post.maksHiz.isEmpty()}">
+                        <span class="label">🚀 Maks. Hız</span>
+                        <strong class="value highlight-max" th:text="${post.maksHiz}">17 km/sa</strong>
+                    </div>
+                    <div class="story-stat-card" th:if="${post.tempo != null && !post.tempo.isEmpty()}">
+                        <span class="label">🎯 Tempo</span>
+                        <strong class="value" th:text="${post.tempo}">5:12 /km</strong>
+                    </div>
+                    <div class="story-stat-card" th:if="${post.kalori != null && post.kalori > 0}">
+                        <span class="label">🔥 Kalori</span>
+                        <strong class="value" th:text="${post.kalori + ' kcal'}">780 kcal</strong>
+                    </div>
+                    <div class="story-stat-card" th:if="${post.adimSayisi != null && post.adimSayisi > 0}">
+                        <span class="label">👟 Adım</span>
+                        <strong class="value highlight-step" th:text="${#numbers.formatInteger(post.adimSayisi, 1, 'POINT')}">15.240</strong>
+                    </div>
+                    <div class="story-stat-card" th:if="${post.yukseklikKazanci != null && post.yukseklikKazanci > 0}">
+                        <span class="label">⛰️ Yükselti</span>
+                        <strong class="value" th:text="${'+' + post.yukseklikKazanci + ' m'}">+195 m</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ROTA HARİTASI -->
+            <div class="route-map-section" th:if="${post.rotaKoordinatlariJson != null && post.rotaKoordinatlariJson.length() > 4}">
+                <div class="map-title-row">
+                    <h3>🗺️ Tamamlanan Rota</h3>
+                    <span class="map-badge">GPS izi</span>
+                </div>
+                <div class="route-leaflet-map" data-route-map="interactive" th:attr="data-coords=${post.rotaKoordinatlariJson}"></div>
+                <div class="route-map-footer">
+                    <span>🟢 Başlangıç</span>
+                    <span>〰️ Gidilen yol</span>
+                    <span>🏁 Varış</span>
+                </div>
+            </div>
+
+            <!-- BİRLİKTE TAMAMLAYANLAR -->
+            <div class="group-participants-section" th:if="${!#lists.isEmpty(post.katilimcilar)}">
+                <div class="participants-header">
+                    <h3>👥 Birlikte Tamamlayanlar</h3>
+                    <span class="participants-count" th:text="${#lists.size(post.katilimcilar) + ' kişi'}">3 kişi</span>
+                </div>
+                <div class="participants-grid">
+                    <a class="participant-card" th:each="p : ${post.katilimcilar}" th:href="@{'/users/' + ${#strings.replace(p.kullaniciAdi, '@', '')}}">
+                        <img th:replace="~{fragments/layout :: avatar(${p.avatarUrl}, ${p.adSoyad}, 'participant-avatar')}">
+                        <div class="participant-info">
+                            <strong class="participant-name" th:text="${p.adSoyad}">İsim</strong>
+                            <span class="participant-handle" th:text="${p.etiket}">@kullanici</span>
+                        </div>
+                    </a>
+                </div>
+            </div>
+
+            <!-- YORUMLAR -->
+            <div class="story-comments-block" id="comments">
+                <h3>💬 Yorumlar (<span id="commentCountHeader" th:text="${#lists.size(yorumlar)}">0</span>)</h3>
+
+                <div class="comments-list" id="commentsList">
+                    <p class="comments-empty" id="commentsEmpty" th:if="${#lists.isEmpty(yorumlar)}">Henüz yorum yok. İlk yorumu sen yaz!</p>
+                    <div class="comment-item" th:each="yorum : ${yorumlar}" th:attr="data-comment-id=${yorum.id}">
+                        <img th:replace="~{fragments/layout :: avatar(${yorum.kullaniciAvatarUrl}, ${yorum.kullaniciAdSoyad}, 'comment-avatar')}">
+                        <div class="comment-bubble">
+                            <div class="comment-author">
+                                <span><th:block th:text="${yorum.kullaniciAdSoyad}">İsim</th:block><span th:replace="~{fragments/layout :: premiumRozet(${yorum.kullanici})}"></span></span>
+                                <small class="comment-time" th:text="${#temporals.format(yorum.olusturulmaZamani, 'dd MMM HH:mm')}">tarih</small>
+                            </div>
+                            <div class="comment-text" th:text="${yorum.icerik}">Yorum</div>
+                        </div>
+                        <button class="comment-delete" th:if="${mevcutKullanici != null && (yorum.kullaniciId == mevcutKullanici.id || sahibiMi)}"
+                                th:onclick="|yorumSil(${yorum.id}, this)|" title="Yorumu sil">✕</button>
+                        <th:block th:if="${yorum.kullaniciId != null && yorum.kullaniciId != mevcutKullanici?.id}"><button th:replace="~{fragments/layout :: icerikMenusu('YORUM', ${yorum.id}, ${yorum.kullaniciId}, ${yorum.kullaniciAdSoyad})}"></button></th:block>
+                    </div>
+                </div>
+
+                <form class="comment-form" th:if="${mevcutKullanici != null}" th:onsubmit="|yorumGonder(event, ${post.id})|">
+                    <img th:replace="~{fragments/layout :: avatar(${mevcutKullanici.avatarUrl}, ${mevcutKullanici.adSoyad}, 'comment-avatar')}">
+                    <input type="text" id="detailCommentInput" placeholder="Bir yorum yaz..." class="comment-input" maxlength="1000" required>
+                    <button type="submit" class="comment-send-btn">Gönder</button>
+                </form>
+                <a th:if="${mevcutKullanici == null}" class="comment-login-prompt"
+                   th:href="@{/login(redirect=${'/posts/' + post.id + '#comments'})}">
+                    💬 Yorum yapmak için <strong>giriş yap</strong>
+                </a>
+            </div>
+        </article>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: altBilgi}"></footer>
+    <nav th:replace="~{fragments/layout :: altMenu('feed')}"></nav>
+
+    <script>
+        function yorumAlaninaOdaklan() {
+            if (!KeepUp.girisGerekli()) return;
+            const girdi = document.getElementById('detailCommentInput');
+            if (girdi) { girdi.scrollIntoView({ behavior: 'smooth', block: 'center' }); girdi.focus(); }
+        }
+
+        async function yorumGonder(event, postId) {
+            event.preventDefault();
+            if (!KeepUp.girisGerekli()) return;
+            const girdi = document.getElementById('detailCommentInput');
+            const icerik = girdi.value.trim();
+            if (!icerik) return;
+            try {
+                const c = await KeepUp.api(`/api/posts/${postId}/comments`, { method: 'POST', body: { icerik } });
+                const oge = document.createElement('div');
+                oge.className = 'comment-item';
+                oge.dataset.commentId = c.id;
+                oge.innerHTML = `
+                    <img src="${KeepUp.htmlKacis(KeepUp.avatar(KeepUp.ben.avatarUrl))}" class="comment-avatar" alt="" onerror="this.onerror=null;this.src='/images/avatar.svg'">
+                    <div class="comment-bubble">
+                        <div class="comment-author"><span>${KeepUp.htmlKacis(KeepUp.ben.adSoyad)}${KeepUp.ben.premiumMu ? '<span class="premium-badge" title="Premium üye">👑</span>' : ''}</span><small class="comment-time">şimdi</small></div>
+                        <div class="comment-text">${KeepUp.htmlKacis(icerik)}</div>
+                    </div>
+                    <button class="comment-delete" title="Yorumu sil" onclick="yorumSil(${c.id}, this)">✕</button>`;
+                document.getElementById('commentsList').appendChild(oge);
+                const bosMesaj = document.getElementById('commentsEmpty');
+                if (bosMesaj) bosMesaj.remove();
+                sayiyiDegistir(1);
+                girdi.value = '';
+            } catch (e) {
+                KeepUp.bildirim(e.message, 'error');
+            }
+        }
+
+        async function yorumSil(yorumId, buton) {
+            if (!confirm('Yorum silinsin mi?')) return;
+            try {
+                await KeepUp.api(`/api/comments/${yorumId}`, { method: 'DELETE' });
+                buton.closest('.comment-item').remove();
+                sayiyiDegistir(-1);
+            } catch (e) {
+                KeepUp.bildirim(e.message, 'error');
+            }
+        }
+
+        function sayiyiDegistir(fark) {
+            ['commentCountHeader', 'commentCountBtn'].forEach(id => {
+                const oge = document.getElementById(id);
+                if (oge) oge.textContent = Math.max(0, (parseInt(oge.textContent) || 0) + fark);
+            });
+        }
+
+        async function postSil(postId) {
+            if (!confirm('Bu gönderi silinsin mi? Aktiviten geçmişinde kalmaya devam eder.')) return;
+            try {
+                await KeepUp.api(`/api/posts/${postId}`, { method: 'DELETE' });
+                window.location.href = '/profile?sekme=posts';
+            } catch (e) {
+                KeepUp.bildirim(e.message, 'error');
+            }
+        }
+
+        // Login'den "#comments" ile dönüldüyse yorum alanına odaklan
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.location.hash === '#comments' && KeepUp.ben.girisYapildi) {
+                setTimeout(yorumAlaninaOdaklan, 300);
+            }
+        });
+    </script>
+</body>
+</html>
