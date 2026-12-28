@@ -18,9 +18,10 @@ import java.util.Optional;
 /**
  * İmzalı oturum token'ı üretir ve doğrular.
  *
- * Format:  base64url(kullaniciId:kullaniciAdi:expiresEpochSec:sifreIzi) + "." + base64url(HMAC-SHA256)
+ * Format:  base64url(kullaniciId:kullaniciAdi:expiresEpochSec:sifreIzi:ikiAdim) + "." + base64url(HMAC-SHA256)
  * İmza sayesinde token elle üretilemez / başka kullanıcıya çevrilemez.
- * sifreIzi şifre değişince değişir; böylece şifre yenilenince eski oturumların hepsi kapanır.
+ * sifreIzi şifre değişince ya da iki adımlı giriş kurulunca değişir; böylece eski oturumların hepsi kapanır.
+ * ikiAdim, girişte telefondaki kod da sorulduysa 1'dir; yönetici yetkisi yalnızca bu oturumlara verilir.
  */
 @Component
 @Slf4j
@@ -30,6 +31,8 @@ public class TokenService {
     public static final Duration GECERLILIK_SURESI = Duration.ofDays(7);
 
     public static final Duration SIFIRLAMA_SURESI = Duration.ofMinutes(30);
+
+    public static final Duration DOGRULAMA_SURESI = Duration.ofHours(24);
 
     private final byte[] gizliAnahtar;
 
@@ -44,9 +47,9 @@ public class TokenService {
         }
     }
 
-    public String uret(Kullanici kullanici) {
+    public String uret(Kullanici kullanici, boolean ikiAdimli) {
         long bitisZamani = Instant.now().plus(GECERLILIK_SURESI).getEpochSecond();
-        String payload = kullanici.getId() + ":" + kullanici.getKullaniciAdi() + ":" + bitisZamani + ":" + sifreIzi(kullanici);
+        String payload = kullanici.getId() + ":" + kullanici.getKullaniciAdi() + ":" + bitisZamani + ":" + sifreIzi(kullanici) + ":" + (ikiAdimli ? 1 : 0);
         String kodlanmis = b64(payload.getBytes(StandardCharsets.UTF_8));
         return kodlanmis + "." + b64(imzala(kodlanmis));
     }
@@ -62,15 +65,16 @@ public class TokenService {
 
             String payload = new String(Base64.getUrlDecoder().decode(kodlanmis), StandardCharsets.UTF_8);
             String[] parcalar = payload.split(":");
-            if (parcalar.length != 4) return Optional.empty();
+            // 4 parçalı olanlar bu özellikten önce açılmış oturumlardır
+            if (parcalar.length != 4 && parcalar.length != 5) return Optional.empty();
             if (Long.parseLong(parcalar[2]) < Instant.now().getEpochSecond()) return Optional.empty();
-            return Optional.of(new Oturum(Long.parseLong(parcalar[0]), parcalar[3]));
+            return Optional.of(new Oturum(Long.parseLong(parcalar[0]), parcalar[3], parcalar.length == 5 && parcalar[4].equals("1")));
         } catch (Exception e) {
             return Optional.empty();
         }
     }
 
-    public record Oturum(Long kullaniciId, String sifreIzi) {}
+    public record Oturum(Long kullaniciId, String sifreIzi, boolean ikiAdimli) {}
 
     /** Oturum açıldıktan sonra şifre değiştiyse false. */
     public boolean oturumGecerliMi(Oturum oturum, Kullanici kullanici) {
@@ -78,7 +82,8 @@ public class TokenService {
     }
 
     private String sifreIzi(Kullanici kullanici) {
-        return b64(imzala("oturum|" + kullanici.getSifre())).substring(0, 16);
+        String totp = kullanici.getTotpAnahtari() != null ? "|" + kullanici.getTotpAnahtari() : "";
+        return b64(imzala("oturum|" + kullanici.getSifre() + totp)).substring(0, 16);
     }
 
     /**
@@ -86,25 +91,42 @@ public class TokenService {
      * İmzaya mevcut şifrenin özeti de katılır, bu yüzden şifre bir kez değişince bağlantı geçersiz olur.
      */
     public String sifirlamaTokeniUret(Kullanici kullanici) {
-        String icerik = kullanici.getId() + "." + Instant.now().plus(SIFIRLAMA_SURESI).getEpochSecond();
-        return icerik + "." + sifirlamaImzasi(icerik, kullanici);
-    }
-
-    /** Yalnızca kimin olduğunu okur; güvenmek için sifirlamaTokeniGecerliMi gerekir. */
-    public Optional<Long> sifirlamaTokenindekiKullanici(String token) {
-        return token.matches("\\d{1,18}\\.\\d{1,12}\\.[\\w-]{43}") ? Optional.of(Long.valueOf(token.split("\\.")[0])) : Optional.empty();
+        return baglantiTokeniUret("sifre-sifirla", SIFIRLAMA_SURESI, kullanici);
     }
 
     public boolean sifirlamaTokeniGecerliMi(String token, Kullanici kullanici) {
+        return baglantiTokeniGecerliMi("sifre-sifirla", token, kullanici);
+    }
+
+    /** Kayıttan sonra e-postayla gönderilen doğrulama bağlantısının anahtarı. */
+    public String dogrulamaTokeniUret(Kullanici kullanici) {
+        return baglantiTokeniUret("eposta-dogrula", DOGRULAMA_SURESI, kullanici);
+    }
+
+    public boolean dogrulamaTokeniGecerliMi(String token, Kullanici kullanici) {
+        return baglantiTokeniGecerliMi("eposta-dogrula", token, kullanici);
+    }
+
+    private String baglantiTokeniUret(String amac, Duration sure, Kullanici kullanici) {
+        String icerik = kullanici.getId() + "." + Instant.now().plus(sure).getEpochSecond();
+        return icerik + "." + baglantiImzasi(amac, icerik, kullanici);
+    }
+
+    /** Yalnızca kimin olduğunu okur; güvenmek için ...GecerliMi gerekir. */
+    public Optional<Long> baglantidakiKullanici(String token) {
+        return token.matches("\\d{1,18}\\.\\d{1,12}\\.[\\w-]{43}") ? Optional.of(Long.valueOf(token.split("\\.")[0])) : Optional.empty();
+    }
+
+    private boolean baglantiTokeniGecerliMi(String amac, String token, Kullanici kullanici) {
         String[] parcalar = token.split("\\.");
         if (parcalar.length != 3 || !parcalar[0].equals(String.valueOf(kullanici.getId()))) return false;
-        String beklenen = sifirlamaImzasi(parcalar[0] + "." + parcalar[1], kullanici);
+        String beklenen = baglantiImzasi(amac, parcalar[0] + "." + parcalar[1], kullanici);
         return MessageDigest.isEqual(beklenen.getBytes(StandardCharsets.UTF_8), parcalar[2].getBytes(StandardCharsets.UTF_8))
                 && Long.parseLong(parcalar[1]) >= Instant.now().getEpochSecond();
     }
 
-    private String sifirlamaImzasi(String icerik, Kullanici kullanici) {
-        return b64(imzala("sifre-sifirla|" + icerik + "|" + kullanici.getSifre()));
+    private String baglantiImzasi(String amac, String icerik, Kullanici kullanici) {
+        return b64(imzala(amac + "|" + icerik + "|" + kullanici.getSifre()));
     }
 
     private byte[] imzala(String veri) {

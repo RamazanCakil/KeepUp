@@ -4,9 +4,12 @@ import { SITE } from './adres';
 /** Sunucunun döndürdüğü hata. durum=0: sunucuya hiç ulaşılamadı. */
 export class ApiHatasi extends Error {
   durum: number;
-  constructor(mesaj: string, durum: number) {
+  /** Girişte bir adım daha gerekiyorsa hangisi olduğu */
+  neden?: 'EPOSTA_DOGRULANMADI' | 'KOSULLAR_ONAYLANMADI' | 'IKI_ADIM';
+  constructor(mesaj: string, durum: number, neden?: ApiHatasi['neden']) {
     super(mesaj);
     this.durum = durum;
+    this.neden = neden;
   }
 }
 
@@ -40,7 +43,7 @@ export async function api<T = unknown>(yol: string, { method = 'GET', body }: Se
 
   // Süresi dolan oturum kapanır. Giriş ekranındaki "şifre hatalı" (401) bununla karışmasın diye token'a bakılır.
   if (yanit.status === 401 && kullanilanToken && kullanilanToken === token) oturumBitti();
-  if (!yanit.ok) throw new ApiHatasi(veri?.mesaj ?? `İşlem başarısız oldu (${yanit.status}).`, yanit.status);
+  if (!yanit.ok) throw new ApiHatasi(veri?.mesaj ?? `İşlem başarısız oldu (${yanit.status}).`, yanit.status, veri?.neden);
   return veri as T;
 }
 

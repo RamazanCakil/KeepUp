@@ -1,5 +1,6 @@
 package com.ramazan.keepup.repository;
 
+import java.util.Collection;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.Modifying;
@@ -18,9 +19,9 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 
     List<Post> findByAktiviteTuruOrderByOlusturulmaZamaniDesc(AktiviteTuru aktiviteTuru);
 
-    List<Post> findByGorunurlukOrderByOlusturulmaZamaniDesc(Gorunurluk gorunurluk);
+    List<Post> findByGorunurlukInOrderByOlusturulmaZamaniDesc(Collection<Gorunurluk> gorunurlukler);
 
-    List<Post> findByGorunurlukAndAktiviteTuruOrderByOlusturulmaZamaniDesc(Gorunurluk gorunurluk, AktiviteTuru aktiviteTuru);
+    List<Post> findByGorunurlukInAndAktiviteTuruOrderByOlusturulmaZamaniDesc(Collection<Gorunurluk> gorunurlukler, AktiviteTuru aktiviteTuru);
 
     List<Post> findByKullaniciIdOrderByOlusturulmaZamaniDesc(Long kullaniciId);
 

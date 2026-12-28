@@ -47,6 +47,13 @@ public class GenelHataYoneticisi {
         return hataYanitiOlustur(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
+    @ExceptionHandler(GirisEngeliException.class)
+    public ResponseEntity<Map<String, Object>> girisEngeliHatasi(GirisEngeliException ex) {
+        ResponseEntity<Map<String, Object>> yanit = hataYanitiOlustur(HttpStatus.FORBIDDEN, ex.getMessage());
+        yanit.getBody().put("neden", ex.getNeden().name());
+        return yanit;
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, Object>> gecersizArgumanHatasi(IllegalArgumentException ex) {
         return hataYanitiOlustur(HttpStatus.BAD_REQUEST, ex.getMessage());

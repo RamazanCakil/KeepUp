@@ -14,6 +14,8 @@ ExecStart=/usr/bin/java -Xmx768m -Duser.timezone=Europe/Istanbul -jar /opt/keepu
 SuccessExitStatus=143
 Restart=on-failure
 RestartSec=10
+# Trafik kayıtlarını ve yüklenen dosyaları sunucudaki diğer kullanıcılar okuyamasın
+UMask=0077
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectHome=true

@@ -1,5 +1,8 @@
 package com.ramazan.keepup.repository;
 
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.jpa.repository.Modifying;
+import java.time.LocalDateTime;
 import com.ramazan.keepup.model.Kullanici;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -22,6 +25,21 @@ public interface KullaniciRepository extends JpaRepository<Kullanici, Long> {
     @Query("SELECT k FROM Kullanici k WHERE k.id = :id")
     Optional<Kullanici> kilitleyerekBul(@Param("id") Long id);
 
-    @Query("SELECT k.id FROM Kullanici k WHERE k.askiyaAlinmaZamani IS NOT NULL")
-    List<Long> askidakiIdler();
+    /** Kimseye gösterilmeyecek hesaplar: askıya alınanlar ve e-postasını henüz onaylamayanlar */
+    @Query("SELECT k.id FROM Kullanici k WHERE k.askiyaAlinmaZamani IS NOT NULL OR k.epostaDogrulanmadi = true")
+    List<Long> gorunmeyenIdler();
+
+    @Query("SELECT k.id FROM Kullanici k WHERE k.epostaDogrulanmadi = true AND k.olusturulmaZamani < :once")
+    List<Long> dogrulanmamisIdler(@Param("once") LocalDateTime once);
+
+    @Modifying
+    @Transactional
+    @Query("UPDATE Kullanici k SET k.kosullarSurumu = :surum, k.kosullarKabulZamani = :zaman, k.yasBeyanZamani = :zaman WHERE k.id = :id")
+    void kosullariOnayla(@Param("id") Long id, @Param("surum") String surum, @Param("zaman") LocalDateTime zaman);
+
+    /** Kodu kullanılmış olarak işaretler. Aynı ya da daha eski bir kod daha önce kabul edildiyse 0 döner. */
+    @Modifying
+    @Transactional
+    @Query("UPDATE Kullanici k SET k.totpSonAdim = :adim WHERE k.id = :id AND (k.totpSonAdim IS NULL OR k.totpSonAdim < :adim)")
+    int totpKodunuKullan(@Param("id") Long id, @Param("adim") long adim);
 }

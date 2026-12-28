@@ -3,6 +3,7 @@ package com.ramazan.keepup.data_transfer;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -39,4 +40,18 @@ public class KayitIstegi {
     /** KVKK aydınlatma metnini okuduğunun beyanı (onay ya da açık rıza değildir) */
     @AssertTrue(message = "Devam etmek için aydınlatma metnini okuduğunu işaretle.")
     private boolean aydinlatmaOkundu;
+
+    /** Üyelik sözleşmesi niteliğindeki kullanım koşullarının kabulü; aydınlatma metninden ayrı işaretlenir */
+    @NotNull(message = "Devam etmek için kullanım koşullarını kabul et.")
+    @AssertTrue(message = "Devam etmek için kullanım koşullarını kabul et.")
+    private Boolean kosullarKabul;
+
+    /** 18 yaşını doldurduğunun beyanı. KeepUp yalnızca yetişkinlere açıktır. */
+    @NotNull(message = "KeepUp'a yalnızca 18 yaşını doldurmuş kişiler üye olabilir.")
+    @AssertTrue(message = "KeepUp'a yalnızca 18 yaşını doldurmuş kişiler üye olabilir.")
+    private Boolean onSekizYasinda;
+
+    /** Kayıt davetle açıksa (keepup.kayit.davet-kodu) gerekir */
+    @Size(max = 100, message = "Davet kodu çok uzun")
+    private String davetKodu;
 }

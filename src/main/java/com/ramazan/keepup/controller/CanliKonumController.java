@@ -3,17 +3,21 @@ package com.ramazan.keepup.controller;
 import com.ramazan.keepup.data_transfer.ApiYaniti;
 import com.ramazan.keepup.data_transfer.KonumGuncellemeIstegi;
 import com.ramazan.keepup.exception.HataliIstekException;
+import com.ramazan.keepup.model.AktiviteKatilimcisi;
 import com.ramazan.keepup.model.EtkinlikDurumu;
 import com.ramazan.keepup.model.GrupEtkinligi;
 import com.ramazan.keepup.model.Kullanici;
 import com.ramazan.keepup.service.AuthService;
 import com.ramazan.keepup.service.ChatService;
 import com.ramazan.keepup.service.CanliKonumService;
+import com.ramazan.keepup.service.GuvenlikService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Canlı konum: katılımcı konumunu POST eder, herkes diğerlerinin son konumunu çeker
@@ -27,12 +31,16 @@ public class CanliKonumController {
     private final CanliKonumService canliKonumService;
     private final ChatService chatService;
     private final AuthService authService;
+    private final GuvenlikService guvenlikService;
 
     @GetMapping
     public ResponseEntity<ApiYaniti<List<KonumGuncellemeIstegi>>> getEtkinlikKonumlari(@PathVariable Long etkinlikId) {
         Kullanici ben = authService.kullaniciGerekli();
-        chatService.katilimciGerekli(etkinlikId, ben);
-        return ResponseEntity.ok(ApiYaniti.ok(canliKonumService.getEtkinlikAktifKonumlari(etkinlikId, ben)));
+        // Ayrılan kişinin, ayrılırken yolda olan son konumu da gösterilmesin
+        Set<Long> uyeler = chatService.katilimciGerekli(etkinlikId, ben).getKatilimcilar().stream()
+                .map(AktiviteKatilimcisi::getKullaniciId).collect(Collectors.toSet());
+        return ResponseEntity.ok(ApiYaniti.ok(canliKonumService.getEtkinlikAktifKonumlari(etkinlikId, ben).stream()
+                .filter(k -> uyeler.contains(k.getKullaniciId())).toList()));
     }
 
     @PostMapping
@@ -46,6 +54,7 @@ public class CanliKonumController {
         if (istek.getLat() == null || istek.getLng() == null) {
             throw new HataliIstekException("Konum bilgisi eksik.");
         }
+        guvenlikService.acilKonumunuTazele(etkinlikId, ben, istek.getLat(), istek.getLng());
         return ResponseEntity.ok(ApiYaniti.ok(canliKonumService.konumGuncelle(etkinlikId, ben, istek)));
     }
 }

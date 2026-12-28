@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="tr" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: bas('Rotayı Paylaş', true)}"></head>
+<head th:replace="~{fragments/layout :: bas(${etkinlik != null ? 'Etkinliği Düzenle' : 'Rotayı Paylaş'}, true)}"></head>
 <body class="route-share-page">
 
     <header th:replace="~{fragments/layout :: ust('routes')}"></header>
@@ -8,14 +8,14 @@
     <main class="feed-main route-share-layout">
         <div class="share-header-banner">
             <div class="banner-top-row">
-                <a th:href="@{/profile(sekme='routes')}" class="back-pill-btn">
+                <a th:href="${etkinlik != null} ? @{'/events/' + ${etkinlik?.id}} : @{/profile(sekme='routes')}" class="back-pill-btn">
                     <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"></path></svg>
-                    <span>Rotalarım</span>
+                    <span th:text="${etkinlik != null} ? 'Vazgeç' : 'Rotalarım'">Rotalarım</span>
                 </a>
-                <span class="step-badge">Adım 2: Zaman & detay ekle</span>
+                <span class="step-badge" th:if="${etkinlik == null}">Adım 2: Zaman & detay ekle</span>
             </div>
-            <h1 class="banner-title">Rotayı Paylaş</h1>
-            <p class="banner-subtitle" th:text="${'Seçilen rota: ' + rota.baslik}">Seçilen Rota</p>
+            <h1 class="banner-title" th:text="${etkinlik != null} ? 'Etkinliği Düzenle' : 'Rotayı Paylaş'">Rotayı Paylaş</h1>
+            <p class="banner-subtitle" th:text="${(etkinlik != null ? 'Rota: ' : 'Seçilen rota: ') + rota.baslik}">Seçilen Rota</p>
         </div>
 
         <div class="share-content-container">
@@ -28,64 +28,67 @@
             </div>
 
             <div class="share-bottom-sheet">
-                <form id="publishEventForm">
+                <form id="publishEventForm" th:with="tur=${etkinlik != null ? etkinlik.aktiviteTuru : rota.aktiviteTuru}, zorluk=${etkinlik != null ? etkinlik.zorluk : rota.zorluk}"
+                      th:attr="data-etkinlik-id=${etkinlik?.id}">
                     <input type="hidden" id="routeId" th:value="${rota.id}">
 
                     <div class="form-group">
                         <label for="eventTitle">Başlık *</label>
-                        <input type="text" id="eventTitle" th:value="${rota.baslik}" maxlength="120" required>
+                        <input type="text" id="eventTitle" th:value="${etkinlik != null ? etkinlik.baslik : rota.baslik}" maxlength="120" required>
                     </div>
 
                     <div class="form-row date-time-row">
                         <div class="form-group">
                             <label for="eventDate">Tarih *</label>
-                            <input type="date" id="eventDate" required>
+                            <input type="date" id="eventDate" th:value="${etkinlik?.etkinlikTarihi}" required>
                         </div>
                         <div class="form-group">
                             <label for="eventTime">Başlangıç Saati *</label>
-                            <input type="time" id="eventTime" value="09:00" required>
+                            <input type="time" id="eventTime" value="09:00" th:value="${etkinlik != null ? #temporals.format(etkinlik.etkinlikSaati, 'HH:mm') : '09:00'}" required>
                         </div>
                     </div>
 
                     <div class="form-group">
                         <label for="meetingPoint">Yer / Buluşma Noktası *</label>
-                        <input type="text" id="meetingPoint" placeholder="Örn: Neşet Suyu Otopark Girişi" th:value="${rota.baslangicKonumAdi}" required>
+                        <input type="text" id="meetingPoint" placeholder="Örn: Neşet Suyu Otopark Girişi" th:value="${etkinlik != null ? etkinlik.bulusmaNoktasi : rota.baslangicKonumAdi}" maxlength="200" required>
                     </div>
 
                     <div class="form-group">
                         <label>Aktivite Türü *</label>
                         <div class="activity-selector-grid">
                             <button type="button" class="activity-select-btn" th:each="t : ${aktiviteTurleri}"
-                                    th:attr="data-type=${t.name()}" th:classappend="${t == rota.aktiviteTuru} ? 'active'">
+                                    th:attr="data-type=${t.name()}" th:classappend="${t == tur} ? 'active'">
                                 <span class="act-icon" th:text="${t.emoji}">🏃</span>
                                 <span class="act-name" th:text="${t.gorunenAd}">Koşu</span>
                             </button>
                         </div>
-                        <input type="hidden" id="selectedActivityType" th:value="${rota.aktiviteTuru.name()}">
+                        <input type="hidden" id="selectedActivityType" th:value="${tur.name()}">
                     </div>
 
                     <div class="form-group">
                         <label for="eventDifficulty">Zorluk</label>
                         <select id="eventDifficulty">
-                            <option value="Kolay" th:selected="${rota.zorluk == 'Kolay'}">Kolay</option>
-                            <option value="Orta" th:selected="${rota.zorluk == 'Orta'}">Orta</option>
-                            <option value="Zor" th:selected="${rota.zorluk == 'Zor'}">Zor</option>
+                            <option value="Kolay" th:selected="${zorluk == 'Kolay'}">Kolay</option>
+                            <option value="Orta" th:selected="${zorluk == 'Orta'}">Orta</option>
+                            <option value="Zor" th:selected="${zorluk == 'Zor'}">Zor</option>
                         </select>
                     </div>
 
                     <div class="form-group">
                         <label for="longDescription">Açıklama *</label>
-                        <textarea id="longDescription" rows="4" required
+                        <textarea id="longDescription" rows="4" maxlength="5000" required
                                   placeholder="Tempo nasıl olacak? Yanına ne almalı? Buluşma detayları..."
-                                  th:text="${rota.aciklama}"></textarea>
+                                  th:text="${etkinlik != null ? etkinlik.uzunAciklama : rota.aciklama}"></textarea>
                     </div>
 
                     <div class="form-error" id="formError"></div>
 
                     <button type="submit" class="btn-share-gradient" id="publishBtn">
-                        <span>Rotayı Paylaş</span>
+                        <span th:text="${etkinlik != null} ? 'Değişiklikleri Kaydet' : 'Rotayı Paylaş'">Rotayı Paylaş</span>
                     </button>
-                    <p class="form-hint">Paylaşınca herkes rotayı görüp katılabilir. Katılanlar otomatik olarak grup sohbetine eklenir; saat geldiğinde canlı takip başlar.</p>
+                    <p class="form-hint" th:if="${etkinlik != null}">Katılımcılara neyin değiştiği bildirilir ve grup sohbetine yazılır. Rota değiştirilemez; başka bir rota için yeni etkinlik paylaş.</p>
+                    <p class="form-hint" th:if="${etkinlik == null}">Paylaşınca herkes rotayı görüp katılabilir. Katılanlar otomatik olarak grup sohbetine eklenir; saat geldiğinde canlı takip başlar.</p>
+                    <p class="form-hint" th:if="${etkinlik == null}">Etkinliği sen düzenlersin: rotanın uygunluğundan ve gereken izinlerden sen sorumlusun. Ücretli etkinlik düzenlenemez. <a th:href="@{/kullanim-kosullari}" target="_blank">Kullanım Koşulları</a></p>
                 </form>
             </div>
         </div>
@@ -105,7 +108,7 @@
             const doldur = n => String(n).padStart(2, '0');
             const d = new Date(); d.setDate(d.getDate() + 1);
             const tarihGirdisi = document.getElementById('eventDate');
-            tarihGirdisi.value = `${d.getFullYear()}-${doldur(d.getMonth() + 1)}-${doldur(d.getDate())}`;
+            if (!tarihGirdisi.value) tarihGirdisi.value = `${d.getFullYear()}-${doldur(d.getMonth() + 1)}-${doldur(d.getDate())}`;
             const t = new Date();
             tarihGirdisi.min = `${t.getFullYear()}-${doldur(t.getMonth() + 1)}-${doldur(t.getDate())}`;
 
@@ -116,6 +119,7 @@
             e.preventDefault();
             const hata = document.getElementById('formError');
             hata.textContent = '';
+            const etkinlikId = e.currentTarget.dataset.etkinlikId; // doluysa var olan etkinlik düzenleniyor
             const tarih = document.getElementById('eventDate').value;
             const saat = document.getElementById('eventTime').value;
             if (new Date(`${tarih}T${saat}`) < new Date(Date.now() - 5 * 60000)) {
@@ -125,8 +129,8 @@
             const buton = document.getElementById('publishBtn');
             buton.disabled = true;
             try {
-                const etkinlik = await KeepUp.api('/api/events', {
-                    method: 'POST',
+                const etkinlik = await KeepUp.api(etkinlikId ? `/api/events/${etkinlikId}` : '/api/events', {
+                    method: etkinlikId ? 'PUT' : 'POST',
                     body: {
                         rotaId: parseInt(document.getElementById('routeId').value),
                         baslik: document.getElementById('eventTitle').value.trim(),
@@ -138,7 +142,7 @@
                         zorluk: document.getElementById('eventDifficulty').value
                     }
                 });
-                window.location.href = '/events/' + etkinlik.id + '?shared=1';
+                window.location.href = '/events/' + etkinlik.id + (etkinlikId ? '?changed=1' : '?shared=1');
             } catch (istisna) {
                 hata.textContent = istisna.message;
                 buton.disabled = false;

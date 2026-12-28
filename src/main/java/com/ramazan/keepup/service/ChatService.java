@@ -31,6 +31,7 @@ public class ChatService {
     private final GrupEtkinligiRepository grupEtkinligiRepository;
     private final SimpMessagingTemplate mesajSablonu;
     private final EngellemeService engellemeService;
+    private final BildirimService bildirimService;
 
     public List<ChatMesaji> getMesajlar(Long etkinlikId, Kullanici kullanici) {
         GrupEtkinligi etkinlik = katilimciGerekli(etkinlikId, kullanici);
@@ -69,6 +70,7 @@ public class ChatService {
 
         ChatMesaji kaydedilen = chatMesajiRepository.save(mesaj);
         yayinla(kaydedilen);
+        bildirimService.mesajGeldi(etkinlikId, gonderen.getId());
         return kaydedilen;
     }
 

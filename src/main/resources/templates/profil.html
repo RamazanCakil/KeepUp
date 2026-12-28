@@ -59,14 +59,19 @@
     </div>
 
     <div class="profile-body" th:unless="${engelledimMi}">
+        <p class="admin-note" th:if="${benMi && profilKullanicisi.rol == 'ADMIN'}">
+            <th:block th:if="${!yoneticiMi}">🔐 Yönetici araçların kapalı. <a th:href="@{/iki-adim}">İki adımlı girişi kur</a>, Şikayetler ve Veritabanı sekmeleri açılsın.</th:block>
+            <th:block th:if="${yoneticiMi}">🔐 İki adımlı giriş açık. <a th:href="@{/iki-adim}">Telefon değiştir</a></th:block>
+        </p>
+
         <div class="profile-tabs" role="tablist">
             <button th:if="${benMi}" class="ptab" data-tab="activities">🏁 Aktivite Geçmişi</button>
             <button th:if="${benMi}" class="ptab" data-tab="routes">🗺️ Rotalarım</button>
             <button th:if="${benMi}" class="ptab" data-tab="stats">📊 İstatistikler</button>
             <button class="ptab" data-tab="events">👥 Etkinlikler</button>
             <button class="ptab" data-tab="posts">📸 Gönderiler</button>
-            <button th:if="${benMi && profilKullanicisi.rol == 'ADMIN'}" class="ptab" data-tab="reports">🚩 Şikayetler</button>
-            <button th:if="${benMi && profilKullanicisi.rol == 'ADMIN'}" class="ptab" data-tab="db">💾 Veritabanı</button>
+            <button th:if="${benMi && yoneticiMi}" class="ptab" data-tab="reports">🚩 Şikayetler</button>
+            <button th:if="${benMi && yoneticiMi}" class="ptab" data-tab="db">💾 Veritabanı</button>
         </div>
 
         <!-- AKTİVİTE GEÇMİŞİ -->
@@ -198,7 +203,8 @@
             </div>
             <div class="empty-tab-state" th:if="${#lists.isEmpty(etkinliklerim)}">
                 <div class="empty-icon">👥</div>
-                <h4>Henüz etkinlik yok</h4>
+                <h4 th:text="${mevcutKullanici == null} ? 'Etkinlikleri görmek için giriş yap' : 'Henüz etkinlik yok'">Henüz etkinlik yok</h4>
+                <a th:if="${mevcutKullanici == null}" th:href="@{/login(redirect=${'/users/' + profilKullanicisi.kullaniciAdi})}" class="btn-primary">Giriş Yap</a>
                 <a th:if="${benMi}" th:href="@{/routes}" class="btn-primary">Rotaları Keşfet</a>
             </div>
             <div class="events-list">
@@ -243,6 +249,7 @@
                             <span th:text="${post.aktiviteTuru.emoji}"></span>
                             <span th:if="${post.mesafeKm != null}" th:text="${#numbers.formatDecimal(post.mesafeKm, 1, 1) + ' km'}"></span>
                             <span th:text="${'❤️ ' + post.begeniSayisi}"></span>
+                            <span class="post-visibility" th:if="${post.gorunurluk.name() != 'PUBLIC'}" th:text="${post.gorunurluk.emoji + ' ' + post.gorunurluk.gorunenAd}"></span>
                         </div>
                         <a th:href="@{'/posts/' + ${post.id}}" class="my-post-link">Detaylar →</a>
                     </div>
@@ -251,7 +258,7 @@
         </div>
 
         <!-- ŞİKAYETLER (yalnızca ADMIN) -->
-        <div class="ptab-content" id="tab-reports" th:if="${benMi && profilKullanicisi.rol == 'ADMIN'}">
+        <div class="ptab-content" id="tab-reports" th:if="${benMi && yoneticiMi}">
             <div class="section-header">
                 <span class="section-title">Şikayetler</span>
                 <select id="reportStatus" class="report-status" aria-label="Hangi şikayetler" onchange="sikayetleriGetir()">
@@ -264,7 +271,7 @@
         </div>
 
         <!-- VERİTABANI (yalnızca ADMIN) -->
-        <div class="ptab-content" id="tab-db" th:if="${benMi && profilKullanicisi.rol == 'ADMIN'}">
+        <div class="ptab-content" id="tab-db" th:if="${benMi && yoneticiMi}">
             <div class="db-card">
                 <h3 class="db-card-title">🐬 MySQL Yedekleme (yönetici)</h3>
                 <p class="db-card-sub">Tüm veritabanını MySQL uyumlu .sql dosyası olarak indir veya projedeki yedeği güncelle.</p>

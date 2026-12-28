@@ -11,6 +11,7 @@ import { ayKisa, gun, km, saat, uzunTarih } from '@/ortak/bicim';
 import { onayla } from '@/ortak/diyalog';
 import { gpxIndir } from '@/ortak/gpx';
 import { useVeri } from '@/ortak/kancalar';
+import { gorunurlukEtiketi } from '@/ortak/gorunurluk';
 import { TURLER, turMetni } from '@/ortak/tur';
 import { useGirisGerekli, useOturum } from '@/oturum/Oturum';
 import { profilTemalari, renk } from '@/tema';
@@ -86,7 +87,7 @@ export function ProfilSayfasi({ kullaniciId, sekme, sekmeDegis }: { kullaniciId:
     stats: () => istatistik ? [<Istatistikler key="i" i={istatistik} />] : [
       <BosDurum key="bos" ikon="👑" baslik="Gelişmiş istatistikler Premium'a özel" alt="Haftalık mesafe grafiği, aylık karşılaştırma ve kişisel rekorlar." buton="Premium'u İncele" onPress={() => router.push('/premium')} />],
     events: () => etkinlikler.length ? etkinlikler.map((e) => <EtkinlikSatiri key={`e${e.id}`} e={e} />) : [
-      <BosDurum key="bos" ikon="👥" baslik="Henüz etkinlik yok" {...(benMi && { buton: 'Rotaları Keşfet', onPress: rotalaraGit })} />],
+      <BosDurum key="bos" ikon="👥" baslik={ben ? 'Henüz etkinlik yok' : 'Etkinlikleri görmek için giriş yap'} {...(!ben ? { buton: 'Giriş Yap', onPress: () => router.push('/giris') } : benMi && { buton: 'Rotaları Keşfet', onPress: rotalaraGit })} />],
     posts: () => postlar.length
       ? Array.from({ length: Math.ceil(postlar.length / 2) }, (_, i) => (
         <View key={`p${postlar[i * 2].id}`} style={{ flexDirection: 'row', gap: 12 }}>
@@ -223,7 +224,7 @@ const PostKaresi = ({ p }: { p: Post }) => (
       {p.gorselUrl ? <Image source={{ uri: tamAdres(p.gorselUrl) }} style={{ width: '100%', aspectRatio: 1 }} contentFit="cover" /> : <View style={s.gorselsiz}><Yazi boyut={40}>{TURLER[p.aktiviteTuru].emoji}</Yazi></View>}
       <View style={{ padding: 10, gap: 4 }}>
         <Yazi kalinlik="kalin" numberOfLines={2}>{p.baslik}</Yazi>
-        <Yazi boyut={12} renkli={renk.soluk}>{p.mesafeKm != null ? `${km(p.mesafeKm)} • ` : ''}❤️ {p.begeniSayisi}</Yazi>
+        <Yazi boyut={12} renkli={renk.soluk}>{p.mesafeKm != null ? `${km(p.mesafeKm)} • ` : ''}❤️ {p.begeniSayisi}{gorunurlukEtiketi(p.gorunurluk) ? ` • ${gorunurlukEtiketi(p.gorunurluk)}` : ''}</Yazi>
       </View>
     </Kart>
   </Pressable>

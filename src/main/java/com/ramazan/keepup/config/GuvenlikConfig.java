@@ -58,7 +58,7 @@ public class GuvenlikConfig {
             .authorizeHttpRequests(auth -> auth
                 // Giriş gerektiren sayfalar
                 .requestMatchers(
-                    "/profile", "/profile/edit",
+                    "/profile", "/profile/edit", "/iki-adim", "/bildirimler", "/events/*/edit",
                     "/routes/create", "/routes/*/share", "/routes/*/gpx",
                     "/chat", "/chat/**",
                     "/live", "/live/**",
@@ -75,8 +75,10 @@ public class GuvenlikConfig {
                     "/api/users/*/profile", "/api/users/*/posts", "/api/users/*/events",
                     "/api/premium"
                 ).permitAll()
+                .requestMatchers("/api/auth/iki-adim/**").authenticated()
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/premium/iyzico-webhook").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/shared-location").permitAll() // yakın üye olmayabilir; bağlantıdaki anahtar yeterli
 
                 // Diğer tüm API çağrıları giriş ister (yorum, beğeni, katıl, mesaj, rota kaydet...)
                 .requestMatchers("/api/**").authenticated()

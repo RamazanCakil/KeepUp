@@ -40,6 +40,7 @@ public class Kullanici {
 
     @Column(name = "location") private String konum;
 
+    @JsonIgnore // yönetici hesabının hangisi olduğu dışarıdan görülmesin
     @Column(name = "role") @Builder.Default
     private String rol = "USER";
 
@@ -59,6 +60,26 @@ public class Kullanici {
     @JsonIgnore
     @Column(name = "suspended_at") private LocalDateTime askiyaAlinmaZamani;
 
+    /** Yeni üyede e-postadaki bağlantı onaylanana kadar true. Bu özellikten önceki üyelerde null'dır, doğrulanmış sayılırlar. */
+    @JsonIgnore
+    @Column(name = "email_unverified") private Boolean epostaDogrulanmadi;
+
+    /** Kullanım koşullarını kabul ettiği an ve kabul ettiği metnin sürümü */
+    @JsonIgnore
+    @Column(name = "terms_accepted_at") private LocalDateTime kosullarKabulZamani;
+    @JsonIgnore
+    @Column(name = "terms_version", length = 20) private String kosullarSurumu;
+    /** 18 yaşını doldurduğunu beyan ettiği an */
+    @JsonIgnore
+    @Column(name = "adult_declared_at") private LocalDateTime yasBeyanZamani;
+
+    /** İki adımlı girişin gizli anahtarı (Base32); kurulmadıysa null */
+    @JsonIgnore @ToString.Exclude
+    @Column(name = "totp_secret", length = 64) private String totpAnahtari;
+    /** Kabul edilen son kodun zaman adımı: aynı kod ikinci kez kullanılamaz */
+    @JsonIgnore
+    @Column(name = "totp_last_step") private Long totpSonAdim;
+
     // Premium üyeliğin bittiği an; hiç alınmadıysa null
     @JsonIgnore
     @Column(name = "premium_until") private LocalDateTime premiumBitis;
@@ -66,6 +87,12 @@ public class Kullanici {
     @JsonIgnore
     @Enumerated(EnumType.STRING)
     @Column(name = "profile_theme", length = 30) private ProfilTemasi profilTemasi;
+
+    /** E-posta adresi henüz onaylanmamış mı? Onaylanana kadar giriş yapılamaz ve hesap kimseye görünmez. */
+    @JsonIgnore
+    public boolean isDogrulamaBekliyor() {
+        return Boolean.TRUE.equals(epostaDogrulanmadi);
+    }
 
     public boolean isPremiumMu() {
         return premiumBitis != null && premiumBitis.isAfter(LocalDateTime.now());

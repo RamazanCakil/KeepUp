@@ -16,7 +16,7 @@ export default function Sohbet() {
   const gruplar = useVeri(async () => {
     if (!ben) return [];
     const liste = await api<Etkinlik[]>(`/api/users/${ben.id}/events`);
-    const sira = { ACTIVE: 0, PLANNED: 1, COMPLETED: 2 };
+    const sira = { ACTIVE: 0, PLANNED: 1, COMPLETED: 2, CANCELLED: 3 };
     return liste.sort((a, b) => sira[a.durum] - sira[b.durum]);
   }, `${ben?.id}`);
   return (

@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { View } from 'react-native';
 import { api, hataMetni } from '@/api/istemci';
 import type { ApiYaniti } from '@/api/tipler';
 import { GirisDuzeni } from '@/bilesenler/GirisDuzeni';
-import { Buton, FormHatasi, Girdi, Yazi } from '@/bilesenler/temel';
+import { BilgiKutusu, Buton, FormHatasi, Girdi } from '@/bilesenler/temel';
 
 /** Yenileme bağlantısı e-postayla gelir; yeni şifre sitede belirlenir. */
 export default function SifremiUnuttum() {
@@ -21,7 +20,7 @@ export default function SifremiUnuttum() {
   return (
     <GirisDuzeni baslik="Şifremi Unuttum" alt="E-postana yeni şifre bağlantısı gönderelim">
       {tamam ? (
-        <View style={{ backgroundColor: '#f0fdf4', borderRadius: 10, padding: 14 }} accessibilityLiveRegion="polite"><Yazi renkli="#15803d">{tamam}</Yazi></View>
+        <BilgiKutusu mesaj={tamam} />
       ) : (
         <>
           <FormHatasi mesaj={hata} />

@@ -1,5 +1,6 @@
 package com.ramazan.keepup.service;
 
+import org.springframework.transaction.annotation.Transactional;
 import com.ramazan.keepup.exception.HataliIstekException;
 import com.ramazan.keepup.exception.KaynakBulunamadiException;
 import com.ramazan.keepup.model.*;
@@ -37,6 +38,12 @@ public class HesapSilmeService {
     private final PremiumOdemeRepository premiumOdemeRepository;
     private final EngellemeRepository engellemeRepository;
     private final SikayetRepository sikayetRepository;
+    private final BildirimRepository bildirimRepository;
+    private final TelefonCihaziRepository telefonCihaziRepository;
+    private final AcilDurumRepository acilDurumRepository;
+    private final AcilDurumGorenRepository acilDurumGorenRepository;
+    private final KonumPaylasimiRepository konumPaylasimiRepository;
+    private final BildirimService bildirimService;
     private final DosyaDepolamaService dosyaDepolamaService;
     private final CanliKonumService canliKonumService;
     private final DenemeSinirlayici denemeSinirlayici;
@@ -58,6 +65,20 @@ public class HesapSilmeService {
         log.info("Hesap silindi, kullanıcı no {}", id);
     }
 
+    /**
+     * E-postası onaylanmamış hesabı siler; onaylanmışsa dokunmaz ve false döner.
+     * Giriş yapılamadığı için bu hesabın başka hiçbir kaydı yoktur.
+     */
+    @Transactional
+    public boolean dogrulanmamisiSil(Long id) {
+        Kullanici k = kullaniciRepository.kilitleyerekBul(id).orElse(null);
+        if (k == null) return true;
+        if (!k.isDogrulamaBekliyor()) return false;
+        kullaniciRepository.delete(k);
+        kullaniciRepository.flush(); // aynı adresle yeni kayıt hemen ardından eklenebilsin
+        return true;
+    }
+
     /** Sıra önemlidir: bir kayda bağlı olanlar ondan önce silinir. */
     private void kayitlariSil(Long id) {
         Kullanici ben = kullaniciRepository.kilitleyerekBul(id)
@@ -68,7 +89,7 @@ public class HesapSilmeService {
         // Sohbetler: yazdıkları, "... gruba katıldı" bildirimleri ve düzenlediği etkinliklerin bütün mesajları
         chatMesajiRepository.gonderenleSil(id);
         chatMesajiRepository.sistemMesajlariniSil(adlarim.stream()
-                .flatMap(ad -> Stream.of(GrupEtkinligiService.katildiMetni(ad), GrupEtkinligiService.ayrildiMetni(ad))).toList());
+                .flatMap(ad -> Stream.of(GrupEtkinligiService.katildiMetni(ad), GrupEtkinligiService.ayrildiMetni(ad), GrupEtkinligiService.devredildiMetni(ad))).toList());
         if (!etkinliklerim.isEmpty()) chatMesajiRepository.etkinliklerleSil(etkinliklerim);
 
         // Başkalarının bu etkinliklerdeki aktiviteleri kendi geçmişlerinde kalır, yalnızca bağlantısı kopar
@@ -85,6 +106,11 @@ public class HesapSilmeService {
         takipRepository.kullaniciylaSil(id);
         engellemeRepository.kullaniciylaSil(id);
         sikayetRepository.kullaniciylaSil(id);
+        bildirimRepository.kullaniciylaSil(id);
+        telefonCihaziRepository.kullaniciylaSil(id);
+        acilDurumGorenRepository.kullaniciylaSil(id);
+        acilDurumRepository.kullaniciylaSil(id);
+        konumPaylasimiRepository.kullaniciylaSil(id);
 
         premiumOdemeRepository.deleteByKullaniciIdAndDurum(id, OdemeDurumu.BASARISIZ);
         Kullanici kalan = kullaniciRepository.findById(id).orElseThrow();
@@ -96,10 +122,12 @@ public class HesapSilmeService {
     private List<Long> silinecekEtkinlikler(Long id) {
         List<GrupEtkinligi> etkinlikler = grupEtkinligiRepository.findByOrganizatorIdOrRotaKullaniciId(id, id);
         // Süren bir etkinlik silinseydi diğer katılımcılar aktivitelerini kaydedemezdi
-        if (etkinlikler.stream().anyMatch(e -> e.getDurum() == EtkinlikDurumu.ACTIVE && e.getKatilimciSayisi() > 1)) {
+        if (etkinlikler.stream().anyMatch(e -> e.getDurum() == EtkinlikDurumu.ACTIVE
+                && e.getKatilimcilar().stream().anyMatch(k -> !id.equals(k.getKullaniciId())))) {
             throw new HataliIstekException("Düzenlediğin bir etkinlik şu an sürüyor. Bitince hesabını silebilirsin (en geç "
                     + GrupEtkinligiService.OTOMATIK_TAMAMLAMA_SAATI + " saat içinde).");
         }
+        etkinlikler.forEach(e -> bildirimService.kaldirilacak(e, id));
         return etkinlikler.stream().map(GrupEtkinligi::getId).toList();
     }
 
@@ -129,6 +157,11 @@ public class HesapSilmeService {
         k.setKonum(null);
         k.setRol("USER");
         k.setAydinlatmaZamani(null);
+        k.setKosullarKabulZamani(null);
+        k.setKosullarSurumu(null);
+        k.setYasBeyanZamani(null);
+        k.setTotpAnahtari(null);
+        k.setTotpSonAdim(null);
         k.setPremiumBitis(null);
         k.setProfilTemasi(null);
         k.setSilinmeZamani(LocalDateTime.now());

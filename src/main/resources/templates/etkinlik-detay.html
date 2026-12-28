@@ -24,7 +24,7 @@
 
         <div class="event-content-container">
             <div class="event-map-wrapper">
-                <div class="event-detail-map" data-route-map="interactive" th:attr="data-coords=${rota.rotaKoordinatlariJson}"></div>
+                <div class="event-detail-map" data-route-map="interactive" th:attr="data-coords=${rota.rotaKoordinatlariJson}, data-uclari-gizli=${rota.uclariGizli}"></div>
                 <div class="map-floating-overlay">
                     <span class="map-metric" th:text="${rota.mesafeKm + ' km'}">12.4 km</span>
                     <span class="map-metric" th:text="${'~' + rota.tahminiDakika + ' dk'}">65 dk</span>
@@ -52,7 +52,17 @@
                     </div>
                 </div>
 
-                <div class="event-meeting-box">
+                <p class="privacy-note" th:if="${rota.uclariGizli}">🔒 Rotanın başlangıç ve bitiş çevresi gizli. Tam rotayı yalnızca gruba katılanlar görür.</p>
+
+                <div class="event-meeting-box" th:if="${etkinlik.girisGerekli}">
+                    <div class="m-icon">🔒</div>
+                    <div class="m-content">
+                        <span class="m-title">Yer / Buluşma Noktası</span>
+                        <strong class="m-place">Buluşma yerini ve katılımcıları görmek için giriş yap</strong>
+                    </div>
+                </div>
+
+                <div class="event-meeting-box" th:unless="${etkinlik.girisGerekli}">
                     <div class="m-icon">📍</div>
                     <div class="m-content">
                         <span class="m-title">Yer / Buluşma Noktası</span>
@@ -90,7 +100,12 @@
                         <a th:if="${bitirdiMi}" th:href="@{/profile(sekme='activities')}" class="btn-secondary-outline">Aktivite geçmişimde gör</a>
                     </th:block>
 
-                    <th:block th:if="${etkinlik.durum.name() != 'COMPLETED'}">
+                    <th:block th:if="${etkinlik.durum.name() == 'CANCELLED'}">
+                        <div class="cta-info cta-cancelled">❌ Organizatör bu etkinliği iptal etti.</div>
+                        <a th:if="${katilimciMi}" th:href="@{'/chat/' + ${etkinlik.id}}" class="btn-go-to-chat">💬 Grup Sohbeti</a>
+                    </th:block>
+
+                    <th:block th:if="${etkinlik.durum.name() == 'PLANNED' || etkinlik.durum.name() == 'ACTIVE'}">
                         <!-- Giriş yapmamış -->
                         <a th:if="${mevcutKullanici == null}" class="btn-join-group-gradient"
                            th:href="@{/login(redirect=${'/events/' + etkinlik.id})}">Giriş yap ve gruba katıl</a>
@@ -110,17 +125,24 @@
                             <a th:href="@{'/chat/' + ${etkinlik.id}}" class="btn-go-to-chat">💬 Grup Sohbetine Git</a>
                             <button th:if="${organizatorMu && etkinlik.durum.name() == 'PLANNED'}" class="btn-secondary-outline"
                                     th:onclick="|simdiBaslat(${etkinlik.id})|">▶️ Şimdi Başlat (organizatör)</button>
-                            <button th:if="${!organizatorMu}" class="btn-leave-event-secondary"
-                                    th:onclick="|grupEtkinligindenAyril(${etkinlik.id})|">Gruptan Ayrıl</button>
+                            <div class="organizer-actions" th:if="${organizatorMu && etkinlik.durum.name() == 'PLANNED'}">
+                                <a th:href="@{'/events/' + ${etkinlik.id} + '/edit'}" class="btn-secondary-outline">✏️ Etkinliği Düzenle</a>
+                                <button type="button" class="btn-secondary-outline btn-cancel-event" id="iptalBtn" th:attr="data-etkinlik-id=${etkinlik.id}, data-kisi=${etkinlik.katilimciSayisi}">❌ Etkinliği İptal Et</button>
+                            </div>
                         </th:block>
 
                         <p class="join-hint" th:if="${etkinlik.durum.name() == 'PLANNED' && !katilimciMi}">
                             Katıldığında grup sohbetine eklenirsin. Etkinlik saati gelince canlı takip otomatik başlar.
                         </p>
+                        <p class="join-hint" th:if="${!katilimciMi}">
+                            Etkinliği KeepUp değil, paylaşan üye düzenler. Sağlığının ve hava durumunun uygun olduğundan emin ol. <a th:href="@{/kullanim-kosullari}" target="_blank">Kullanım Koşulları</a>
+                        </p>
                         <p class="join-hint" th:if="${etkinlik.durum.name() == 'PLANNED' && katilimciMi}">
                             Gruptasın. Etkinlik saati gelince canlı takip otomatik başlar.
                         </p>
                     </th:block>
+
+                    <button type="button" id="ayrilBtn" class="btn-leave-event-secondary" th:if="${katilimciMi}" th:attr="data-etkinlik-id=${etkinlik.id}, data-durum=${etkinlik.durum.name()}, data-organizator=${organizatorMu}, data-kisi=${etkinlik.katilimciSayisi}">Gruptan Ayrıl</button>
                 </div>
             </div>
         </div>
@@ -145,15 +167,7 @@
             }
         }
 
-        async function grupEtkinligindenAyril(etkinlikId) {
-            if (!confirm('Bu rotadan ve grup sohbetinden ayrılmak istediğine emin misin?')) return;
-            try {
-                await KeepUp.api(`/api/events/${etkinlikId}/leave`, { method: 'POST' });
-                window.location.reload();
-            } catch (e) {
-                KeepUp.bildirim(e.message, 'error');
-            }
-        }
+        KeepUp.ayrilDugmesi(adres => { window.location.href = adres; });
 
         async function simdiBaslat(etkinlikId) {
             if (!confirm('Etkinlik şimdi başlatılsın mı? Tüm katılımcılar için canlı takip açılır.')) return;
@@ -164,6 +178,21 @@
                 KeepUp.bildirim(e.message, 'error');
             }
         }
+
+        document.getElementById('iptalBtn')?.addEventListener('click', async (e) => {
+            const dugme = e.currentTarget, digerleri = Number(dugme.dataset.kisi) - 1;
+            if (!confirm('Etkinlik iptal edilsin mi? Bu geri alınamaz.\n\n'
+                + (digerleri > 0 ? `Diğer ${digerleri} katılımcıya bildirim gider. ` : '')
+                + 'Grup sohbeti açık kalır, nedenini oradan yazabilirsin.')) return;
+            dugme.disabled = true;
+            try {
+                await KeepUp.api(`/api/events/${dugme.dataset.etkinlikId}/cancel`, { method: 'POST' });
+                window.location.reload();
+            } catch (hata) {
+                KeepUp.bildirim(hata.message, 'error');
+                dugme.disabled = false;
+            }
+        });
 
         // Geri sayım; saat gelince sayfayı yenile (durum ACTIVE olur)
         (function () {
@@ -180,6 +209,10 @@
             saniyeSay();
         })();
 
+        if (new URLSearchParams(location.search).get('changed')) {
+            KeepUp.bildirim('Etkinlik güncellendi.');
+            history.replaceState(null, '', location.pathname); // sayfa yenilenince tekrar görünmesin
+        }
         if (new URLSearchParams(location.search).get('shared')) {
             KeepUp.bildirim('Rotan paylaşıldı! Katılanlar grup sohbetine eklenecek.');
         }

@@ -1,10 +1,10 @@
 package com.ramazan.keepup.controller;
 
+import com.ramazan.keepup.data_transfer.EtkinlikYaniti;
 import com.ramazan.keepup.data_transfer.ApiYaniti;
 import com.ramazan.keepup.data_transfer.PostYaniti;
 import com.ramazan.keepup.data_transfer.KullaniciProfiliYaniti;
 import com.ramazan.keepup.exception.KaynakBulunamadiException;
-import com.ramazan.keepup.model.GrupEtkinligi;
 import com.ramazan.keepup.model.Kullanici;
 import com.ramazan.keepup.repository.AktiviteRepository;
 import com.ramazan.keepup.repository.RotaRepository;
@@ -84,15 +84,15 @@ public class KullaniciRestController {
         profiliAcikKullanici(id);
         Kullanici ben = authService.mevcutKullaniciVeyaNull();
         if (engellemeService.engelledimMi(ben, id)) return ResponseEntity.ok(List.of());
-        return ResponseEntity.ok(postService.yanitlaraDonustur(postService.getKullaniciPostlari(id), ben));
+        return ResponseEntity.ok(postService.yanitlaraDonustur(postService.getKullaniciPostlari(id, ben), ben));
     }
 
     /** Profildeki "Etkinlikler" sekmesi ve uygulamadaki sohbet listesi (mobil uygulama) */
     @GetMapping("/{id}/events")
-    public ResponseEntity<List<GrupEtkinligi>> getKullaniciEtkinlikleri(@PathVariable Long id) {
+    public ResponseEntity<List<EtkinlikYaniti>> getKullaniciEtkinlikleri(@PathVariable Long id) {
         Kullanici kullanici = profiliAcikKullanici(id), ben = authService.mevcutKullaniciVeyaNull();
         if (engellemeService.engelledimMi(ben, id)) return ResponseEntity.ok(List.of());
-        return ResponseEntity.ok(grupEtkinligiService.getKullaniciEtkinlikleri(kullanici, ben));
+        return ResponseEntity.ok(grupEtkinligiService.yanitlaraDonustur(grupEtkinligiService.getKullaniciEtkinlikleri(kullanici, ben), ben));
     }
 
     /** Silinmiş, askıya alınmış ya da beni engellemiş hesapların profili açılmaz. */

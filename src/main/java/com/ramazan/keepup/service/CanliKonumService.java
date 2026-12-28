@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -25,8 +26,9 @@ public class CanliKonumService {
 
     private final SimpMessagingTemplate mesajSablonu;
     private final EngellemeService engellemeService;
+    private final UzaklasmaTakibi uzaklasmaTakibi;
 
-    // etkinlikId -> (kullaniciId -> son konum)
+    // etkinlikId -> (kullaniciId -> son konum). Kişi bitirene, ayrılana ya da etkinlik bitene kadar bellekte kalır
     private final Map<Long, Map<Long, KonumGuncellemeIstegi>> aktifKonumlar = new ConcurrentHashMap<>();
 
     /** Kimliği sunucu tarafında doğrulanmış kullanıcının konumunu kaydeder ve gruba yayınlar. */
@@ -52,13 +54,23 @@ public class CanliKonumService {
         Map<Long, KonumGuncellemeIstegi> etkinlikHaritasi = aktifKonumlar.get(etkinlikId);
         if (etkinlikHaritasi == null) return Collections.emptyList();
         LocalDateTime limit = LocalDateTime.now().minusMinutes(2);
-        etkinlikHaritasi.values().removeIf(l -> l.getZamanDamgasi() == null || l.getZamanDamgasi().isBefore(limit)); // eski konumu bellekte tutma
         Set<Long> gizliler = engellemeService.gizliIdler(bakan);
         List<KonumGuncellemeIstegi> liste = new ArrayList<>();
         for (KonumGuncellemeIstegi l : etkinlikHaritasi.values()) {
             if (l.getZamanDamgasi() != null && l.getZamanDamgasi().isAfter(limit) && !gizliler.contains(l.getKullaniciId())) liste.add(l);
         }
         return liste;
+    }
+
+    /** Ne kadar eski olursa olsun bilinen son konum: acil durum uyarısı ve yakınla paylaşma için */
+    public Optional<KonumGuncellemeIstegi> getSonKonum(Long etkinlikId, Long kullaniciId) {
+        return Optional.ofNullable(aktifKonumlar.getOrDefault(etkinlikId, Map.of()).get(kullaniciId));
+    }
+
+    /** Etkinlik bitti ya da silindi */
+    public void etkinligiKaldir(Long etkinlikId) {
+        aktifKonumlar.remove(etkinlikId);
+        uzaklasmaTakibi.etkinligiKaldir(etkinlikId);
     }
 
     public void kullaniciyiKaldir(Long kullaniciId) {

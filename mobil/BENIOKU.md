@@ -44,21 +44,42 @@ Derleme Expo'nun bulut hizmeti EAS ile yapılır; Expo hesabı gerekir. iPhone d
 
 Uygulama kimliği `com.ramazan.keepup` (`app.config.js`). Mağazaya ilk yüklemeden sonra değiştirilemez, istersen önce değiştir.
 
+## Telefon bildirimleri
+
+Zil simgesindeki bildirim listesi kurulum istemez. Uygulama kapalıyken telefona düşen bildirimler ise varsayılan olarak kapalıdır ve **Expo Go'da çalışmaz**; yukarıdaki gibi derlenmiş uygulama gerekir. Açmak için:
+
+1. `npx eas-cli init` ile Expo projesini oluştur ve `projectId`'yi yukarıda anlatıldığı gibi `app.config.js` dosyasına ekle.
+2. **Android:** [Firebase](https://console.firebase.google.com) üzerinde ücretsiz bir proje aç, `com.ramazan.keepup` adıyla Android uygulaması ekle ve `google-services.json` dosyasını indir. Dosyayı EAS'e tanıt:
+   ```
+   npx eas-cli env:set --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --environment production --environment preview --visibility secret
+   ```
+   Sonra Firebase'de *Project settings → Service accounts → Generate new private key* ile inen dosyayı `npx eas-cli credentials` komutunda *Android → Google Service Account → Push Notifications (FCM V1)* bölümüne yükle. Bu iki dosyayı kimseyle paylaşma ve git'e ekleme.
+3. **iPhone:** ücretli Apple Developer üyeliği gerekir. `eas build` sırasında "Push Notifications" sorusuna evet de, anahtarı EAS kendisi oluşturur.
+4. Sunucudaki `gizli.properties` dosyasına `keepup.telefon-bildirimi.acik=true` yaz. Gizlilik metnine Expo, Google ve Apple'a aktarım kendiliğinden eklenir.
+5. **Yayından önce:** bu firmalar ABD'dedir. KVKK 9. madde gereği standart sözleşme imzalanıp 5 iş günü içinde KVKK'ya bildirilmelidir; sonra `keepup.telefon-bildirimi.standart-sozlesme=evet` yaz. Yayın profili bu olmadan telefon bildirimleriyle açılmaz.
+
+Bundan sonra her üye, uygulamanın Bildirimler ekranındaki "Telefon Bildirimlerini Aç" düğmesiyle kendisi açar.
+
+## Güvenlik uyarıları
+
+Canlı takip sürerken telefon kilitliyse, gruptaki acil durum uyarıları ve gruptan uzaklaşma telefonun kendi bildirimiyle haber verilir. Bunun için Expo projesi, Firebase ya da Apple hesabı ayarı gerekmez, ama **Expo Go'da çalışmaz**; derlenmiş uygulama gerekir. Takibi başlatmamış olanlara, uygulama kapalıyken yalnızca yukarıdaki telefon bildirimleri açıksa haber gider.
+
 ## Siteden farkları
 
 | Konu | Uygulamada |
 | --- | --- |
 | Premium | Sitedeki gibi iyzico ile satın alınır: iyzico'nun kendi ödeme sayfası uygulamanın içinde açılır. Üyelik iki yerde de geçerlidir. |
+| E-posta doğrulama | Kayıttan sonra gelen bağlantı sitede açılır; sonra uygulamadan giriş yapılır. |
 | Şifre yenileme | İstek uygulamadan yapılır, e-postadaki bağlantı sitede açılır. |
 | Yönetici sekmeleri (Şikayetler, Veritabanı) | Yalnızca sitede. |
-| Gizlilik, Hakkımızda, İade | Sitedeki sayfalar uygulama içinde açılır; metin tek yerde durur. |
+| Gizlilik, Kullanım Koşulları, Hakkımızda, İade | Sitedeki sayfalar uygulama içinde açılır; metin tek yerde durur. |
 
 ## Mağazaya göndermeden önce
 
-- **Şikayetleri takip et.** Apple ve Google şikayetlere hızlı yanıt bekler. Şikayetler sitede yönetici hesabının Profil → Şikayetler sekmesine düşer; `gizli.properties` içinde satıcı e-postası ve posta ayarları doluysa e-posta da gelir. Yeni veritabanında yönetici yoktur: `UPDATE users SET role='ADMIN' WHERE username='...'` ile verilir.
+- **Şikayetleri takip et.** Apple ve Google şikayetlere hızlı yanıt bekler. Şikayetler sitede yönetici hesabının Profil → Şikayetler sekmesine düşer; `gizli.properties` içinde satıcı e-postası ve posta ayarları doluysa e-posta da gelir. Yeni veritabanında yönetici yoktur: `UPDATE users SET role='ADMIN' WHERE username='...'` ile verilir. Yönetici sekmeleri, sitede `/iki-adim` sayfasından iki adımlı giriş kurulunca açılır. Telefon kaybolursa sunucuda `UPDATE users SET totp_secret=NULL WHERE username='...'` ile sıfırlanır.
 - **Apple ve iyzico:** App Store kuralı 3.1.1, uygulama içinde açılan özelliklerin Apple'ın kendi ödeme sistemiyle satılmasını şart koşar ve Türkiye için istisna yazmaz. iyzico'lu iPhone sürümü büyük olasılıkla reddedilir. App Store derlemesinde satışı gizlemek için EAS'e `EXPO_PUBLIC_PREMIUM_SATISI=kapali` ekle ya da Apple uygulama içi satın almasını kurdur.
 - **Google Play ve iyzico:** Google, Türkiye'deki geliştiricilerin 31 Aralık 2026'ya kadar kendi ödeme sistemini kullanabileceğini duyurdu. Göndermeden önce Play Console'daki kayıt ve ücret koşullarına bak.
-- **Kullanım koşulları:** Apple, kullanıcı içeriği olan uygulamalarda kötüye kullanıma izin verilmediğini yazan koşulların kabul edilmesini bekleyebilir; böyle bir sayfa henüz yok.
+- **Kullanım koşulları:** Kayıt ekranında kabul ettirilir, metni sitededir (`/kullanim-kosullari`). Metin mevzuata göre yazıldı, site sahibi onaylayana kadar taslaktır. Üyelik 18 yaşından büyüklere açıktır; kayıtta beyan istenir.
 - **Harita:** OpenStreetMap'in ücretsiz karoları ve `routing.openstreetmap.de` az kullanıcı için uygundur. Kullanıcı artınca ücretli bir harita sağlayıcısına geçmek gerekir.
 
 ## Klasörler
@@ -66,6 +87,8 @@ Uygulama kimliği `com.ramazan.keepup` (`app.config.js`). Mağazaya ilk yükleme
 - `src/app`: ekranlar. Dosya adı ekranın adresidir (`events/[id].tsx` = rota detayı).
 - `src/bilesenler`: ortak parçalar (düğme, kart, harita, profil).
 - `src/api`: sunucuyla konuşan kod ve veri tipleri.
+- `src/bildirim`: zildeki sayı ve telefon bildirimleri.
+- `src/guvenlik`: acil durum uyarısı, yakınla konum paylaşma, gruptan uzaklaşma.
 - `src/konum`: GPS izleme ve mesafe/hız/ilerleme hesapları.
 - `src/oturum`: giriş bilgisi (telefonun güvenli deposunda saklanır).
 - `src/ortak`: tarih, tür adları, harita hesapları.

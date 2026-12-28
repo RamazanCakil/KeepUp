@@ -59,11 +59,12 @@ public class SifreSifirlamaService {
         AuthService.sifreUzunlugunuKontrolEt(yeniSifre);
 
         // Satır kilitlenir: aynı bağlantı aynı anda iki kez kullanılamaz
-        Kullanici kullanici = tokenService.sifirlamaTokenindekiKullanici(token)
+        Kullanici kullanici = tokenService.baglantidakiKullanici(token)
                 .flatMap(kullaniciRepository::kilitleyerekBul)
                 .filter(k -> tokenService.sifirlamaTokeniGecerliMi(token, k))
                 .orElseThrow(() -> new HataliIstekException("Bu bağlantı geçersiz ya da süresi dolmuş. Yeni bir bağlantı iste."));
         kullanici.setSifre(sifreKodlayici.encode(yeniSifre));
+        kullanici.setEpostaDogrulanmadi(false); // bağlantıyı açabildiğine göre adres onun
 
         // Şifresini unutan üye önceki yanlış denemeleri yüzünden beklemesin
         denemeSinirlayici.sifirla("giris:" + ip + ":" + kullanici.getKullaniciAdi());

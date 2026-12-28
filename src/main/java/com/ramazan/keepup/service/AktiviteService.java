@@ -9,6 +9,7 @@ import com.ramazan.keepup.exception.KaynakBulunamadiException;
 import com.ramazan.keepup.model.*;
 import com.ramazan.keepup.repository.AktiviteRepository;
 import com.ramazan.keepup.repository.GrupEtkinligiRepository;
+import com.ramazan.keepup.repository.KonumPaylasimiRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +34,7 @@ public class AktiviteService {
     private final GrupEtkinligiService grupEtkinligiService;
     private final CanliKonumService canliKonumService;
     private final DosyaDepolamaService dosyaDepolamaService;
+    private final KonumPaylasimiRepository konumPaylasimiRepository;
 
     /**
      * Canlı takip bittiğinde (bitiş noktasına ulaşıldığında veya "Bitir"e basıldığında) çağrılır.
@@ -114,6 +116,7 @@ public class AktiviteService {
 
         if (etkinlik != null) {
             canliKonumService.kullaniciKonumunuKaldir(etkinlik.getId(), kullanici.getId());
+            konumPaylasimiRepository.durdur(etkinlik.getId(), kullanici.getId());
             grupEtkinligiService.durumuGuncelle(etkinlik);
         }
         return ozeteDonustur(kaydedilen);
@@ -142,7 +145,7 @@ public class AktiviteService {
      */
     @Transactional
     public AktiviteOzetiYaniti aktiviteyiPostOlarakPaylas(Long aktiviteId, Kullanici kullanici, String baslik, String hikaye,
-                                                      List<String> gorseller) {
+                                                      List<String> gorseller, Gorunurluk gorunurluk) {
         Aktivite aktivite = getSahipOlunanAktivite(aktiviteId, kullanici);
         if (Boolean.TRUE.equals(aktivite.getPostOlarakPaylasildi()) && aktivite.getPost() != null) {
             throw new HataliIstekException("Bu aktivite zaten paylaşıldı.");
@@ -163,13 +166,10 @@ public class AktiviteService {
                     .forEach(p -> katilimcilar.add(new AktiviteKatilimcisi(p.getKullaniciId(), p.getAdSoyad(), p.getKullaniciAdi(), p.getAvatarUrl())));
         }
 
-        String konum = aktivite.getGrupEtkinligi() != null ? aktivite.getGrupEtkinligi().getBulusmaNoktasi()
-                : aktivite.getRota() != null ? aktivite.getRota().getBaslangicKonumAdi() : null;
-
         PostOlusturmaIstegi postIstegi = PostOlusturmaIstegi.builder()
                 .aktiviteTuru(aktivite.getAktiviteTuru())
                 .baslik(baslik != null && !baslik.isBlank() ? baslik.trim() : aktivite.getBaslik())
-                .konum(konum)
+                .gorunurluk(gorunurluk)
                 .aciklama(String.format(Locale.US, "%.2f km • %s", aktivite.getMesafeKm() != null ? aktivite.getMesafeKm() : 0.0,
                         ozeteDonustur(aktivite).getSureMetni()))
                 .hikaye(hikaye)

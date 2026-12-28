@@ -11,4 +11,4 @@ export const turMetni = (t: AktiviteTuru) => `${TURLER[t].emoji} ${TURLER[t].ad}
 
 export const ZORLUKLAR = ['Kolay', 'Orta', 'Zor'];
 
-export const DURUM_ADI: Record<EtkinlikDurumu, string> = { PLANNED: 'Planlandı', ACTIVE: 'Şu an aktif', COMPLETED: 'Tamamlandı' };
+export const DURUM_ADI: Record<EtkinlikDurumu, string> = { PLANNED: 'Planlandı', ACTIVE: 'Şu an aktif', COMPLETED: 'Tamamlandı', CANCELLED: 'İptal edildi' };

@@ -2,6 +2,8 @@ import { router } from 'expo-router';
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, ApiHatasi, oturumBitinceCagir, tokenAyarla } from '@/api/istemci';
 import type { ApiYaniti, AuthYaniti, Kullanici } from '@/api/tipler';
+import { okunmamislariSifirla } from '@/bildirim/okunmamis';
+import { telefonBildirimiKapat } from '@/bildirim/telefonBildirimi';
 import { depo } from './depo';
 
 const ANAHTAR = 'keepup_oturum';
@@ -26,6 +28,7 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
     const kapat = async () => {
       tokenAyarla(null);
       setBen(null);
+      okunmamislariSifirla();
       await depo.sil(ANAHTAR);
     };
     const kaydet = async (token: string, k: Ben) => {
@@ -49,7 +52,10 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
         await kaydet(y.token, { id: y.kullaniciId, kullaniciAdi: y.kullaniciAdi, adSoyad: y.adSoyad, avatarUrl: y.avatarUrl, premiumMu: false });
         await beniYenile().catch(() => {}); // Premium bilgisi giriş yanıtında yok
       },
-      cikisYap: kapat,
+      cikisYap: async () => {
+        await telefonBildirimiKapat().catch(() => {}); // oturum kapanmadan: sunucu cihazı kimin sildiğini bilmeli
+        await kapat();
+      },
       ac: async () => {
         try {
           const kayit = await depo.oku(ANAHTAR);

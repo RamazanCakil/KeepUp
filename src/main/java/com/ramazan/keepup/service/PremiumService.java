@@ -55,6 +55,7 @@ public class PremiumService {
     private final IyzicoService iyzicoService;
     private final TransactionTemplate islem;
     private final DenemeSinirlayici denemeSinirlayici;
+    private final SiparisEpostasi siparisEpostasi;
 
     @Getter
     @Value("${keepup.premium.fiyat:1.00}")
@@ -109,10 +110,13 @@ public class PremiumService {
             throw new KaynakBulunamadiException("Ödeme bulunamadı.");
         }
         IyzicoService.OdemeSonucu sonuc = iyzicoService.sonucuSorgula(token); // ağ çağrısı: kilit almadan önce
-        return islem.execute(durum -> sonucuKaydet(token, sonuc));
+        List<Runnable> kayittanSonra = new ArrayList<>();
+        OdemeDurumu yeniDurum = islem.execute(durum -> sonucuKaydet(token, sonuc, kayittanSonra));
+        kayittanSonra.forEach(Runnable::run); // sipariş e-postası yalnızca kayıt kesinleşince gider
+        return yeniDurum;
     }
 
-    private OdemeDurumu sonucuKaydet(String token, IyzicoService.OdemeSonucu sonuc) {
+    private OdemeDurumu sonucuKaydet(String token, IyzicoService.OdemeSonucu sonuc, List<Runnable> kayittanSonra) {
         PremiumOdeme odeme = premiumOdemeRepository.kilitleyerekBul(token)
                 .orElseThrow(() -> new KaynakBulunamadiException("Ödeme bulunamadı."));
         if (odeme.getDurum() == OdemeDurumu.BASARILI) return OdemeDurumu.BASARILI;
@@ -141,6 +145,7 @@ public class PremiumService {
             kullanici.setPremiumBitis(baslangic.plusDays(sureGun));
             odeme.setOdemeZamani(simdi);
             odeme.setGecerlilikBitisi(kullanici.getPremiumBitis());
+            kayittanSonra.add(siparisEpostasi.hazirla(odeme, kullanici, sureGun));
             log.info("Premium ödemesi alındı, sipariş {}, iyzico ödeme no {}", odeme.getSiparisNo(), sonuc.odemeNo());
         }
         return odeme.getDurum();

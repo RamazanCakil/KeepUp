@@ -18,6 +18,7 @@ class YayinKontroluTests {
                 .withProperty("keepup.satici.eposta", "a@b.com").withProperty("keepup.satici.sunucu", "Firma, Türkiye")
                 .withProperty("keepup.satici.eposta-firmasi", "Firma, Türkiye").withProperty("keepup.posta.sunucu", "smtp.k.com")
                 .withProperty("keepup.posta.kullanici", "bilgi@k.com").withProperty("keepup.posta.sifre", "x")
+                .withProperty("keepup.satici.yurt-disi-aktarim", "hayir").withProperty("keepup.kayit.davet-kodu", "davet-1234")
                 .withProperty("keepup.yasal.metinler-onayli", "true");
     }
 
@@ -37,7 +38,26 @@ class YayinKontroluTests {
     }
 
     @Test
+    void epostaDogrulamaKapaliykenAcilmaz() {
+        assertEquals(1, YayinKontrolu.sorunlar(tamAyar().withProperty("keepup.eposta-dogrulama", "false")).size());
+    }
+
+    @Test
+    void telefonBildirimiStandartSozlesmeOlmadanAcilmaz() {
+        MockEnvironment o = tamAyar().withProperty("keepup.telefon-bildirimi.acik", "true");
+        assertEquals(1, YayinKontrolu.sorunlar(o).size());
+        assertEquals(List.of(), YayinKontrolu.sorunlar(o.withProperty("keepup.telefon-bildirimi.standart-sozlesme", "evet")));
+    }
+
+    @Test
+    void yasDogrulamasiYokkenKayitHerkeseAcilmaz() {
+        MockEnvironment o = tamAyar().withProperty("keepup.kayit.davet-kodu", "");
+        assertEquals(1, YayinKontrolu.sorunlar(o).size());
+        assertEquals(List.of(), YayinKontrolu.sorunlar(o.withProperty("keepup.kayit.herkese-acik", "true")));
+    }
+
+    @Test
     void bosAyarlarlaAcilmaz() {
-        assertEquals(12, YayinKontrolu.sorunlar(new MockEnvironment()).size());
+        assertEquals(14, YayinKontrolu.sorunlar(new MockEnvironment()).size());
     }
 }

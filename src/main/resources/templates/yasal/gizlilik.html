@@ -17,54 +17,93 @@
         <div class="legal-scroll"><table class="legal-table">
             <thead><tr><th>Veri</th><th>Amaç</th><th>Hukuki sebep (KVKK m. 5)</th></tr></thead>
             <tbody>
-            <tr><td>Ad soyad, kullanıcı adı, e-posta, şifre (yalnızca geri çevrilemeyen özeti saklanır)</td><td>Hesap açmak, giriş yapmanı sağlamak, istediğinde şifre yenileme e-postası göndermek</td><td>Sözleşmenin kurulması ve ifası (5/2-c)</td></tr>
+            <tr><td>Ad soyad, kullanıcı adı, e-posta, şifre (yalnızca geri çevrilemeyen özeti saklanır)</td><td>Hesap açmak, giriş yapmanı sağlamak, e-posta adresinin sana ait olduğunu doğrulamak, istediğinde şifre yenileme e-postası göndermek</td><td>Sözleşmenin kurulması ve ifası (5/2-c)</td></tr>
+            <tr><td>Kullanım koşullarını kabul ettiğin ve bu metni okuduğunu işaretlediğin an, kabul ettiğin metnin sürümü</td><td>Kabulü ve bilgilendirmeyi ispatlayabilmek</td><td>Bir hakkın tesisi veya korunması (5/2-e)</td></tr>
+            <tr><td>18 yaşını doldurduğunu beyan ettiğin an (doğum tarihin sorulmaz)</td><td>KeepUp'ı yalnızca yetişkinlere sunmak ve bunu gösterebilmek</td><td>Hukuki yükümlülük (5/2-ç), bir hakkın tesisi veya korunması (5/2-e)</td></tr>
             <tr><td>İsteğe bağlı profil bilgileri: fotoğraf, biyografi, şehir</td><td>Profilini göstermek</td><td>Sözleşmenin ifası (5/2-c)</td></tr>
             <tr><td>Çizdiğin rotalar, aktivite kayıtların: GPS izi, mesafe, süre, hız, tempo, yükselti, tahmini adım ve kalori</td><td>Rota kaydetme, aktivite geçmişi ve istatistikler</td><td>Sözleşmenin ifası (5/2-c)</td></tr>
-            <tr><td>Canlı konum (yalnızca bir etkinlikte "Takibi Başlat"a bastığında)</td><td>Konumunu aynı etkinliğin katılımcılarına göstermek</td><td>Sözleşmenin ifası (5/2-c)</td></tr>
+            <tr><td>Canlı konum (yalnızca bir etkinlikte "Takibi Başlat"a bastığında)</td><td>Konumunu aynı etkinliğin katılımcılarına göstermek; biriniz gruptan uzaklaşınca bunu hesaplayıp ona ve gruba haber vermek</td><td>Sözleşmenin ifası (5/2-c)</td></tr>
+            <tr><td>Acil durum uyarısı (yalnızca "Gruba Uyarı Gönder"e bastığında): konumun, uyarının zamanı, "Gördüm" diyen katılımcılar. Nedeni sorulmaz.</td><td>Gruptakilerin sana ulaşabilmesi, senin de kimin gördüğünü bilmen</td><td>Sözleşmenin ifası (5/2-c)</td></tr>
+            <tr><td>Yakınla paylaşma bağlantısı (yalnızca sen oluşturursan): bağlantının tahmin edilemeyen kodu ve oluşturulduğu an</td><td>İlk adını, canlı konumunu, gittiğin mesafeyi ve varsa acil durum uyarını bağlantıyı açana göstermek</td><td>Sözleşmenin ifası (5/2-c)</td></tr>
             <tr><td>Gönderiler, fotoğraflar, yorumlar, beğeniler, takipler, grup sohbeti mesajları, etkinlik katılımları</td><td>Paylaşım ve grup özelliklerini sunmak</td><td>Sözleşmenin ifası (5/2-c)</td></tr>
+            <tr><td>Bildirimler: gruplarındaki yeni mesaj sayısı ve son yazan, etkinliğine katılanlar, etkinliğin başlaması, değişmesi, iptali, gruptaki acil durum uyarıları ve bunları gördüğün an (mesajın metni bildirime kopyalanmaz)</td><td>Katıldığın ve düzenlediğin etkinliklerden haberdar olmanı sağlamak</td><td>Sözleşmenin ifası (5/2-c)</td></tr>
+            <tr th:if="${satici.telefonBildirimi}"><td>Telefon bildirimlerini açarsan: telefonunun bildirim adresi (uygulamaya özel, rastgele bir kod) ve açtığın an</td><td>Uygulama kapalıyken de telefonuna bildirim göndermek</td><td>Sözleşmenin ifası (5/2-c)</td></tr>
             <tr><td>Şikayetler (neyi, neden şikayet ettiğin, şikayet edilen içeriğin metni) ve engellediğin kişiler</td><td>Kurallara aykırı içeriği incelemek ve kaldırmak, engellediğin kişiyle birbirinizi görmemenizi sağlamak</td><td>Meşru menfaat (5/2-f), sözleşmenin ifası (5/2-c)</td></tr>
             <tr><td>Premium siparişi: sipariş no, tutar, tarih, iyzico ödeme no, sözleşme onayının zamanı</td><td>Üyeliği açmak, iade yapmak, yasal kayıt tutmak</td><td>Sözleşmenin ifası (5/2-c), hukuki yükümlülük (5/2-ç)</td></tr>
+            <tr><td>Sipariş onayı e-postası: adın, sipariş bilgilerin</td><td>Siparişi teyit etmek, ön bilgilendirme ve sözleşmenin kopyasını sana vermek</td><td>Hukuki yükümlülük (5/2-ç)</td></tr>
             <tr><td>Ödeme sırasında yazdığın ad soyad, TC kimlik no, telefon, adres, şehir ve IP adresin</td><td>iyzico'nun ödemeyi alabilmesi. Bu bilgiler iyzico'ya iletilir, KeepUp veritabanına kaydedilmez.</td><td>Sözleşmenin ifası (5/2-c)</td></tr>
-            <tr><td>IP adresi (kısa süreli, bellekte)</td><td>Şifre deneme saldırılarını engellemek</td><td>Meşru menfaat (5/2-f)</td></tr>
+            <tr><td>Trafik kayıtları: IP adresin ve port numaran, bağlandığın sunucu adresi, tarih ve saat, istediğin sayfanın adresi, işlemin sonucu ve boyutu, giriş yaptıysan üye numaran</td><td>5651 sayılı Kanun'un yer sağlayıcılara verdiği kayıt tutma yükümlülüğünü yerine getirmek</td><td>Kanunlarda öngörülmesi (5/2-a), hukuki yükümlülük (5/2-ç)</td></tr>
+            <tr><td>Yalnızca yönetici hesabında: iki adımlı girişin anahtarı</td><td>Yönetici hesabını korumak</td><td>Meşru menfaat (5/2-f)</td></tr>
+            <tr><td>IP adresi (kısa süreli, bellekte)</td><td>Şifre deneme ve toplu hesap açma saldırılarını engellemek</td><td>Meşru menfaat (5/2-f)</td></tr>
             </tbody>
         </table></div>
         <p>Kart bilgilerini KeepUp görmez ve saklamaz. Kartını iyzico'nun kendi ödeme sayfasında girersin.</p>
-        <p>Verilerin, siteye yazdığın bilgilerden, yüklediğin fotoğraflardan ve izin verdiğinde tarayıcının konum özelliğinden, otomatik yollarla elektronik ortamda toplanır.</p>
+        <p>Verilerin, siteye ve mobil uygulamaya yazdığın bilgilerden, yüklediğin fotoğraflardan ve izin verdiğinde cihazının konum özelliğinden, otomatik yollarla elektronik ortamda toplanır.</p>
+        <p>Üye değilsen ve bir yakının sana konum bağlantısı gönderdiyse: senden ad, e-posta ya da konum istenmez. Bağlantıyı açtığında yalnızca yukarıdaki trafik kaydı tutulur ve harita görselleri OpenStreetMap'ten yüklenir.</p>
+
+        <h3>Cihazından istenen izinler</h3>
+        <ul>
+            <li><strong>Konum:</strong> haritada yerini göstermek ve aktiviteni kaydetmek için, yalnızca sen başlattığında. Acil Durum penceresini açtığında ve uyarın açık kaldığı sürece de konumun okunur. Mobil uygulamada takip sürerken ekran kapalıyken de konum alınabilir, takibi bitirince durur. İzin vermezsen canlı takip çalışmaz, diğer özellikler çalışır.</li>
+            <li><strong>Bildirimler:</strong> mobil uygulamada canlı takibi başlattığında<span th:if="${satici.telefonBildirimi}"> ya da Bildirimler ekranında "Telefon Bildirimlerini Aç"a bastığında</span> istenir. Takip sürerken telefonun kilitliyse gruptaki acil durum uyarılarını ve gruptan uzaklaştığını bildirir; bu bildirimleri telefonun kendisi oluşturur, başka bir şirketten geçmez. İzin vermezsen bunları yalnızca siteyi ya da uygulamayı açınca görürsün, başka hiçbir özellik kapanmaz.</li>
+            <li><strong>Fotoğraflar:</strong> yalnızca senin seçtiğin fotoğrafı yüklemek için.</li>
+        </ul>
+        <p>İzinleri cihazının ayarlarından istediğin an kapatabilirsin. KeepUp şu an açık rızaya dayanan bir işleme yapmaz; ileride gerekirse rızanı bu metinden ayrı olarak ve özgürce seçebileceğin biçimde isteriz.</p>
+        <p>KeepUp sağlık verisi istemez. Biyografine, yorumlarına ya da grup sohbetine hastalık gibi hassas bilgiler yazmamanı öneririz.</p>
 
         <h2>3. Kimler görebilir?</h2>
         <ul>
-            <li><strong>Herkes, giriş yapmadan da:</strong> adın, kullanıcı adın, profil bilgilerin, toplam istatistiklerin, takipçi sayın, akışta paylaştığın gönderiler ile rota haritaları ve paylaştığın ya da katıldığın etkinlikler (katılımcı adları ve buluşma yeri dahil).</li>
-            <li><strong>Yalnızca aynı etkinliğin katılımcıları:</strong> grup sohbeti ve canlı konumun.</li>
+            <li><strong>Herkes, giriş yapmadan da:</strong> adın, kullanıcı adın, profil bilgilerin, toplam istatistiklerin, takipçi sayın, "Herkese Açık" paylaştığın gönderiler ve düzenlediğin etkinliklerin başlığı, tarihi, saati, mesafesi ve katılımcı sayısı. Rota haritalarında başlangıç ve bitiş çevresi gösterilmez.</li>
+            <li><strong>Giriş yapmış üyeler:</strong> ayrıca etkinliklerin buluşma yeri, açıklaması ve katılımcıları, katıldığın etkinlikler ve gönderilerinde seninle birlikte tamamlayanların adları.</li>
+            <li><strong>Yalnızca takipçilerin:</strong> "Takipçiler" seçerek paylaştığın gönderiler. Takip isteği onay beklemez, seni takip eden her üye bunları görür. Birini engellersen artık göremez.</li>
+            <li><strong>Yalnızca aynı etkinliğin katılımcıları:</strong> grup sohbeti, canlı konumun, gruptan ne kadar uzaklaştığın, acil durum uyarın ve etkinliğin tam rotası (başlangıç ve bitiş dahil). Aranızda engel olan katılımcılar konumunu ve uyarını görmez.</li>
+            <li><strong>Konum bağlantını bilen herkes, giriş yapmadan da:</strong> yalnızca bağlantı oluşturduysan ve paylaşım sürerken ilk adın, canlı konumun, gittiğin mesafe ve varsa acil durum uyarın. Rotan, etkinliğin adı ve diğer katılımcılar görünmez. Bağlantıyı kime göndereceğini sen seçersin; alan kişi de başkasına iletebilir.</li>
             <li><strong>Yalnızca site yöneticisi:</strong> yaptığın şikayetler. Şikayet ettiğin kişiye adın söylenmez.</li>
-            <li><strong>Yalnızca sen:</strong> engellediğin kişilerin listesi, kayıtlı rotaların (etkinlik olarak paylaşmadığın sürece), aktivite geçmişin, e-posta adresin.</li>
+            <li><strong>Yalnızca sen:</strong> bildirimlerin, "Yalnızca Ben" seçtiğin gönderiler, paylaştığın gönderilerin tam rotası, engellediğin kişilerin listesi, kayıtlı rotaların (etkinlik olarak paylaşmadığın sürece), aktivite geçmişin, e-posta adresin.</li>
         </ul>
-        <p>⚠️ Bir aktiviteyi paylaştığında rotanın başlangıç ve bitiş noktası da haritada görünür. Evinin yerini göstermek istemiyorsan rotayı evden uzakta başlat. Fotoğrafların içindeki konum bilgisi yükleme sırasında silinir.</p>
+        <p>Evinin yeri anlaşılmasın diye, başkalarına gösterilen rotalardan başlangıç ve bitiş noktalarının çevresi (her yönde en az 200 metre) sunucuda çıkarılır. Yine de dikkat et: etkinliğine katılan herkes tam rotayı görür, bu yüzden buluşma yeri olarak evini seçme. Fotoğrafların içindeki konum bilgisi yükleme sırasında silinir, ama fotoğrafta görünen bir sokak adı ya da bina yerini ele verebilir.</p>
+        <p>Bir gönderiyi sonradan gizlersen gönderi kapanır. Fotoğrafın doğrudan internet adresini daha önce kaydetmiş biri ise, sen gönderiyi silene kadar o fotoğrafı açabilir.</p>
 
         <h2>4. Kimlere aktarılıyor?</h2>
         <ul>
             <li><strong>iyzico (iyzi Ödeme ve Elektronik Para Hizmetleri A.Ş.):</strong> yalnızca Premium satın alırken, ödemenin alınması için.</li>
             <li><strong>Sunucu sağlayıcısı:</strong> <span th:replace="~{fragments/yasal :: alan(${satici.sunucu}, 'sunucu firması ve ülkesi')}"></span>, sitenin barındırılması için.</li>
-            <li><strong>E-posta sağlayıcısı:</strong> <span th:replace="~{fragments/yasal :: alan(${satici.epostaFirmasi}, 'e-posta firması ve ülkesi')}"></span>, "Şifremi unuttum" dediğinde şifre yenileme mesajını iletmek için. Mesajda yalnızca e-posta adresin ve kullanıcı adın bulunur.</li>
-            <li><strong>OpenStreetMap Vakfı (Birleşik Krallık) ve harita altyapısı:</strong> harita gösterilen sayfalarda harita görselleri tarayıcın tarafından doğrudan buradan yüklenir. Bu sırada IP adresin ve baktığın harita bölgesi bu sunuculara ulaşır.</li>
+            <li><strong>E-posta sağlayıcısı:</strong> <span th:replace="~{fragments/yasal :: alan(${satici.epostaFirmasi}, 'e-posta firması ve ülkesi')}"></span>, doğrulama, şifre yenileme ve sipariş onayı mesajlarını iletmek için. Mesajlarda e-posta adresin, kullanıcı adın ve sipariş onayında adın ile sipariş bilgilerin bulunur.</li>
+            <li th:if="${satici.telefonBildirimi}"><strong>650 Industries, Inc. (Expo, ABD) ile Google LLC (Android, ABD) ya da Apple Inc. (iPhone, ABD):</strong> yalnızca telefon bildirimlerini açarsan, bildirimi telefonuna ulaştırmak için. Onlara telefonunun bildirim adresi, etkinliğin adı ve numarası ile "Grup sohbetinde yeni mesaj var" gibi kısa ve genel bir cümle gider. Mesajların metni, kişi adları, e-posta adresin ve konumun gitmez.</li>
+            <li><strong>OpenStreetMap Vakfı (Birleşik Krallık) ve harita altyapısı:</strong> harita gösterilen sayfalarda harita görselleri tarayıcın ya da uygulama tarafından doğrudan buradan yüklenir. Bu sırada IP adresin ve baktığın harita bölgesi bu sunuculara ulaşır.</li>
             <li><strong>FOSSGIS e.V. (Almanya):</strong> haritada rota çizerken seçtiğin noktalar, yolu hesaplamak için routing.openstreetmap.de adresine gider.</li>
-            <li><strong>Yetkili kamu kurumları:</strong> kanunen istendiğinde.</li>
+            <li><strong>Yetkili kamu kurumları:</strong> kanunen istendiğinde (trafik kayıtları dahil).</li>
         </ul>
-        <p>Harita hizmetleri yurt dışındadır. <span class="legal-missing">[HUKUKÇUYA SORULACAK: bu aktarımların KVKK m. 9'daki dayanağı]</span></p>
+        <h3>Yurt dışı</h3>
+        <p>Harita hizmetleri yurt dışındadır. Harita görüntülediğinde ya da rota çizdiğinde cihazın bu hizmetlere doğrudan bağlanır; KeepUp hesap bilgilerini, adını ya da e-postanı onlara göndermez. Haritalı sayfaları açmazsan bu bağlantı kurulmaz.</p>
+        <p th:if="${satici.yurtDisiAktarim}">Yukarıdaki sunucu ya da e-posta sağlayıcısı verileri Türkiye dışında tutar. Bu aktarım, KVKK'nın 9. maddesindeki uygun güvencelerden standart sözleşmeye dayanır. Sözleşmenin bir örneğini bizden isteyebilirsin.</p>
+        <p th:unless="${satici.yurtDisiAktarim}">Hesabın, içeriğin ve e-postaların için kullandığımız sunucular Türkiye'dedir.</p>
+        <p th:if="${satici.telefonBildirimi}">Telefon bildirimlerini açarsan yukarıda yazan bildirim bilgileri ABD'ye aktarılır. Bu aktarım, KVKK'nın 9. maddesindeki uygun güvencelerden standart sözleşmeye dayanır; bir örneğini bizden isteyebilirsin. Bildirimleri uygulamadaki Bildirimler ekranından kapattığında, çıkış yaptığında ya da hesabını sildiğinde adres silinir ve aktarım biter.</p>
         <p>Verilerin reklam amacıyla kullanılmaz ve satılmaz.</p>
 
         <h2>5. Ne kadar süre saklanıyor?</h2>
         <ul>
             <li>Hesap ve içerik: hesabın açık olduğu sürece. Hesabını Profil → Profili Düzenle → "Hesabımı sil" ile kendin silebilirsin: profilin, rotaların, aktivitelerin, gönderilerin, fotoğrafların, yorumların ve mesajların hemen silinir, yedeklerden en geç 30 gün içinde kaybolur.</li>
+            <li>E-posta adresi doğrulanmayan hesap: 2 gün içinde silinir.</li>
+            <li>Trafik kayıtları: tutulduğu günden itibaren 370 gün. Kanun gereği bu süre dolmadan, hesabını silsen bile silinmez. Bu süre, 5651 sayılı Kanun'daki en az 1, en çok 2 yıl sınırına göre belirlenmiştir.</li>
             <li>Sildiğin gönderi ve fotoğrafları: hemen silinir. Yedeklerden en geç 30 gün içinde kaybolur.</li>
+            <li>Bildirimler: 90 gün. Etkinlik ya da hesabın silinirse onunla birlikte silinir.</li>
             <li>Şikayetler ve engellemeler: şikayet eden ya da edilen kişi, engelleyen ya da engellenen kişi hesabını silene kadar. Engeli istediğin an kaldırabilirsin.</li>
-            <li>Canlı konum: veritabanına yazılmaz. Aktiviteyi bitirdiğinde oluşan GPS izi aktivite geçmişine kaydedilir.</li>
-            <li>Sipariş kayıtları: hesabını silsen de adın ve e-postan olmadan, sipariş ve iyzico ödeme numarasıyla saklanır. Saklama süresi tüketici mevzuatı gereği en az 3 yıldır, vergi ve ticaret mevzuatı daha uzun süre isteyebilir. <span class="legal-missing">[MALİ MÜŞAVİRE SORULACAK: kesin süre]</span></li>
+            <li>Canlı konum: veritabanına yazılmaz (acil durum uyarısı hariç). Yalnızca son konumun, sen bitirene, gruptan ayrılana ya da etkinlik kapanana kadar sunucunun belleğinde durur; gruptakiler 2 dakikadan eski konumu görmez, konum bağlantını açan kişi ise son konumunu saatiyle birlikte görür. Aktiviteyi bitirdiğinde oluşan GPS izi aktivite geçmişine kaydedilir.</li>
+            <li>Acil durum uyarısı: uyarıyı kapattığında, gruptan ayrıldığında ya da hesabını sildiğinde konumuyla birlikte hemen silinir. Kapatmazsan 24 saat sonra kimseye gösterilmez ve silinir. Uyarı verdiğini söyleyen bildirim, konumun olmadan gruptakilerde 90 gün kalabilir.</li>
+            <li>Konum bağlantısı: "Durdur"a bastığında, aktiviteni bitirdiğinde, gruptan ayrıldığında ya da etkinlik kapandığında çalışmaz olur ve silinir. Etkinlik kapandığında acil durum uyarın açıksa, sen uyarıyı kapatana kadar (en çok 24 saat) çalışmaya devam eder.</li>
+            <li>Sipariş kayıtları: hesabını silsen de adın ve e-postan olmadan, sipariş ve iyzico ödeme numarasıyla, işlem tarihinden itibaren 10 yıl saklanır (6563 sayılı Kanun m. 11).</li>
         </ul>
 
-        <h2>6. Çerezler</h2>
+        <h2>6. Verilerin nasıl korunuyor?</h2>
+        <p>Bağlantı şifrelidir (HTTPS). Şifren geri çevrilemez biçimde saklanır. Yönetici hesabı iki adımlı girişle korunur. Şifre denemeleri sınırlanır. Buna rağmen bir veri ihlali olursa Kişisel Verileri Koruma Kurulu'na en geç 72 saat içinde, etkilenen üyelere de makul olan en kısa sürede haber veririz.</p>
+
+        <h2>7. Yaş sınırı</h2>
+        <p>KeepUp 18 yaşından küçüklere açık değildir ve bilerek onların verisini toplamaz. 18 yaşından küçük birinin hesap açtığını öğrenirsek hesabı kapatır ve verilerini sileriz. Böyle bir hesap fark edersen bize yaz.</p>
+
+        <h2>8. Çerezler</h2>
         <p>KeepUp tek bir çerez kullanır: <code>keepup_token</code>. Giriş yaptığını hatırlamak için gereklidir. "Beni hatırla"yı işaretlemezsen tarayıcını kapatınca, işaretlersen 7 gün sonra silinir. Reklam ya da takip çerezi yoktur.</p>
 
-        <h2>7. Hakların</h2>
+        <h2>9. Hakların</h2>
         <p>KVKK'nın 11. maddesine göre şunları isteyebilirsin:</p>
         <ul>
             <li>Verilerinin işlenip işlenmediğini ve işlendiyse bilgisini öğrenmek,</li>
@@ -74,7 +113,10 @@
             <li>Yalnızca otomatik sistemlerle yapılan analiz sonucu aleyhine çıkan bir sonuca itiraz etmek,</li>
             <li>Kanuna aykırı işleme yüzünden zarara uğradıysan zararının giderilmesini istemek.</li>
         </ul>
-        <p>Başvurunu hesabındaki e-posta adresinden <span th:replace="~{fragments/yasal :: alan(${satici.eposta}, 'e-posta')}"></span> adresine gönderebilirsin. En geç 30 gün içinde ücretsiz yanıtlanır. Yanıt seni tatmin etmezse Kişisel Verileri Koruma Kurulu'na şikâyette bulunabilirsin.</p>
+        <p>Başvurunu hesabındaki e-posta adresinden <span th:replace="~{fragments/yasal :: alan(${satici.eposta}, 'e-posta')}"></span> adresine gönderebilir ya da yukarıdaki adrese yazılı olarak iletebilirsin. Adını, ne istediğini ve sana nasıl ulaşacağımızı Türkçe yaz. En geç 30 gün içinde ücretsiz yanıtlanır. Başvurun reddedilir, yanıt yetersiz kalır ya da süresinde gelmezse, yanıtı öğrendiğin günden itibaren 30 gün ve her halde başvurundan itibaren 60 gün içinde Kişisel Verileri Koruma Kurulu'na şikâyette bulunabilirsin.</p>
+
+        <h2>10. Bu metindeki değişiklikler</h2>
+        <p>Metin değişirse yeni hali tarihiyle bu sayfada yayımlanır. Verilerinin yeni bir amaçla işlenmesi gerekirse, işlemeye başlamadan önce seni ayrıca bilgilendiririz.</p>
         <p th:replace="~{fragments/yasal :: surum}"></p>
     </main>
 

@@ -21,6 +21,8 @@ module.exports = {
     },
     android: {
       package: 'com.ramazan.keepup',
+      // Telefon bildirimleri için Firebase dosyası (bkz. BENIOKU.md); yoksa uygulama bildirimsiz derlenir
+      ...(process.env.GOOGLE_SERVICES_JSON && { googleServicesFile: process.env.GOOGLE_SERVICES_JSON }),
       adaptiveIcon: {
         backgroundColor: '#059669',
         foregroundImage: './assets/images/android-icon-foreground.png',
@@ -37,6 +39,7 @@ module.exports = {
       'expo-image',
       'expo-sharing',
       'expo-web-browser',
+      ['expo-notifications', { icon: './assets/images/android-icon-monochrome.png', color: '#059669', defaultChannel: 'etkinlik' }],
       [
         'expo-image-picker',
         {

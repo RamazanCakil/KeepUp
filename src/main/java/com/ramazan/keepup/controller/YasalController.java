@@ -20,6 +20,11 @@ public class YasalController {
         return sayfa("gizlilik", model);
     }
 
+    @GetMapping("/kullanim-kosullari")
+    public String kullanimKosullari(Model model) {
+        return sayfa("kullanim-kosullari", model);
+    }
+
     @GetMapping("/mesafeli-satis")
     public String mesafeliSatis(Model model) {
         return sayfa("mesafeli-satis", model);

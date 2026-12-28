@@ -56,6 +56,18 @@ export async function konumIzle(yeniKonum: Dinleyici): Promise<() => void> {
   return () => abonelik.remove();
 }
 
+/** Acil durum için kesin konum; 10 saniyede bulunamazsa telefonun son 2 dakikada bildiği konum, o da yoksa null. */
+export async function konumuOku(): Promise<[number, number] | null> {
+  try {
+    if (!(await konumIzniIste())) return null;
+    const k = await Promise.race([
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).catch(() => null),
+      new Promise<null>((coz) => setTimeout(() => coz(null), 10_000)),
+    ]) ?? await Location.getLastKnownPositionAsync({ maxAge: 120_000 });
+    return k && [k.coords.latitude, k.coords.longitude];
+  } catch { return null; }
+}
+
 /** Haritayı ortalamak için tek seferlik konum; alınamazsa null. */
 export async function suankiKonum(): Promise<[number, number] | null> {
   try {

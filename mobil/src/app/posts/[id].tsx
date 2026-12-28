@@ -7,16 +7,17 @@ import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tamAdres } from '@/api/adres';
 import { api, hataMetni } from '@/api/istemci';
-import type { ApiYaniti, Post, Yorum } from '@/api/tipler';
+import type { ApiYaniti, Gorunurluk, Post, Yorum } from '@/api/tipler';
 import { useBildirim } from '@/bilesenler/Bildirim';
 import { Ekran } from '@/bilesenler/Ekran';
 import { GonderiEylemleri } from '@/bilesenler/GonderiEylemleri';
 import { IcerikMenusu } from '@/bilesenler/IcerikMenusu';
 import { RotaHaritasi } from '@/bilesenler/RotaHaritasi';
-import { Avatar, Banner, Bilgi, Buton, Etiket, Kart, PremiumRozet, profileGit, Yazi, Yukleniyor } from '@/bilesenler/temel';
+import { Avatar, Banner, Bilgi, Buton, Etiket, Kart, PremiumRozet, profileGit, Secenekler, Yazi, Yukleniyor } from '@/bilesenler/temel';
 import { gunAy, km, saat, uzunTarih } from '@/ortak/bicim';
 import { onayla } from '@/ortak/diyalog';
 import { useVeri } from '@/ortak/kancalar';
+import { GORUNURLUKLER, gorunurlukEtiketi } from '@/ortak/gorunurluk';
 import { turMetni } from '@/ortak/tur';
 import { useOturum } from '@/oturum/Oturum';
 import { renk, yaziTipi } from '@/tema';
@@ -51,6 +52,10 @@ export default function GonderiDetay() {
     try { await api(`/api/comments/${y.id}`, { method: 'DELETE' }); await yorumlar.oku(); }
     catch (e) { bildir(hataMetni(e), 'hata'); }
   };
+  const gorunurlukDegistir = async (gorunurluk: Gorunurluk) => {
+    try { bildir((await api<ApiYaniti<null>>(`/api/posts/${id}/visibility`, { method: 'PUT', body: { gorunurluk } })).mesaj ?? 'Değişti.'); await gonderi.oku(); }
+    catch (e) { bildir(hataMetni(e), 'hata'); }
+  };
   const gonderiSil = async () => {
     if (!(await onayla('Bu gönderi silinsin mi?', 'Aktiviten geçmişinde kalmaya devam eder.', 'Sil', true))) return;
     try { await api(`/api/posts/${id}`, { method: 'DELETE' }); router.back(); }
@@ -79,12 +84,13 @@ export default function GonderiDetay() {
               <Avatar url={post.kullaniciAvatarUrl} premium={post.kullaniciPremiumMu} />
               <View style={{ flex: 1 }}>
                 <Yazi kalinlik="kalin" boyut={15}>{post.kullaniciAdSoyad}<PremiumRozet goster={post.kullaniciPremiumMu} /></Yazi>
-                <Yazi boyut={12} renkli={renk.soluk}>{post.kullaniciEtiket} • {uzunTarih(post.olusturulmaZamani)} {saat(post.olusturulmaZamani)}</Yazi>
+                <Yazi boyut={12} renkli={renk.soluk}>{post.kullaniciEtiket} • {uzunTarih(post.olusturulmaZamani)} {saat(post.olusturulmaZamani)}{!benimMi && gorunurlukEtiketi(post.gorunurluk) ? ` • ${gorunurlukEtiketi(post.gorunurluk)}` : ''}</Yazi>
               </View>
             </Pressable>
             {benimMi && <Buton kucuk tur="metinTehlike" yazi="Sil" ikon="trash-2" onPress={gonderiSil} />}
             <IcerikMenusu tur="GONDERI" hedefId={post.id} kullaniciId={post.kullaniciId} ad={post.kullaniciAdSoyad} />
           </View>
+          {benimMi && <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}><Secenekler etiket="Kimler görebilir?" secenekler={GORUNURLUKLER} secili={post.gorunurluk} degis={gorunurlukDegistir} /></View>}
           <View style={{ gap: 12, paddingHorizontal: 14 }}>
             {post.galeriGorselleri.map((g, i) => (
               <View key={g}>
@@ -107,11 +113,13 @@ export default function GonderiDetay() {
         {(post.rotaKoordinatlariJson?.length ?? 0) > 4 && (
           <Kart style={{ gap: 12 }}>
             <Yazi kalinlik="kalin" boyut={16}>🗺️ Tamamlanan Rota</Yazi>
-            <RotaHaritasi koordinatlar={post.rotaKoordinatlariJson} />
-            <Yazi boyut={12} renkli={renk.soluk}>🟢 Başlangıç   〰️ Gidilen yol   🏁 Varış</Yazi>
+            <RotaHaritasi koordinatlar={post.rotaKoordinatlariJson} uclariGizli={post.uclariGizli} />
+            <Yazi boyut={12} renkli={renk.soluk}>{post.uclariGizli ? '🔒 Gizlilik için rotanın başlangıç ve bitiş çevresi gösterilmiyor' : '🟢 Başlangıç   〰️ Gidilen yol   🏁 Varış'}</Yazi>
+            {benimMi && <Yazi boyut={12} renkli={renk.soluk}>Tam rotayı yalnızca sen görürsün. Başkalarına başlangıç ve bitiş çevresi gösterilmez.</Yazi>}
           </Kart>
         )}
 
+        {!ben && post.katilimciSayisi > 0 && <Yazi boyut={13} renkli={renk.soluk} style={{ textAlign: 'center' }}>{post.katilimciSayisi} kişiyle birlikte tamamlandı. Kimler olduğunu görmek için giriş yap.</Yazi>}
         {post.katilimcilar.length > 0 && (
           <Kart style={{ gap: 12 }}>
             <Yazi kalinlik="kalin" boyut={16}>👥 Birlikte Tamamlayanlar ({post.katilimcilar.length} kişi)</Yazi>

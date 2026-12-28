@@ -17,7 +17,7 @@
         <p>Şikâyetlerini de yukarıdaki e-posta adresine ve telefona iletebilirsin.</p>
 
         <h3>2. Hizmetin özellikleri</h3>
-        <p>KeepUp Premium, KeepUp hesabına <span th:text="${sureGun}">30</span> gün boyunca şu özellikleri ekleyen dijital bir üyeliktir: Premium rozeti ve altın çerçeve, profil temaları, gelişmiş istatistikler ve kayıtlı rotaları GPX dosyası olarak indirme. Güncel bir internet tarayıcısı ve internet bağlantısı yeterlidir.</p>
+        <p>KeepUp Premium, KeepUp hesabına <span th:text="${sureGun}">30</span> gün boyunca şu özellikleri ekleyen dijital bir üyeliktir: Premium rozeti ve altın çerçeve, profil temaları, gelişmiş istatistikler ve kayıtlı rotaları GPX dosyası olarak indirme. Güncel bir internet tarayıcısı ya da KeepUp mobil uygulaması ve internet bağlantısı yeterlidir. Hizmet yalnızca 18 yaşını doldurmuş üyelere satılır. GPX dosyaları kopya korumalı değildir.</p>
 
         <h3>3. Fiyat ve ödeme</h3>
         <p>Tüm vergiler dahil toplam fiyat: <strong th:text="${#numbers.formatDecimal(fiyat, 1, 'POINT', 2, 'COMMA') + ' TL'}">1,00 TL</strong>. Teslimat ücreti veya başka bir ek ücret yoktur. Ödeme, banka veya kredi kartıyla tek çekim olarak iyzico üzerinden alınır.</p>
@@ -32,7 +32,7 @@
         <p>Satın aldığın günden itibaren <strong>14 gün</strong> içinde, neden göstermeden ve ceza ödemeden cayabilirsin. Premium özelliklerini kullanmış olman bu hakkı ortadan kaldırmaz. Caymak için bu süre içinde satıcının e-posta adresine açık bir bildirim göndermen yeterlidir. İstersen <a th:href="@{/iade}">İade ve Cayma</a> sayfasındaki örnek formu kullanabilirsin. Ödediğin tutarın tamamı, bildirimin ulaştıktan sonra en geç 14 gün içinde ödeme yaptığın karta iade edilir. İade için senden masraf alınmaz.</p>
 
         <h3>7. Uyuşmazlık çözümü</h3>
-        <p>Şikâyet ve itirazlarını, kanundaki parasal sınırlara göre Tüketici Hakem Heyeti'ne ya da Tüketici Mahkemesi'ne iletebilirsin. Tüketici Mahkemesi'ne başvurmadan önce, 6502 sayılı Kanun'un 73/A maddesi uyarınca dava açılmadan önce arabulucuya başvurulması şarttır.</p>
+        <p>Şikâyet ve itirazlarını, kanundaki parasal sınırlara göre Tüketici Hakem Heyeti'ne ya da Tüketici Mahkemesi'ne iletebilirsin. Parasal sınırın altındaki uyuşmazlıklarda hakem heyetine başvurmak zorunludur. Sınırın üzerindekilerde, dava açmadan önce arabulucuya başvurmak gerekir (6502 sayılı Kanun m. 73/A). Oturduğun yerdeki heyete ve mahkemeye başvurabilirsin.</p>
 
         <h2 id="sozlesme">Mesafeli Satış Sözleşmesi</h2>
 
@@ -55,14 +55,17 @@
         <h3>Madde 6. Ayıplı hizmet</h3>
         <p>Hizmet sözleşmede belirtildiği gibi sunulmazsa Alıcı, 6502 sayılı Kanun'un ayıplı hizmete ilişkin haklarını (hizmetin yeniden görülmesi, bedelden indirim, sözleşmeden dönme gibi) kullanabilir.</p>
 
-        <h3>Madde 7. Kişisel veriler</h3>
+        <h3>Madde 7. Hesabın ya da hizmetin kapanması</h3>
+        <p>Satıcı hesabı askıya alır, kapatır ya da hizmeti sonlandırırsa kullanılmayan günlerin ücretini Alıcı'nın kartına iade eder. Cayma süresi içindeyse bedelin tamamı iade edilir. Kullanılmayan günlerin ücreti, bedelin <span th:text="${sureGun}">30</span> güne bölünüp kalan gün sayısıyla çarpılmasıyla bulunur.</p>
+
+        <h3>Madde 8. Kişisel veriler</h3>
         <p>Kişisel verilerin nasıl işlendiği <a th:href="@{/gizlilik}">Gizlilik ve Aydınlatma Metni</a>'nde açıklanır.</p>
 
-        <h3>Madde 8. Uyuşmazlıklar</h3>
+        <h3>Madde 9. Uyuşmazlıklar</h3>
         <p>Ön Bilgilendirme Formu'nun 7. bölümü uygulanır.</p>
 
-        <h3>Madde 9. Yürürlük</h3>
-        <p>Alıcı ödeme adımında bu metinleri okuyup onayladığını işaretler. Sözleşme, siparişin onaylanıp ödemenin alınmasıyla kurulur. Onay zamanı ve metnin sürümü sipariş kaydında saklanır.</p>
+        <h3>Madde 10. Yürürlük ve sözleşmenin saklanması</h3>
+        <p>Alıcı ödeme adımında bu metinleri okuyup onayladığını işaretler. Sözleşme, siparişin onaylanıp ödemenin alınmasıyla kurulur. Onay zamanı ve metnin sürümü sipariş kaydında saklanır. Siparişin onayı, bu bilgilerin ve sözleşmenin bir kopyasıyla birlikte Alıcı'nın e-posta adresine gönderilir.</p>
         <p th:replace="~{fragments/yasal :: surum}"></p>
     </main>
 

@@ -8,6 +8,7 @@ import com.ramazan.keepup.exception.KaynakBulunamadiException;
 import com.ramazan.keepup.model.*;
 import com.ramazan.keepup.repository.KullaniciRepository;
 import com.ramazan.keepup.repository.PremiumOdemeRepository;
+import com.ramazan.keepup.service.EpostaService;
 import com.ramazan.keepup.service.GpxService;
 import com.ramazan.keepup.service.IyzicoService;
 import com.ramazan.keepup.service.PremiumService;
@@ -26,7 +27,9 @@ import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
 
 @SpringBootTest
 class PremiumServiceTests {
@@ -38,6 +41,7 @@ class PremiumServiceTests {
     @Autowired EskiVeriDuzeltici eskiVeriDuzeltici;
     @Autowired PasswordEncoder sifreKodlayici;
     @MockitoBean IyzicoService iyzico;
+    @MockitoBean EpostaService eposta;
 
     @BeforeEach
     void iyzicoAcik() {
@@ -91,6 +95,9 @@ class PremiumServiceTests {
         for (int i = 0; i < isler.length; i++) isler[i] = CompletableFuture.runAsync(() -> premiumService.sonucuIsle(o.getToken()));
         CompletableFuture.allOf(isler).join();
         assertTrue(tazele(k).getPremiumBitis().isBefore(LocalDateTime.now().plusDays(31)));
+        // sipariş onayı da bir kez gider ve sözleşmenin kopyasını taşır
+        verify(eposta, times(1)).gonder(eq(k.getEmail()), any(),
+                argThat(m -> m.contains(o.getSiparisNo()) && m.contains("1,00 TL") && m.contains("14 gün") && !m.contains("null")));
     }
 
     @Test

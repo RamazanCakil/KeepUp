@@ -3,7 +3,8 @@ package com.ramazan.keepup.model;
 public enum EtkinlikDurumu {
     PLANNED("Planlandı"),
     ACTIVE("Şu an aktif"),
-    COMPLETED("Tamamlandı");
+    COMPLETED("Tamamlandı"),
+    CANCELLED("İptal edildi");
 
     private final String gorunenAd;
 

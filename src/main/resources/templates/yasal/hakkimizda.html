@@ -13,6 +13,8 @@
         <h2>İletişim</h2>
         <table th:replace="~{fragments/yasal :: saticiTablosu}"></table>
 
+        <p>Hukuka aykırı bir içeriği bildirmek, kişisel verilerin için başvurmak ya da bir karara itiraz etmek için yukarıdaki e-posta adresine yazabilirsin.</p>
+
         <h2>İşlem rehberi: Premium nasıl satın alınır?</h2>
         <ol>
             <li>Giriş yap ve <a th:href="@{/premium}">Premium</a> sayfasında "Premium'a Geç"e bas.</li>
@@ -20,7 +22,7 @@
             <li>Sipariş özetini kontrol et, sözleşmeyi onayla ve ödeme düğmesine bas.</li>
             <li>Kart bilgini iyzico'nun ödeme sayfasında gir. Ödeme onaylanınca üyeliğin açılır.</li>
         </ol>
-        <p>Siparişinin tarihi ve tutarı Premium sayfasındaki ödeme geçmişinde görünür. Sözleşme metnine her zaman <a th:href="@{/mesafeli-satis}">Mesafeli Satış Sözleşmesi</a> sayfasından ulaşabilirsin. Kişisel verilerin için <a th:href="@{/gizlilik}">gizlilik metnine</a>, vazgeçme ve şikâyet yolları için <a th:href="@{/iade}">iade sayfasına</a> bak.</p>
+        <p>Siparişinin tarihi ve tutarı Premium sayfasındaki ödeme geçmişinde görünür. Sipariş onayı ve sözleşmenin kopyası e-postana gönderilir. Sözleşme metnine her zaman <a th:href="@{/mesafeli-satis}">Mesafeli Satış Sözleşmesi</a> sayfasından ulaşabilirsin. Kişisel verilerin için <a th:href="@{/gizlilik}">gizlilik metnine</a>, vazgeçme ve şikâyet yolları için <a th:href="@{/iade}">iade sayfasına</a> bak.</p>
         <p th:replace="~{fragments/yasal :: surum}"></p>
     </main>
 

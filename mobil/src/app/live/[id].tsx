@@ -1,21 +1,28 @@
 import { Feather } from '@expo/vector-icons';
 import { useKeepAwake } from 'expo-keep-awake';
-import { router, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { api, hataMetni } from '@/api/istemci';
-import type { Aktivite, ApiYaniti, CanliKonum, Etkinlik, EtkinlikDurumYaniti } from '@/api/tipler';
+import { api, ApiHatasi, hataMetni } from '@/api/istemci';
+import type { Acil, Aktivite, ApiYaniti, CanliKonum, Etkinlik, EtkinlikDurumYaniti } from '@/api/tipler';
 import { useBildirim } from '@/bilesenler/Bildirim';
 import { Harita } from '@/bilesenler/Harita';
 import type { HaritaRef } from '@/bilesenler/haritaKuyrugu';
 import { Avatar, Buton, Yazi, Yukleniyor } from '@/bilesenler/temel';
 import { AktiviteTakibi, rotaSimulasyonu, tempoMetni, type KonumOkumasi } from '@/konum/aktiviteTakibi';
+import { AcilPenceresi } from '@/guvenlik/AcilPenceresi';
+import { GuvenlikBandi } from '@/guvenlik/GuvenlikBandi';
+import { acilKonumu } from '@/guvenlik/metinler';
+import { PaylasimPenceresi } from '@/guvenlik/PaylasimPenceresi';
+import { useGuvenlik } from '@/guvenlik/useGuvenlik';
+import { yerelUyariIzni } from '@/guvenlik/yerelUyari';
 import { konumIzle, KonumIzniYok } from '@/konum/konumIzleme';
 import { gunAy, ilkAd, km, saat, sureyiBicimlendir, tarihAyristir } from '@/ortak/bicim';
 import { onayla } from '@/ortak/diyalog';
-import { koordinatlariAyristir, seyrelt } from '@/ortak/harita';
+import { gruptanAyril, useAyrilinca, type AyrilmaSonucu } from '@/ortak/gruptanAyril';
+import { haversineKm, koordinatlariAyristir, seyrelt } from '@/ortak/harita';
 import { useAralik, useVeri } from '@/ortak/kancalar';
 import { useOturum } from '@/oturum/Oturum';
 import { gecis, renk } from '@/tema';
@@ -23,6 +30,7 @@ import { gecis, renk } from '@/tema';
 const SIM_CARPANI = 10;
 const SIM_HIZ_KMSA = { RUNNING: 10, CYCLING: 20, HIKING: 4.5, WALKING: 5 };
 const GONDERIM_ARALIGI_MS = 2500;
+const DURURKEN_GONDERIM_MS = 20_000; // duran kişi haritadan kaybolmasın
 
 export default function CanliAktivite() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -84,14 +92,49 @@ function Canli({ etkinlik, ilkDurum }: { etkinlik: Etkinlik; ilkDurum: EtkinlikD
     }
   });
 
+  // Gruptan ayrılınca konum paylaşımı hemen durur. Ekran, çıkış engeli (usePreventRemove) kalktıktan sonra kapanır.
+  const [ayrildi, setAyrildi] = useState<AyrilmaSonucu | null>(null);
+  const cikildi = (etkinlikSilindi: boolean) => {
+    izlemeyiDurdur();
+    if (!ozet) asamaAyarla('bekliyor');
+    setAyrildi({ etkinlikSilindi });
+  };
+  useAyrilinca(id, (s) => cikildi(s.etkinlikSilindi));
+  useFocusEffect(useCallback(() => { // üstte sohbet açıksa oradan yönlendirilir
+    if (!ayrildi || ozet) return;
+    if (ayrildi.etkinlikSilindi) router.dismissTo('/rotalar');
+    else router.dismissTo({ pathname: '/events/[id]', params: { id: String(id) } });
+  }, [ayrildi]));
+  const ayril = async () => {
+    try { await gruptanAyril(etkinlik, ben?.id, durum); } catch (e) { bildir(hataMetni(e), 'hata'); }
+  };
+
+  // Acil durum uyarıları, yakınla paylaşma ve gruptan uzaklaşma
+  const { guvenlik, guncel: guvenlikRef, iste, paylasimAyarla, arkaPlandaYokla } = useGuvenlik(id, durum, () => asamaRef.current === 'takipte', !!ayrildi);
+  const [pencere, setPencere] = useState<'acil' | 'paylas' | null>(null);
+  const [haritaAcik, setHaritaAcik] = useState(false); // "Haritada Göster" bekleme katmanını kaldırır
+  const konumum = asama === 'takipte' && t.iz.length ? t.iz[t.iz.length - 1] : null;
+  const acilIsaretleri = () => ({
+    tur: 'acil' as const,
+    kisiler: guvenlikRef.current.acilDurumlar.flatMap((a) => { const k = a.benMi ? null : acilKonumu(a); return k ? [{ ad: ilkAd(a.adSoyad), konum: k }] : []; }),
+  });
+  useEffect(() => { harita.current?.komut(acilIsaretleri()); }, [guvenlik]);
+  const gordum = async (a: Acil) => { try { await iste(`/emergency/${a.id}/seen`, 'POST'); } catch (e) { bildir(hataMetni(e), 'hata'); } };
+  const uyarimiKapat = async () => {
+    if (!(await onayla('Uyarı kapatılsın mı?', 'Gruba, uyarını kapattığın bildirilir ve uyarıdaki konumun silinir.', 'Uyarıyı Kapat'))) return;
+    try { await iste('/emergency', 'DELETE'); } catch (e) { bildir(hataMetni(e), 'hata'); }
+  };
+
   // Durum sorgusu saati gelen etkinliği sunucuda başlatır
   useAralik(async () => {
     try {
       const s = await api<EtkinlikDurumYaniti>(`/api/events/${id}/status`);
+      if (!s.katilimciMi) { cikildi(false); return; } // başka bir cihazdan ayrılmış
+      if (s.durum === 'CANCELLED') { router.dismissTo({ pathname: '/events/[id]', params: { id: String(id) } }); return; }
       setDurum(s.durum);
       if (s.bitirdiMi && asamaRef.current === 'bekliyor') asamaAyarla('bitti');
-    } catch { /* tekrar denenecek */ }
-  }, 5000);
+    } catch (e) { if (e instanceof ApiHatasi && e.durum === 404) cikildi(true); /* diğer hatalar: tekrar denenecek */ }
+  }, ayrildi ? null : 5000);
   useAralik(() => ciz((n) => n + 1), 1000);
   useAralik(async () => {
     try {
@@ -137,10 +180,16 @@ function Canli({ etkinlik, ilkDurum }: { etkinlik: Etkinlik; ilkDurum: EtkinlikD
   const konumGeldi = (okuma: KonumOkumasi) => {
     if (asamaRef.current !== 'takipte') return;
     if (!simulasyon.current && okuma.dogruluk != null) setGps(`±${Math.round(okuma.dogruluk)}m`);
-    if (!t.konumAlindi(okuma)) return;
-    harita.current?.komut({ tur: 'ben', konum: [okuma.lat, okuma.lng] });
-    if (t.bitiseUlasildiMi) { bitiseUlasildi.current = true; bitir(); return; }
-    if (Date.now() - sonGonderim.current >= GONDERIM_ARALIGI_MS) {
+    arkaPlandaYokla();
+    const ilerledi = t.konumAlindi(okuma);
+    if (ilerledi) {
+      harita.current?.komut({ tur: 'ben', konum: [okuma.lat, okuma.lng] });
+      if (t.bitiseUlasildiMi) { bitiseUlasildi.current = true; bitir(); return; }
+    } else {
+      const son = t.iz[t.iz.length - 1];
+      if (!son || haversineKm(son, [okuma.lat, okuma.lng]) > 0.01) return; // kötü sinyal ya da sıçrama
+    }
+    if (Date.now() - sonGonderim.current >= (ilerledi ? GONDERIM_ARALIGI_MS : DURURKEN_GONDERIM_MS)) {
       sonGonderim.current = Date.now();
       api(`/api/events/${id}/live-locations`, { method: 'POST', body: { lat: okuma.lat, lng: okuma.lng, rakim: okuma.rakim ?? null, hiz: t.anlikKmSa, mesafeKm: Number(t.mesafeKm.toFixed(2)), ilerlemeYuzdesi: t.ilerlemeYuzdesi } })
         .catch(() => {}); // ağ hatası: sonraki konumda tekrar
@@ -166,7 +215,7 @@ function Canli({ etkinlik, ilkDurum }: { etkinlik: Etkinlik; ilkDurum: EtkinlikD
         const sn = (timestamp - baslangic.current) / 1000;
         if (sn >= 0) konumGeldi({ lat: c.latitude, lng: c.longitude, hizMs: c.speed, rakim: c.altitude, dogruluk: c.accuracy, saniye: sn });
       });
-      if (monteEdili.current && asamaRef.current === 'takipte') durdur.current = birak;
+      if (monteEdili.current && asamaRef.current === 'takipte') { durdur.current = birak; yerelUyariIzni(); }
       else birak();
     } catch (e) {
       baslangic.current = 0;
@@ -192,7 +241,9 @@ function Canli({ etkinlik, ilkDurum }: { etkinlik: Etkinlik; ilkDurum: EtkinlikD
   const sn = saniye();
   const ortalama = sn > 0 ? t.mesafeKm / (sn / 3600) : 0;
   const kalanSn = etkinlik.baslangicZamani ? Math.floor((tarihAyristir(etkinlik.baslangicZamani).getTime() - Date.now()) / 1000) : 0;
-  const katman = ozet || suruyor ? null : asama === 'bitti' ? 'bitirdim' : durum === 'PLANNED' ? 'bekliyor' : durum === 'ACTIVE' ? 'hazir' : 'kapandi';
+  const katman = ozet || suruyor || haritaAcik ? null : asama === 'bitti' ? 'bitirdim' : durum === 'PLANNED' ? 'bekliyor' : durum === 'ACTIVE' ? 'hazir' : 'kapandi';
+  const acilVar = durum === 'ACTIVE' && !guvenlik.acilDurumlar.some((a) => a.benMi);
+  const paylasVar = !!guvenlik.paylasimYolu || (durum === 'ACTIVE' && asama !== 'bitti');
   const kalan = t.kalanKm < 1 ? `${Math.round(t.kalanKm * 1000)} m` : km(t.kalanKm, 2);
 
   return (
@@ -205,10 +256,14 @@ function Canli({ etkinlik, ilkDurum }: { etkinlik: Etkinlik; ilkDurum: EtkinlikD
         <Buton kucuk tur="canli" yazi={asama === 'kaydedilemedi' ? 'Tekrar kaydet' : 'Bitir 🏁'} onPress={bitisiOnayla} pasif={asama !== 'takipte' && asama !== 'kaydedilemedi'} bekliyor={asama === 'kaydediliyor'} />
       </View>
 
+      <GuvenlikBandi guvenlik={guvenlik} konumum={konumum} gordum={gordum} uyarimiKapat={uyarimiKapat}
+        goster={(k) => { setHaritaAcik(true); harita.current?.komut({ tur: 'merkez', konum: k, yakinlik: 16 }); }} />
+
       <View style={{ flex: 1 }}>
         <Harita ref={harita} ilkKomutlar={() => [
           { tur: 'rota', noktalar: rota, kesikli: true, sigdir: true },
           ...(t.iz.length ? [{ tur: 'ben' as const, konum: t.iz[t.iz.length - 1], iz: t.iz }] : []),
+          acilIsaretleri(),
         ]} />
         <Pressable onPress={() => router.push({ pathname: '/chat/[id]', params: { id: String(id) } })} accessibilityRole="button" accessibilityLabel="Grup sohbeti" style={s.sohbet}><Yazi boyut={22}>💬</Yazi></Pressable>
         <View style={s.ilerleme} accessible accessibilityLabel={`Yüzde ${t.ilerlemeYuzdesi} tamamlandı, bitişe ${kalan}`}>
@@ -230,7 +285,7 @@ function Canli({ etkinlik, ilkDurum }: { etkinlik: Etkinlik; ilkDurum: EtkinlikD
               {katman === 'hazir' && (
                 <>
                   <Baslik ikon="🚀">Aktivite başladı!</Baslik>
-                  <Metin>Takibi başlattığında konumun gruptaki herkese canlı olarak görünür; mesafe, hız ve süren hesaplanır.</Metin>
+                  <Metin>Takibi başlattığında konumun gruptaki herkese canlı olarak görünür; mesafe, hız ve süren hesaplanır. Gruptan uzaklaşırsan sana ve gruba haber verilir.</Metin>
                   <Buton yazi="📍 GPS ile Takibi Başlat" onPress={() => baslat(false)} style={{ alignSelf: 'stretch' }} />
                   {ilkDurum.simulasyonAcik && <Buton tur="saydam" yazi="🧪 Test: Rota üzerinde simülasyon (10× hızlı)" onPress={() => baslat(true)} style={{ alignSelf: 'stretch' }} />}
                   <Metin>Bitiş noktasına ulaştığında aktivite otomatik tamamlanır ve geçmişine kaydedilir.</Metin>
@@ -250,6 +305,12 @@ function Canli({ etkinlik, ilkDurum }: { etkinlik: Etkinlik; ilkDurum: EtkinlikD
         <View style={s.satir}>
           <Olcu ad="TEMPO /KM" deger={tempoMetni(sn, t.mesafeKm)} renkli="#fbbf24" /><Olcu ad="MAKS KM/SA" deger={t.maksKmSa.toFixed(1)} renkli="#fb7185" /><Olcu ad="YÜKSELTİ M" deger={String(Math.round(t.yukseklikKazanci))} renkli="#a5b4fc" /><Olcu ad="GPS" deger={gps} renkli="#67e8f9" />
         </View>
+        {(acilVar || paylasVar) && (
+          <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 12 }}>
+            {acilVar && <Buton tur="tehlike" yazi="🆘 Acil Durum" onPress={() => setPencere('acil')} style={{ flex: 1 }} />}
+            {paylasVar && <Buton tur="saydam" yazi={guvenlik.paylasimYolu ? '📡 Paylaşılıyor' : '📡 Yakınımla Paylaş'} onPress={() => setPencere('paylas')} style={[{ flex: 1 }, !!guvenlik.paylasimYolu && { backgroundColor: '#0369a1' }]} />}
+          </View>
+        )}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 12 }}>
           {etkinlik.katilimcilar.map((k, i) => {
             const benMi = k.kullaniciId === ben?.id;
@@ -262,7 +323,15 @@ function Canli({ etkinlik, ilkDurum }: { etkinlik: Etkinlik; ilkDurum: EtkinlikD
             );
           })}
         </ScrollView>
+        <Buton kucuk tur="metinTehlike" yazi="Gruptan Ayrıl" onPress={ayril} pasif={asama === 'kaydediliyor' || !!ayrildi} style={{ alignSelf: 'center' }} />
       </View>
+
+      {pencere === 'acil' && (
+        <AcilPenceresi kapat={() => setPencere(null)} konum={konumum} gorebilecekler={guvenlik.uyariGorebilecekler} paylasimAcik={!!guvenlik.paylasimYolu}
+          gonder={(k) => iste('/emergency', 'POST', k ? { lat: k[0], lng: k[1] } : {})}
+          gonderildi={() => { setPencere(null); bildir('Uyarın gruba gönderildi.'); }} />
+      )}
+      {pencere === 'paylas' && <PaylasimPenceresi etkinlikId={id} yol={guvenlik.paylasimYolu} ayarla={paylasimAyarla} kapat={() => setPencere(null)} />}
 
       <Modal visible={!!ozet} transparent animationType="fade" onRequestClose={gecmiseGit}>
         {ozet && (

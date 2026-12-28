@@ -1,13 +1,18 @@
 package com.ramazan.keepup.service;
 
+import com.ramazan.keepup.data_transfer.EtkinlikYaniti;
 import com.ramazan.keepup.data_transfer.EtkinlikOlusturmaIstegi;
 import com.ramazan.keepup.exception.HataliIstekException;
 import com.ramazan.keepup.exception.ErisimEngellendiException;
 import com.ramazan.keepup.exception.KaynakBulunamadiException;
 import com.ramazan.keepup.model.*;
+import com.ramazan.keepup.repository.AcilDurumRepository;
 import com.ramazan.keepup.repository.AktiviteRepository;
 import com.ramazan.keepup.repository.ChatMesajiRepository;
 import com.ramazan.keepup.repository.GrupEtkinligiRepository;
+import com.ramazan.keepup.repository.KonumPaylasimiRepository;
+import com.ramazan.keepup.repository.KullaniciRepository;
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
@@ -16,10 +21,14 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -31,19 +40,28 @@ public class GrupEtkinligiService {
 
     /** Başladıktan bu kadar saat sonra etkinlik otomatik olarak tamamlanmış sayılır. */
     public static final int OTOMATIK_TAMAMLAMA_SAATI = 12;
+    private static final DateTimeFormatter TARIH = DateTimeFormatter.ofPattern("d MMMM yyyy HH:mm", Locale.forLanguageTag("tr"));
 
     private final GrupEtkinligiRepository grupEtkinligiRepository;
     private final RotaService rotaService;
     private final ChatService chatService;
     private final AktiviteRepository aktiviteRepository;
     private final ChatMesajiRepository chatMesajiRepository;
+    private final KullaniciRepository kullaniciRepository;
     private final EngellemeService engellemeService;
+    private final CanliKonumService canliKonumService;
+    private final KonumGizliligi konumGizliligi;
     private final SimpMessagingTemplate mesajSablonu;
+    private final BildirimService bildirimService;
+    private final EntityManager entityManager;
+    private final AcilDurumRepository acilDurumRepository;
+    private final KonumPaylasimiRepository konumPaylasimiRepository;
 
-    /** Yaklaşan/aktif etkinlikler önce, tamamlananlar en sonda. */
+    /** Yaklaşan/aktif etkinlikler önce, tamamlananlar en sonda. İptal edilenler listelenmez, katılanlar sohbetinde ve profilinde görür. */
     public List<GrupEtkinligi> getTumEtkinlikler(AktiviteTuru tur, Kullanici bakan) {
         Set<Long> gizliler = engellemeService.gizliIdler(bakan);
         return grupEtkinligiRepository.findAllByOrderByEtkinlikTarihiAscEtkinlikSaatiAsc().stream()
+                .filter(e -> e.getDurum() != EtkinlikDurumu.CANCELLED)
                 .filter(e -> tur == null || e.getAktiviteTuru() == tur)
                 .filter(e -> gorunurMu(e, bakan, gizliler))
                 .sorted(Comparator.comparing((GrupEtkinligi e) -> e.getDurum() == EtkinlikDurumu.COMPLETED))
@@ -55,8 +73,12 @@ public class GrupEtkinligiService {
         return grupEtkinligiRepository.findByKatilimciKullaniciId(kullanici.getId());
     }
 
-    /** Birinin profilindeki etkinlikler; bakan kişiyle arasında engel olanların düzenledikleri çıkarılır. */
+    /**
+     * Birinin profilindeki etkinlikler; bakan kişiyle arasında engel olanların düzenledikleri çıkarılır.
+     * Kimin nereye katılacağını yalnızca üyeler görür: giriş yapmayana liste boş döner.
+     */
     public List<GrupEtkinligi> getKullaniciEtkinlikleri(Kullanici kullanici, Kullanici bakan) {
+        if (bakan == null) return List.of();
         Set<Long> gizliler = engellemeService.gizliIdler(bakan);
         return getKullaniciEtkinlikleri(kullanici).stream().filter(e -> gorunurMu(e, bakan, gizliler)).toList();
     }
@@ -74,6 +96,53 @@ public class GrupEtkinligiService {
         return etkinlik;
     }
 
+    public List<EtkinlikYaniti> yanitlaraDonustur(List<GrupEtkinligi> etkinlikler, Kullanici bakan) {
+        return etkinlikler.stream().map(e -> yanitaDonustur(e, bakan)).toList();
+    }
+
+    /** Etkinliği, bakan kişinin görebileceği bilgilerle hazırlar. Etkinlik dışarıya yalnızca bu yolla verilir. */
+    public EtkinlikYaniti yanitaDonustur(GrupEtkinligi e, Kullanici bakan) {
+        boolean uye = bakan != null, organizatorMu = e.organizatorMu(bakan), katilimciMi = e.katilimciMi(bakan);
+        boolean tamGorur = katilimciMi || organizatorMu;
+        Rota r = e.getRota();
+        return EtkinlikYaniti.builder()
+                .id(e.getId())
+                .rota(EtkinlikYaniti.RotaOzeti.builder()
+                        .id(r.getId())
+                        .baslik(tamGorur ? r.getBaslik() : e.getBaslik())
+                        .aciklama(tamGorur ? r.getAciklama() : null)
+                        .aktiviteTuru(r.getAktiviteTuru())
+                        .mesafeKm(r.getMesafeKm())
+                        .tahminiDakika(r.getTahminiDakika())
+                        .yukseklikKazanci(r.getYukseklikKazanci())
+                        .zorluk(r.getZorluk())
+                        .baslangicKonumAdi(tamGorur ? r.getBaslangicKonumAdi() : null)
+                        .bitisKonumAdi(tamGorur ? r.getBitisKonumAdi() : null)
+                        .rotaKoordinatlariJson(tamGorur ? r.getRotaKoordinatlariJson() : konumGizliligi.kirp(r.getRotaKoordinatlariJson()))
+                        .uclariGizli(!tamGorur)
+                        .build())
+                .baslik(e.getBaslik())
+                .etkinlikTarihi(e.getEtkinlikTarihi())
+                .etkinlikSaati(e.getEtkinlikSaati())
+                .baslangicZamani(e.getBaslangicZamani())
+                .bulusmaNoktasi(uye ? e.getBulusmaNoktasi() : null)
+                .uzunAciklama(uye ? e.getUzunAciklama() : null)
+                .aktiviteTuru(e.getAktiviteTuru())
+                .zorluk(e.getZorluk())
+                .durum(e.getDurum())
+                .organizator(e.getOrganizator())
+                .organizatorAdSoyad(e.getOrganizatorAdSoyad())
+                .organizatorEtiket(e.getOrganizatorEtiket())
+                .organizatorAvatarUrl(e.getOrganizatorAvatarUrl())
+                .katilimcilar(uye ? List.copyOf(e.getKatilimcilar()) : List.of())
+                .katilimciSayisi(e.getKatilimciSayisi())
+                .olusturulmaZamani(e.getOlusturulmaZamani())
+                .girisGerekli(!uye)
+                .katilimciMi(katilimciMi)
+                .organizatorMu(organizatorMu)
+                .build();
+    }
+
     public GrupEtkinligi getEtkinlikById(Long id) {
         return grupEtkinligiRepository.findById(id)
                 .orElseThrow(() -> new KaynakBulunamadiException("Paylaşılan rota bulunamadı: " + id));
@@ -88,9 +157,8 @@ public class GrupEtkinligiService {
 
         LocalDate tarih = istek.getEtkinlikTarihi() != null ? istek.getEtkinlikTarihi() : LocalDate.now().plusDays(1);
         LocalTime zaman = istek.getEtkinlikSaati() != null ? istek.getEtkinlikSaati() : LocalTime.of(9, 0);
-        if (LocalDateTime.of(tarih, zaman).isBefore(LocalDateTime.now().minusMinutes(5))) {
-            throw new HataliIstekException("Etkinlik tarihi/saati geçmişte olamaz.");
-        }
+        gecmisteOlmasin(LocalDateTime.of(tarih, zaman));
+        uzunluklariKontrolEt(istek);
 
         List<AktiviteKatilimcisi> katilimcilar = new ArrayList<>();
         katilimcilar.add(AktiviteKatilimcisi.of(organizator)); // Organizatör ilk katılımcıdır
@@ -117,29 +185,74 @@ public class GrupEtkinligiService {
 
     @Transactional
     public GrupEtkinligi etkinligeKatil(Long etkinlikId, Kullanici kullanici) {
+        kilitle(etkinlikId);
         GrupEtkinligi etkinlik = getGorunurEtkinlik(etkinlikId, kullanici);
-        if (etkinlik.getDurum() == EtkinlikDurumu.COMPLETED) {
-            throw new HataliIstekException("Bu etkinlik tamamlandı, artık katılım alınmıyor.");
+        if (etkinlik.kapandiMi()) {
+            throw new HataliIstekException("Bu etkinlik " + (etkinlik.getDurum() == EtkinlikDurumu.CANCELLED ? "iptal edildi" : "tamamlandı") + ", artık katılım alınmıyor.");
         }
         if (!etkinlik.katilimciMi(kullanici)) {
             etkinlik.getKatilimcilar().add(AktiviteKatilimcisi.of(kullanici));
             grupEtkinligiRepository.save(etkinlik);
             chatService.sistemMesajiGonder(etkinlik, katildiMetni(kullanici.getAdSoyad()));
+            bildirimService.katildi(etkinlikId, kullanici.getId());
         }
         return etkinlik;
     }
 
+    /**
+     * Gruptan ayrılma; etkinlik başlamadan, sürerken ve bittikten sonra yapılabilir. Kaydedilmiş aktivite geçmişte kalır.
+     * Bitmemiş etkinliğin düzenleyeni ayrılırsa düzenleyicilik sıradaki katılımcıya geçer.
+     *
+     * @return grupta kimse kalmadığı için etkinlik sohbetiyle birlikte silindiyse true
+     */
     @Transactional
-    public GrupEtkinligi etkinliktenAyril(Long etkinlikId, Kullanici kullanici) {
-        GrupEtkinligi etkinlik = getEtkinlikById(etkinlikId);
-        if (etkinlik.organizatorMu(kullanici)) {
-            throw new HataliIstekException("Organizatör kendi etkinliğinden ayrılamaz.");
+    public boolean etkinliktenAyril(Long etkinlikId, Kullanici kullanici) {
+        GrupEtkinligi etkinlik = kilitle(etkinlikId);
+        if (!etkinlik.katilimciCikar(kullanici)) return false;
+        canliKonumService.kullaniciKonumunuKaldir(etkinlikId, kullanici.getId());
+        // Konumunu gösteren her şey de biter: yakınına verdiği bağlantı ve açık acil durum uyarısı
+        konumPaylasimiRepository.durdur(etkinlikId, kullanici.getId());
+        if (acilDurumRepository.kapat(etkinlikId, kullanici.getId()) > 0) bildirimService.acilDurumBitti(etkinlikId, kullanici.getId());
+
+        Optional<Kullanici> siradaki = siradakiKatilimci(etkinlik);
+        if (siradaki.isEmpty()) {
+            sohbetiyleSil(etkinlikId);
+            return true;
         }
-        if (etkinlik.katilimciCikar(kullanici)) {
-            grupEtkinligiRepository.save(etkinlik);
-            chatService.sistemMesajiGonder(etkinlik, ayrildiMetni(kullanici.getAdSoyad()));
+        boolean devredilecek = etkinlik.organizatorMu(kullanici) && !etkinlik.kapandiMi();
+        if (devredilecek) etkinlik.organizatoruDegistir(siradaki.get());
+        grupEtkinligiRepository.save(etkinlik);
+        chatService.sistemMesajiGonder(etkinlik, ayrildiMetni(kullanici.getAdSoyad()));
+        if (devredilecek) {
+            chatService.sistemMesajiGonder(etkinlik, devredildiMetni(siradaki.get().getAdSoyad()));
+            bildirimService.organizatorOldu(etkinlikId, siradaki.get().getId());
         }
+        return false;
+    }
+
+    /** Satırı kilitler ve son halini okur: aynı istekte daha önce okunan hali bu arada eskimiş olabilir. */
+    private GrupEtkinligi kilitle(Long etkinlikId) {
+        GrupEtkinligi etkinlik = grupEtkinligiRepository.kilitleyerekBul(etkinlikId)
+                .orElseThrow(() -> new KaynakBulunamadiException("Paylaşılan rota bulunamadı: " + etkinlikId));
+        entityManager.refresh(etkinlik);
         return etkinlik;
+    }
+
+    /** Listedeki ilk üye; askıdaki hesaplar yalnızca başka kimse yoksa seçilir. */
+    private Optional<Kullanici> siradakiKatilimci(GrupEtkinligi etkinlik) {
+        return etkinlik.getKatilimcilar().stream()
+                .map(AktiviteKatilimcisi::getKullaniciId).filter(Objects::nonNull)
+                .flatMap(id -> kullaniciRepository.findById(id).stream())
+                .filter(k -> k.getSilinmeZamani() == null)
+                .min(Comparator.comparing(k -> k.getAskiyaAlinmaZamani() != null)); // eşitlikte ilk sıradaki
+    }
+
+    private void sohbetiyleSil(Long etkinlikId) {
+        List<Long> id = List.of(etkinlikId);
+        chatMesajiRepository.etkinliklerleSil(id);
+        aktiviteRepository.etkinlikBaginiKopar(id);
+        grupEtkinligiRepository.deleteAllById(id);
+        canliKonumService.etkinligiKaldir(etkinlikId);
     }
 
     /** Yönetici, şikayet edilen etkinliği sohbetiyle birlikte siler. */
@@ -149,78 +262,150 @@ public class GrupEtkinligiService {
         if (etkinlik.getDurum() == EtkinlikDurumu.ACTIVE) {
             throw new HataliIstekException("Bu etkinlik şu an sürüyor, bitince kaldırabilirsin. Acilse düzenleyenin hesabını askıya al.");
         }
-        List<Long> id = List.of(etkinlik.getId());
-        chatMesajiRepository.etkinliklerleSil(id);
-        aktiviteRepository.etkinlikBaginiKopar(id);
-        grupEtkinligiRepository.deleteAllById(id);
+        bildirimService.kaldirilacak(etkinlik, null);
+        sohbetiyleSil(etkinlik.getId());
+    }
+
+    /**
+     * Organizatör, başlamamış etkinliğin bilgilerini değiştirir. Rota değiştirilemez: katılanlar o rotaya göre karar verdi.
+     * Değişiklik sohbete yazılır ve katılımcılara bildirilir.
+     */
+    @Transactional
+    public GrupEtkinligi etkinligiDuzenle(Long etkinlikId, EtkinlikOlusturmaIstegi istek, Kullanici kullanici) {
+        GrupEtkinligi e = organizatorunPlanlanani(etkinlikId, kullanici, "düzenleyebilir", "düzenlenemez");
+        if (!bosDegil(istek.getBaslik()) || !bosDegil(istek.getBulusmaNoktasi()) || istek.getEtkinlikTarihi() == null || istek.getEtkinlikSaati() == null) {
+            throw new HataliIstekException("Başlık, tarih, saat ve buluşma noktası gerekli.");
+        }
+        uzunluklariKontrolEt(istek);
+        LocalDateTime yeniZaman = LocalDateTime.of(istek.getEtkinlikTarihi(), istek.getEtkinlikSaati());
+        boolean zamanDegisti = !yeniZaman.equals(e.getBaslangicZamani());
+        if (zamanDegisti) gecmisteOlmasin(yeniZaman);
+        String baslik = istek.getBaslik().trim(), yer = istek.getBulusmaNoktasi().trim();
+        String aciklama = bosDegil(istek.getUzunAciklama()) ? istek.getUzunAciklama().trim() : null;
+        AktiviteTuru tur = istek.getAktiviteTuru() != null ? istek.getAktiviteTuru() : e.getAktiviteTuru();
+        String zorluk = bosDegil(istek.getZorluk()) ? istek.getZorluk() : e.getZorluk();
+
+        List<String> degisenler = new ArrayList<>();
+        if (zamanDegisti) degisenler.add("Yeni zaman: " + yeniZaman.format(TARIH) + ".");
+        if (!yer.equals(e.getBulusmaNoktasi())) degisenler.add("Yeni buluşma yeri: " + yer + ".");
+        List<String> digerleri = new ArrayList<>();
+        if (!baslik.equals(e.getBaslik())) digerleri.add("başlık");
+        if (!Objects.equals(aciklama, bosDegil(e.getUzunAciklama()) ? e.getUzunAciklama().trim() : null)) digerleri.add("açıklama");
+        if (tur != e.getAktiviteTuru()) digerleri.add("aktivite türü");
+        if (!zorluk.equals(e.getZorluk())) digerleri.add("zorluk");
+        if (!digerleri.isEmpty()) degisenler.add("Güncellenen: " + String.join(", ", digerleri) + ".");
+        if (degisenler.isEmpty()) return e;
+
+        e.setBaslik(baslik);
+        e.setEtkinlikTarihi(istek.getEtkinlikTarihi());
+        e.setEtkinlikSaati(istek.getEtkinlikSaati());
+        e.setBulusmaNoktasi(yer);
+        e.setUzunAciklama(aciklama);
+        e.setAktiviteTuru(tur);
+        e.setZorluk(zorluk);
+        grupEtkinligiRepository.save(e);
+        String ozet = String.join(" ", degisenler);
+        chatService.sistemMesajiGonder(e, "✏️ Etkinlik değişti. " + ozet);
+        bildirimService.degisti(etkinlikId, kullanici.getId(), ozet);
+        return e;
+    }
+
+    /** Organizatör, başlamamış etkinliği iptal eder. Etkinlik ve sohbeti silinmez, katılımcılar konuşmaya devam edebilir. */
+    @Transactional
+    public GrupEtkinligi etkinligiIptalEt(Long etkinlikId, Kullanici kullanici) {
+        GrupEtkinligi e = organizatorunPlanlanani(etkinlikId, kullanici, "iptal edebilir", "iptal edilemez");
+        e.iptalEt();
+        grupEtkinligiRepository.save(e);
+        chatService.sistemMesajiGonder(e, "❌ Organizatör etkinliği iptal etti.");
+        durumuBildir(e);
+        bildirimService.iptalEdildi(etkinlikId, kullanici.getId());
+        return e;
+    }
+
+    /** Düzenleme formu açılırken: yalnızca organizatör, etkinlik başlamadıysa */
+    @Transactional
+    public GrupEtkinligi getDuzenlenebilirEtkinlik(Long etkinlikId, Kullanici kullanici) {
+        return organizatorunPlanlanani(etkinlikId, kullanici, "düzenleyebilir", "düzenlenemez");
+    }
+
+    private GrupEtkinligi organizatorunPlanlanani(Long etkinlikId, Kullanici kullanici, String yetki, String engel) {
+        GrupEtkinligi e = kilitle(etkinlikId);
+        if (!e.organizatorMu(kullanici)) throw new ErisimEngellendiException("Etkinliği yalnızca organizatör " + yetki + ".");
+        switch (e.getDurum()) {
+            case ACTIVE -> throw new HataliIstekException("Etkinlik başladı, artık " + engel + ".");
+            case COMPLETED -> throw new HataliIstekException("Etkinlik tamamlandı, artık " + engel + ".");
+            case CANCELLED -> throw new HataliIstekException("Bu etkinlik zaten iptal edildi.");
+            case PLANNED -> { }
+        }
+        return e;
     }
 
     /** Organizatör etkinliği zamanından önce elle başlatabilir. */
     @Transactional
     public GrupEtkinligi etkinligiBaslat(Long etkinlikId, Kullanici kullanici) {
-        GrupEtkinligi etkinlik = getEtkinlikById(etkinlikId);
+        GrupEtkinligi etkinlik = kilitle(etkinlikId);
         if (!etkinlik.organizatorMu(kullanici)) {
             throw new ErisimEngellendiException("Etkinliği yalnızca organizatör başlatabilir.");
         }
-        if (etkinlik.getDurum() == EtkinlikDurumu.COMPLETED) {
-            throw new HataliIstekException("Bu etkinlik zaten tamamlandı.");
+        if (etkinlik.kapandiMi()) {
+            throw new HataliIstekException(etkinlik.getDurum() == EtkinlikDurumu.CANCELLED ? "Bu etkinlik iptal edildi." : "Bu etkinlik zaten tamamlandı.");
         }
-        return aktiflestir(etkinlik);
-    }
-
-    @Transactional
-    public GrupEtkinligi aktiflestir(GrupEtkinligi etkinlik) {
-        if (etkinlik.getDurum() == EtkinlikDurumu.PLANNED) {
-            etkinlik.setDurum(EtkinlikDurumu.ACTIVE);
-            etkinlik.setBaslamaZamani(LocalDateTime.now());
-            grupEtkinligiRepository.save(etkinlik);
-            chatService.sistemMesajiGonder(etkinlik, "🚀 Aktivite başladı! Canlı takip ekranına geçebilirsiniz.");
-            durumuBildir(etkinlik);
-        }
+        if (etkinlik.getDurum() == EtkinlikDurumu.PLANNED) aktiflestir(etkinlik, kullanici.getId());
         return etkinlik;
     }
 
-    @Transactional
-    public GrupEtkinligi tamamla(GrupEtkinligi etkinlik) {
-        if (etkinlik.getDurum() != EtkinlikDurumu.COMPLETED) {
-            etkinlik.setDurum(EtkinlikDurumu.COMPLETED);
-            etkinlik.setTamamlanmaZamani(LocalDateTime.now());
-            grupEtkinligiRepository.save(etkinlik);
-            chatService.sistemMesajiGonder(etkinlik, "🏁 Aktivite tamamlandı! Herkesin aktivitesi geçmişine kaydedildi.");
-            durumuBildir(etkinlik);
-        }
-        return etkinlik;
+    private void aktiflestir(GrupEtkinligi etkinlik, Long baslatanId) {
+        etkinlik.setDurum(EtkinlikDurumu.ACTIVE);
+        etkinlik.setBaslamaZamani(LocalDateTime.now());
+        grupEtkinligiRepository.save(etkinlik);
+        chatService.sistemMesajiGonder(etkinlik, "🚀 Aktivite başladı! Canlı takip ekranına geçebilirsiniz.");
+        durumuBildir(etkinlik);
+        bildirimService.basladi(etkinlik.getId(), baslatanId);
+    }
+
+    private void tamamla(GrupEtkinligi etkinlik) {
+        etkinlik.setDurum(EtkinlikDurumu.COMPLETED);
+        etkinlik.setTamamlanmaZamani(LocalDateTime.now());
+        grupEtkinligiRepository.save(etkinlik);
+        canliKonumService.etkinligiKaldir(etkinlik.getId());
+        chatService.sistemMesajiGonder(etkinlik, "🏁 Aktivite tamamlandı! Herkesin aktivitesi geçmişine kaydedildi.");
+        durumuBildir(etkinlik);
     }
 
     /**
      * Zamana göre durumu günceller: başlangıç saati geldiyse ACTIVE,
      * tüm katılımcılar bitirdiyse veya süre dolduysa COMPLETED.
+     * Saat gelince herkesin ekranı aynı anda sorar; "başladı" haberi bir kez gitsin diye değişiklik kilit altında yapılır.
      */
     @Transactional
     public GrupEtkinligi durumuGuncelle(GrupEtkinligi etkinlik) {
-        LocalDateTime baslangic = etkinlik.getBaslangicZamani();
-        LocalDateTime simdi = LocalDateTime.now();
-        if (baslangic == null) return etkinlik;
-
-        if (etkinlik.getDurum() == EtkinlikDurumu.PLANNED && !baslangic.isAfter(simdi)) {
-            if (baslangic.plusHours(OTOMATIK_TAMAMLAMA_SAATI).isBefore(simdi)) {
-                return tamamla(etkinlik);
-            }
-            aktiflestir(etkinlik);
-        }
-        if (etkinlik.getDurum() == EtkinlikDurumu.ACTIVE) {
-            LocalDateTime taban = etkinlik.getBaslamaZamani() != null ? etkinlik.getBaslamaZamani() : baslangic;
-            boolean sureDoldu = taban.plusHours(OTOMATIK_TAMAMLAMA_SAATI).isBefore(simdi);
-            if (sureDoldu || tumKatilimcilarBitirdiMi(etkinlik)) {
-                tamamla(etkinlik);
-            }
-        }
-        return etkinlik;
+        if (olmasiGerekenDurum(etkinlik) == etkinlik.getDurum()) return etkinlik;
+        GrupEtkinligi guncel = kilitle(etkinlik.getId());
+        EtkinlikDurumu yeni = olmasiGerekenDurum(guncel);
+        if (yeni == guncel.getDurum()) return guncel;
+        if (yeni == EtkinlikDurumu.ACTIVE) aktiflestir(guncel, null);
+        else tamamla(guncel);
+        return guncel;
     }
 
+    private EtkinlikDurumu olmasiGerekenDurum(GrupEtkinligi etkinlik) {
+        LocalDateTime baslangic = etkinlik.getBaslangicZamani();
+        LocalDateTime simdi = LocalDateTime.now();
+        if (baslangic == null || etkinlik.kapandiMi()) return etkinlik.getDurum();
+        if (etkinlik.getDurum() == EtkinlikDurumu.PLANNED) {
+            if (baslangic.isAfter(simdi)) return EtkinlikDurumu.PLANNED;
+            return baslangic.plusHours(OTOMATIK_TAMAMLAMA_SAATI).isBefore(simdi) ? EtkinlikDurumu.COMPLETED : EtkinlikDurumu.ACTIVE;
+        }
+        LocalDateTime taban = etkinlik.getBaslamaZamani() != null ? etkinlik.getBaslamaZamani() : baslangic;
+        boolean sureDoldu = taban.plusHours(OTOMATIK_TAMAMLAMA_SAATI).isBefore(simdi);
+        return sureDoldu || tumKatilimcilarBitirdiMi(etkinlik) ? EtkinlikDurumu.COMPLETED : EtkinlikDurumu.ACTIVE;
+    }
+
+    /** Bitirip gruptan ayrılanlar sayılmaz, yoksa hâlâ yolda olan varken etkinlik kapanırdı. */
     public boolean tumKatilimcilarBitirdiMi(GrupEtkinligi etkinlik) {
-        long bitirenSayisi = aktiviteRepository.countDistinctKullanicilarByEtkinlikId(etkinlik.getId());
-        return etkinlik.getKatilimciSayisi() > 0 && bitirenSayisi >= etkinlik.getKatilimciSayisi();
+        Set<Long> bitirenler = aktiviteRepository.bitirenIdler(etkinlik.getId());
+        return etkinlik.getKatilimciSayisi() > 0
+                && etkinlik.getKatilimcilar().stream().allMatch(k -> bitirenler.contains(k.getKullaniciId()));
     }
 
     public boolean bitirdiMi(GrupEtkinligi etkinlik, Kullanici kullanici) {
@@ -242,6 +427,21 @@ public class GrupEtkinligiService {
 
     static String ayrildiMetni(String adSoyad) {
         return adSoyad + " gruptan ayrıldı.";
+    }
+
+    static String devredildiMetni(String adSoyad) {
+        return "Etkinliğin yeni organizatörü: " + adSoyad;
+    }
+
+    private static void gecmisteOlmasin(LocalDateTime zaman) {
+        if (zaman.isBefore(LocalDateTime.now().minusMinutes(5))) throw new HataliIstekException("Etkinlik tarihi/saati geçmişte olamaz.");
+    }
+
+    private static void uzunluklariKontrolEt(EtkinlikOlusturmaIstegi istek) {
+        if (istek.getBaslik() != null && istek.getBaslik().trim().length() > 120) throw new HataliIstekException("Başlık en fazla 120 karakter olabilir.");
+        if (istek.getBulusmaNoktasi() != null && istek.getBulusmaNoktasi().trim().length() > 200) throw new HataliIstekException("Buluşma noktası en fazla 200 karakter olabilir.");
+        if (istek.getUzunAciklama() != null && istek.getUzunAciklama().length() > 5000) throw new HataliIstekException("Açıklama en fazla 5000 karakter olabilir.");
+        if (istek.getZorluk() != null && istek.getZorluk().length() > 20) throw new HataliIstekException("Zorluk geçersiz.");
     }
 
     private static boolean bosDegil(String s) {

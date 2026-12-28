@@ -34,7 +34,7 @@ public class AnasayfaController {
     public String akis(@RequestParam(name = "tur", required = false) AktiviteTuru tur, Model model) {
         Kullanici ben = authService.mevcutKullaniciVeyaNull();
         List<Post> postlar = postService.getTureGorePostlar(tur, ben);
-        model.addAttribute("postlar", postlar);
+        model.addAttribute("postlar", postService.yanitlaraDonustur(postlar, ben));
         model.addAttribute("yorumSayilari", postService.getYorumSayilari(postlar, ben));
         model.addAttribute("begenilenIdler", postService.begenilenPostIdleri(ben));
         model.addAttribute("aktiviteTurleri", AktiviteTuru.values());
@@ -58,7 +58,8 @@ public class AnasayfaController {
     public String postDetay(@PathVariable Long id, Model model) {
         Kullanici ben = authService.mevcutKullaniciVeyaNull();
         Post post = postService.getPostById(id, ben);
-        model.addAttribute("post", post);
+        model.addAttribute("post", postService.yanitlaraDonustur(List.of(post), ben).getFirst());
+        model.addAttribute("gorunurlukler", Gorunurluk.values());
         model.addAttribute("yorumlar", postService.getYorumlar(post, ben));
         model.addAttribute("begenildi", postService.begenilenPostIdleri(ben).contains(post.getId()));
         model.addAttribute("sahibiMi", ben != null && post.getKullanici() != null && Objects.equals(post.getKullanici().getId(), ben.getId()));
@@ -104,8 +105,8 @@ public class AnasayfaController {
         model.addAttribute("istatistikler", benMi && kullanici.isPremiumMu() ? premiumService.getIstatistikler(kullanici) : null);
         model.addAttribute("rotalarim", benMi ? rotaService.getKullaniciRotalari(kullanici) : List.of());
         model.addAttribute("engelledimMi", engelledimMi);
-        model.addAttribute("postlarim", engelledimMi ? List.of() : postService.getKullaniciPostlari(kullanici.getId()));
-        model.addAttribute("etkinliklerim", etkinlikler);
+        model.addAttribute("postlarim", engelledimMi ? List.of() : postService.yanitlaraDonustur(postService.getKullaniciPostlari(kullanici.getId(), ben), ben));
+        model.addAttribute("etkinliklerim", grupEtkinligiService.yanitlaraDonustur(etkinlikler, ben));
         model.addAttribute("aktiviteler", benMi ? aktiviteler : List.of());
         model.addAttribute("aktiviteSayisi", aktiviteler.size());
         model.addAttribute("toplamKm", toplamKm != null ? Math.round(toplamKm * 10) / 10.0 : 0.0);
@@ -126,13 +127,35 @@ public class AnasayfaController {
     }
 
     /** Bağlantıdaki anahtar # işaretinden sonradır: sunucuya ve kayıtlarına gitmez, sayfadaki JS okur. */
+    /** E-postadaki bağlantı: #'ten sonraki anahtar sunucu kayıtlarına düşmez */
+    @GetMapping("/eposta-dogrula")
+    public String epostaDogrulamaSayfasi() {
+        return "eposta-dogrula";
+    }
+
+    /** Yönetici hesabının iki adımlı giriş kurulumu */
+    @GetMapping("/iki-adim")
+    public String ikiAdimSayfasi(Model model) {
+        Kullanici ben = authService.kullaniciGerekli();
+        if (!"ADMIN".equals(ben.getRol())) return "redirect:/profile";
+        model.addAttribute("kurulu", ben.getTotpAnahtari() != null);
+        return "iki-adim";
+    }
+
+    /** Yakınıyla konumunu paylaşan üyenin bağlantısı: giriş gerekmez, #'ten sonraki anahtarı sayfadaki JS okur */
+    @GetMapping("/konum")
+    public String paylasilanKonumSayfasi() {
+        return "paylasilan-konum";
+    }
+
     @GetMapping("/sifre-yenile")
     public String sifreYenileSayfasi() {
         return "sifre-yenile";
     }
 
     @GetMapping("/register")
-    public String kayitSayfasi() {
+    public String kayitSayfasi(Model model) {
+        model.addAttribute("davetli", authService.davetGerekliMi());
         return authService.mevcutKullaniciVeyaNull() != null ? "redirect:/" : "kayit";
     }
 
@@ -151,6 +174,7 @@ public class AnasayfaController {
             return "redirect:/posts/" + aktivite.getPost().getId();
         }
         model.addAttribute("aktivite", aktiviteService.ozeteDonustur(aktivite));
+        model.addAttribute("gorunurlukler", Gorunurluk.values());
         model.addAttribute("aktifMenu", "profile");
         return "aktivite-paylas";
     }

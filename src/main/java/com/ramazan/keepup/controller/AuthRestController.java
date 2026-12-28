@@ -1,5 +1,11 @@
 package com.ramazan.keepup.controller;
 
+import com.ramazan.keepup.data_transfer.IkiAdimIstegi;
+import com.ramazan.keepup.data_transfer.EpostaDogrulamaIstegi;
+import com.ramazan.keepup.data_transfer.DogrulamaBaglantisiIstegi;
+import com.ramazan.keepup.config.JwtKimlikDogrulamaFiltresi;
+import com.ramazan.keepup.service.IkiAdimService;
+import com.ramazan.keepup.service.EpostaDogrulamaService;
 import com.ramazan.keepup.config.TokenService;
 import com.ramazan.keepup.data_transfer.ApiYaniti;
 import com.ramazan.keepup.data_transfer.AuthYaniti;
@@ -34,6 +40,8 @@ public class AuthRestController {
     private final AuthService authService;
     private final SifreSifirlamaService sifreSifirlamaService;
     private final HesapSilmeService hesapSilmeService;
+    private final EpostaDogrulamaService epostaDogrulamaService;
+    private final IkiAdimService ikiAdimService;
 
     @Value("${keepup.site-url:http://localhost:8080}")
     private String siteUrl;
@@ -41,17 +49,54 @@ public class AuthRestController {
     @PostMapping("/register")
     public ResponseEntity<ApiYaniti<AuthYaniti>> kayitOl(@Valid @RequestBody KayitIstegi istek, HttpServletRequest http) {
         AuthYaniti yanit = authService.kayitOl(istek, http.getRemoteAddr());
+        if (yanit == null) {
+            return ResponseEntity.ok(ApiYaniti.ok("Hesabını açmak için " + istek.getEmail().trim()
+                    + " adresine bir bağlantı gönderdik. Gelen kutunu ve spam klasörünü kontrol et.", null));
+        }
+        return girisYapildi("Kayıt işlemi başarıyla tamamlandı.", yanit, TARAYICI_KAPANANA_KADAR, http);
+    }
+
+    /** E-postadaki bağlantı: adresi doğrular ve oturum açar. */
+    @PostMapping("/eposta-dogrula")
+    public ResponseEntity<ApiYaniti<AuthYaniti>> epostaDogrula(@Valid @RequestBody EpostaDogrulamaIstegi istek, HttpServletRequest http) {
+        return girisYapildi("E-posta adresin doğrulandı. Hoş geldin!",
+                authService.epostaDogrula(istek.token(), istek.sifre(), http.getRemoteAddr()), TARAYICI_KAPANANA_KADAR, http);
+    }
+
+    /** Hesap olsa da olmasa da aynı yanıtı verir. */
+    @PostMapping("/dogrulama-gonder")
+    public ResponseEntity<ApiYaniti<Void>> dogrulamaGonder(@Valid @RequestBody DogrulamaBaglantisiIstegi istek, HttpServletRequest http) {
+        epostaDogrulamaService.yenidenGonder(istek.kullaniciAdiVeyaEmail(), http.getRemoteAddr());
+        return ResponseEntity.ok(ApiYaniti.ok("Doğrulanmayı bekleyen bir hesabın varsa yeni bağlantı gönderdik. Gelen kutunu ve spam klasörünü kontrol et.", null));
+    }
+
+    /** Yönetici: iki adımlı giriş kurulumunu başlatır, karekodu döndürür. */
+    @PostMapping("/iki-adim/baslat")
+    public ResponseEntity<ApiYaniti<IkiAdimService.Kurulum>> ikiAdimBaslat(@Valid @RequestBody IkiAdimIstegi istek) {
+        return ResponseEntity.ok(ApiYaniti.ok(ikiAdimService.baslat(authService.kullaniciGerekli(), istek.sifre() == null ? "" : istek.sifre(), istek.kod())));
+    }
+
+    /** Yönetici: telefondaki kodla kurulumu bitirir. */
+    @PostMapping("/iki-adim/onayla")
+    public ResponseEntity<ApiYaniti<Void>> ikiAdimOnayla(@Valid @RequestBody IkiAdimIstegi istek) {
+        String token = ikiAdimService.onayla(authService.kullaniciGerekli(), istek.kod());
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, oturumCerezi(yanit.getToken(), TARAYICI_KAPANANA_KADAR).toString())
-                .body(ApiYaniti.ok("Kayıt işlemi başarıyla tamamlandı.", yanit));
+                .header(HttpHeaders.SET_COOKIE, oturumCerezi(token, TARAYICI_KAPANANA_KADAR).toString())
+                .body(ApiYaniti.ok("İki adımlı giriş kuruldu. Yönetici araçların açıldı.", null));
     }
 
     @PostMapping("/login")
     public ResponseEntity<ApiYaniti<AuthYaniti>> login(@Valid @RequestBody GirisIstegi istek, HttpServletRequest http) {
         AuthYaniti yanit = authService.login(istek, http.getRemoteAddr());
+        return girisYapildi("Giriş başarılı.", yanit,
+                Boolean.TRUE.equals(istek.getBeniHatirla()) ? TokenService.GECERLILIK_SURESI : TARAYICI_KAPANANA_KADAR, http);
+    }
+
+    private ResponseEntity<ApiYaniti<AuthYaniti>> girisYapildi(String mesaj, AuthYaniti yanit, Duration cerezSuresi, HttpServletRequest http) {
+        http.setAttribute(JwtKimlikDogrulamaFiltresi.TRAFIK_KULLANICI, yanit.getKullaniciId());
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, oturumCerezi(yanit.getToken(), Boolean.TRUE.equals(istek.getBeniHatirla()) ? TokenService.GECERLILIK_SURESI : TARAYICI_KAPANANA_KADAR).toString())
-                .body(ApiYaniti.ok("Giriş başarılı.", yanit));
+                .header(HttpHeaders.SET_COOKIE, oturumCerezi(yanit.getToken(), cerezSuresi).toString())
+                .body(ApiYaniti.ok(mesaj, yanit));
     }
 
     @PostMapping("/logout")

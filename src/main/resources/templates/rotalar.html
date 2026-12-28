@@ -52,8 +52,8 @@
                             <div class="post-author-info">
                                 <div class="author-row">
                                     <h4 class="author-name"><span th:text="${ev.organizatorAdSoyad}">Organizatör</span><span th:replace="~{fragments/layout :: premiumRozet(${ev.organizator})}"></span></h4>
-                                    <span class="badge-my-route" th:if="${ev.organizatorMu(mevcutKullanici)}">🌟 Senin paylaşımın</span>
-                                    <span class="badge-joined" th:if="${!ev.organizatorMu(mevcutKullanici) && ev.katilimciMi(mevcutKullanici)}">✓ Katıldın</span>
+                                    <span class="badge-my-route" th:if="${ev.organizatorMu}">🌟 Senin paylaşımın</span>
+                                    <span class="badge-joined" th:if="${!ev.organizatorMu && ev.katilimciMi}">✓ Katıldın</span>
                                 </div>
                                 <div class="post-sub-meta">
                                     <span class="activity-tag" th:text="${ev.aktiviteTuru.emoji + ' ' + ev.aktiviteTuru.gorunenAd}">🏃‍♂️ Koşu</span>
@@ -73,7 +73,7 @@
 
                     <a th:href="@{'/events/' + ${ev.id}}" class="route-map-tap-link">
                         <div class="shared-mini-map-box">
-                            <div class="shared-leaflet-mini-map" data-route-map="static" th:attr="data-coords=${ev.rota.rotaKoordinatlariJson}"></div>
+                            <div class="shared-leaflet-mini-map" data-route-map="static" th:attr="data-coords=${ev.rota.rotaKoordinatlariJson}, data-uclari-gizli=${ev.rota.uclariGizli}"></div>
                             <div class="mini-map-badge">
                                 <span th:text="${ev.rota.mesafeKm + ' km'}">12.4 km</span>
                                 <span class="separator">•</span>
@@ -94,7 +94,7 @@
                             <div class="pill-icon">📍</div>
                             <div class="pill-texts">
                                 <span class="pill-label">Buluşma Noktası</span>
-                                <strong class="pill-val" th:text="${ev.bulusmaNoktasi}">Buluşma</strong>
+                                <strong class="pill-val" th:text="${ev.girisGerekli} ? 'Görmek için giriş yap' : ${ev.bulusmaNoktasi}">Buluşma</strong>
                             </div>
                         </div>
                     </div>
@@ -111,8 +111,8 @@
                     <div class="post-detail-prompt">
                         <a th:href="@{'/events/' + ${ev.id}}" class="btn-clean-detail-link">
                             <div class="prompt-text">
-                                <span class="prompt-main" th:text="${ev.katilimciMi(mevcutKullanici)} ? '💬 Detaylar & grup sohbeti' : '🗺️ Detayları incele & gruba katıl'">Detaylar</span>
-                                <span class="prompt-sub">Rota haritası, açıklama ve katılımcılar</span>
+                                <span class="prompt-main" th:text="${ev.katilimciMi} ? '💬 Detaylar & grup sohbeti' : '🗺️ Detayları incele & gruba katıl'">Detaylar</span>
+                                <span class="prompt-sub" th:text="${ev.girisGerekli} ? 'Buluşma yeri ve katılımcılar üyelere açık' : 'Rota haritası, açıklama ve katılımcılar'">Rota haritası, açıklama ve katılımcılar</span>
                             </div>
                             <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg>
                         </a>

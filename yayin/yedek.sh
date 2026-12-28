@@ -9,3 +9,11 @@ mysqldump --single-transaction --no-tablespaces keepup | gzip > "$KLASOR/veritab
 mv "$KLASOR/veritabani-$TARIH.sql.gz.tmp" "$KLASOR/veritabani-$TARIH.sql.gz"
 tar -czf "$KLASOR/fotograflar-$TARIH.tar.gz" -C /opt/keepup uploads
 find "$KLASOR" -maxdepth 1 -name '*.gz' -mtime +14 -delete
+
+# Trafik kayıtları: biten günler bir kez kopyalanır, sonradan üzerine yazılmaz; 370 günden eskiler silinir.
+if [ -d /opt/keepup/trafik ]; then
+  mkdir -p "$KLASOR/trafik"
+  find /opt/keepup/trafik -maxdepth 1 -name 'trafik.*.log' ! -name "trafik.$TARIH.log" -exec cp -np -t "$KLASOR/trafik" {} +
+  if [ -f /opt/keepup/trafik/ozetler.txt ]; then cp -p /opt/keepup/trafik/ozetler.txt "$KLASOR/trafik/ozetler-$TARIH.txt"; fi
+  find "$KLASOR/trafik" -maxdepth 1 -type f -mtime +370 -delete
+fi

@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.time.LocalDateTime;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -68,7 +69,9 @@ class SikayetEngelTests {
     private Kullanici kullanici(String rol) {
         String ad = "s" + UUID.randomUUID().toString().substring(0, 12);
         return kullanicilar.save(Kullanici.builder().kullaniciAdi(ad).adSoyad("Ad " + ad).email(ad + "@t.com")
-                .sifre(sifreKodlayici.encode("dogruSifre1")).rol(rol).build());
+                .sifre(sifreKodlayici.encode("dogruSifre1")).rol(rol)
+                .kosullarSurumu(com.ramazan.keepup.config.SaticiBilgileri.METIN_SURUMU).yasBeyanZamani(LocalDateTime.now())
+                .totpAnahtari("ADMIN".equals(rol) ? "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP" : null).build());
     }
 
     private Kullanici uye() {
@@ -77,7 +80,7 @@ class SikayetEngelTests {
 
     private ResultActions istek(HttpMethod metot, String adres, Kullanici k, String govde) throws Exception {
         var i = request(metot, adres);
-        if (k != null) i.cookie(new Cookie(TokenService.CEREZ_ADI, tokenService.uret(k)));
+        if (k != null) i.cookie(new Cookie(TokenService.CEREZ_ADI, tokenService.uret(k, k.getTotpAnahtari() != null)));
         if (govde != null) i.contentType(MediaType.APPLICATION_JSON).content(govde);
         return mvc.perform(i);
     }

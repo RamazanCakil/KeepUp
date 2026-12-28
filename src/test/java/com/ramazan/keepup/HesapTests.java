@@ -76,11 +76,12 @@ class HesapTests {
     private Kullanici kullanici() {
         String ad = "h" + UUID.randomUUID().toString().substring(0, 12);
         return kullanicilar.save(Kullanici.builder().kullaniciAdi(ad).adSoyad("Ad " + ad).email(ad + "@t.com")
-                .sifre(sifreKodlayici.encode(SIFRE)).build());
+                .sifre(sifreKodlayici.encode(SIFRE))
+                .kosullarSurumu(com.ramazan.keepup.config.SaticiBilgileri.METIN_SURUMU).yasBeyanZamani(LocalDateTime.now()).build());
     }
 
     private Cookie cerez(Kullanici k) {
-        return new Cookie(TokenService.CEREZ_ADI, tokenService.uret(k));
+        return new Cookie(TokenService.CEREZ_ADI, tokenService.uret(k, false));
     }
 
     private ResultActions gonder(String adres, String govde, Cookie... cerez) throws Exception {
@@ -128,7 +129,7 @@ class HesapTests {
     void sahteYaDaBaskasininAnahtariKabulEdilmez() throws Exception {
         Kullanici k = kullanici(), kurban = kullanici();
         String[] p = epostadakiAnahtar(k).split("\\.");
-        for (String sahte : List.of("x", "1.2.3", kurban.getId() + "." + p[1] + "." + p[2], p[0] + "." + (Long.parseLong(p[1]) + 9999) + "." + p[2], tokenService.uret(kurban))) {
+        for (String sahte : List.of("x", "1.2.3", kurban.getId() + "." + p[1] + "." + p[2], p[0] + "." + (Long.parseLong(p[1]) + 9999) + "." + p[2], tokenService.uret(kurban, false))) {
             yenile(sahte, "yeniSifre1").andExpect(status().isBadRequest());
         }
         // sıfırlama anahtarı oturum olarak kullanılamaz
@@ -249,7 +250,7 @@ class HesapTests {
         mvc.perform(get("/users/{ad}", kalan.getKullaniciAdi())).andExpect(status().isNotFound());
         // aynı e-posta ve kullanıcı adıyla yeniden üye olunabilir
         gonder("/api/auth/register", "{\"kullaniciAdi\":\"" + k.getKullaniciAdi() + "\",\"adSoyad\":\"A B\",\"email\":\"" + k.getEmail()
-                + "\",\"sifre\":\"dogruSifre1\",\"aydinlatmaOkundu\":true}").andExpect(status().isOk());
+                + "\",\"sifre\":\"dogruSifre1\",\"aydinlatmaOkundu\":true,\"kosullarKabul\":true,\"onSekizYasinda\":true}").andExpect(status().isOk());
     }
 
     @Test

@@ -4,7 +4,7 @@
 <body>
 
 <!-- Taslak uyarısı: gizli.properties içinde keepup.yasal.metinler-onayli=true olunca kaybolur -->
-<p class="pay-result wait" th:fragment="taslak" th:unless="${satici.metinlerOnayli}">⚠️ Taslak metin. Yayından önce bir hukukçuya kontrol ettirilmeli.</p>
+<p class="pay-result wait" th:fragment="taslak" th:unless="${satici.metinlerOnayli}">⚠️ Taslak metin. Site sahibi onaylayana kadar yürürlükte değildir.</p>
 
 <!-- Boşsa ne doldurulacağını gösterir -->
 <span th:fragment="alan(deger, ad)" th:text="${#strings.isEmpty(deger)} ? ${'[DOLDURULACAK: ' + ad + ']'} : ${deger}"

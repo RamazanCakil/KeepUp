@@ -2,7 +2,7 @@
 import type { profilTemalari } from '@/tema';
 
 export type AktiviteTuru = 'RUNNING' | 'CYCLING' | 'HIKING' | 'WALKING';
-export type EtkinlikDurumu = 'PLANNED' | 'ACTIVE' | 'COMPLETED';
+export type EtkinlikDurumu = 'PLANNED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
 export type ProfilTemasi = keyof typeof profilTemalari;
 
 export type ApiYaniti<T> = { basarili: boolean; mesaj?: string; veri: T };
@@ -21,19 +21,28 @@ export type Rota = {
   yukseklikKazanci: number | null; baslangicKonumAdi: string | null; bitisKonumAdi: string | null; rotaKoordinatlariJson: string; zorluk: string;
 };
 
+/** Etkinliğin rotası. uclariGizli: başlangıç ve bitiş çevresi sunucuda çıkarıldı (yalnızca katılanlar tamamını görür) */
+export type EtkinlikRotasi = Rota & { uclariGizli: boolean };
+
 export type Etkinlik = {
-  id: number; rota: Rota; baslik: string; etkinlikTarihi: string; etkinlikSaati: string; baslangicZamani: string | null;
+  id: number; rota: EtkinlikRotasi; baslik: string; etkinlikTarihi: string; etkinlikSaati: string; baslangicZamani: string | null;
   bulusmaNoktasi: string | null; uzunAciklama: string | null; aktiviteTuru: AktiviteTuru; zorluk: string; durum: EtkinlikDurumu;
   organizator: Kullanici | null; organizatorAdSoyad: string; organizatorAvatarUrl: string | null;
   katilimcilar: Katilimci[]; katilimciSayisi: number;
+  /** Buluşma yeri, açıklama ve katılımcılar giriş yapılmadığı için boş */
+  girisGerekli: boolean;
 };
 
-export type EtkinlikDurumYaniti = { durum: EtkinlikDurumu; bitirdiMi: boolean; simulasyonAcik: boolean; katilimciSayisi: number };
+/** Bir gönderiyi kimlerin görebileceği (sunucudaki Gorunurluk) */
+export type Gorunurluk = 'PUBLIC' | 'FOLLOWERS' | 'PRIVATE';
+
+export type EtkinlikDurumYaniti = { durum: EtkinlikDurumu; bitirdiMi: boolean; katilimciMi: boolean; simulasyonAcik: boolean; katilimciSayisi: number };
 
 export type Post = {
   id: number; kullaniciId: number | null; kullaniciAdSoyad: string; kullaniciEtiket: string; kullaniciAvatarUrl: string | null;
   kullaniciPremiumMu: boolean; aktiviteTuru: AktiviteTuru; baslik: string; konum: string | null; hikaye: string | null;
-  gorselUrl: string | null; galeriGorselleri: string[]; katilimcilar: Katilimci[]; rotaKoordinatlariJson: string | null;
+  gorselUrl: string | null; galeriGorselleri: string[]; katilimcilar: Katilimci[]; katilimciSayisi: number;
+  rotaKoordinatlariJson: string | null; uclariGizli: boolean; gorunurluk: Gorunurluk;
   mesafeKm: number | null; sureDakika: number | null; yukseklikKazanci: number | null; tempo: string | null; adimSayisi: number | null;
   ortHiz: string | null; maksHiz: string | null; kalori: number | null; begeniSayisi: number; benBegendim: boolean; yorumSayisi: number;
   olusturulmaZamani: string;
@@ -60,9 +69,23 @@ export type ChatMesaji = {
   icerik: string; gonderilmeZamani: string; sistemMesajiMi: boolean;
 };
 
+/** link: uygulamadaki ekranın adresi (sitedekiyle aynı); etkinlik kaldırıldıysa null */
+export type Bildirim = { id: number; tur: string; ikon: string; baslik: string; metin: string; link: string | null; zaman: string; okundu: boolean };
+
 export type CanliKonum = {
   kullaniciId: number; kullaniciAdi: string; adSoyad: string; lat: number; lng: number; mesafeKm: number | null; ilerlemeYuzdesi: number | null;
 };
+
+export type Acil = {
+  id: number; kullaniciId: number; adSoyad: string; benMi: boolean; lat: number | null; lng: number | null; konumYasiSn: number | null; yasSn: number;
+  gordumMu: boolean; gorenler: string[];
+};
+/** Canlı takipteki güvenlik bilgileri. paylasimYolu: açık paylaşım bağlantısının site adresinden sonrası */
+export type Guvenlik = {
+  acilDurumlar: Acil[]; uzaklasanlar: { kullaniciId: number; adSoyad: string; benMi: boolean; mesafeM: number }[];
+  uyariGorebilecekler: number; paylasimYolu: string | null;
+};
+export type AcilOzet = { etkinlikId: number; etkinlikBasligi: string; adSoyad: string; benMi: boolean };
 
 export type PremiumDurum = {
   fiyat: number; sureGun: number; odemeAcik: boolean; testModu: boolean; premiumMu: boolean; bitis: string | null; aktifTema: ProfilTemasi | null;

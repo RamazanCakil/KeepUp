@@ -125,6 +125,9 @@ export function OnayKutusu({ secili, degis, children }: { secili: boolean; degis
 export const FormHatasi = ({ mesaj }: { mesaj: string }) =>
   mesaj ? <View style={s.hata} accessibilityRole="alert"><Yazi boyut={13} renkli="#dc2626">{mesaj}</Yazi></View> : null;
 
+export const BilgiKutusu = ({ mesaj }: { mesaj: string }) =>
+  mesaj ? <View style={{ backgroundColor: '#f0fdf4', borderRadius: 10, padding: 14 }} accessibilityLiveRegion="polite"><Yazi renkli="#15803d" style={{ lineHeight: 20 }}>{mesaj}</Yazi></View> : null;
+
 export function BosDurum({ ikon, baslik, alt, buton, onPress }: { ikon: string; baslik: string; alt?: string; buton?: string; onPress?: () => void }) {
   return (
     <Kart style={{ alignItems: 'center', gap: 8, padding: 28 }}>

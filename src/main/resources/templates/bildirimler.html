@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: bas('Bildirimler', false)}"></head>
+<body class="notifications-page">
+
+    <header th:replace="~{fragments/layout :: ust('bildirimler')}"></header>
+
+    <main class="feed-main-clean">
+        <h1 class="notif-heading">Bildirimler</h1>
+
+        <div class="empty-state" th:if="${#lists.isEmpty(bildirimler)}">
+            <div class="empty-icon">🔔</div>
+            <h3>Henüz bildirimin yok</h3>
+            <p>Gruplarına mesaj gelince, etkinliğine biri katılınca ya da etkinliğin başlayınca, değişince veya iptal olunca burada görürsün.</p>
+            <a th:href="@{/routes}" class="btn-primary">Paylaşılan Rotaları Keşfet</a>
+        </div>
+
+        <ul class="notif-list" th:unless="${#lists.isEmpty(bildirimler)}">
+            <li th:each="b : ${bildirimler}">
+                <!-- Kaldırılan etkinliğin gidilecek sayfası yoktur -->
+                <a class="notif-row" th:href="${b.link}" th:classappend="${b.okundu} ? '' : 'unread'" th:attr="data-bildirim-id=${b.id}">
+                    <span class="notif-icon" aria-hidden="true" th:text="${b.ikon}">💬</span>
+                    <span class="notif-body">
+                        <strong th:text="${b.baslik}">Etkinlik</strong>
+                        <span th:text="${b.metin}">Ne oldu</span>
+                        <time th:datetime="${b.zaman}" th:text="${#temporals.format(b.zaman, 'd MMMM HH:mm')}">28 Aralık 09:00</time>
+                    </span>
+                    <span class="notif-new" th:unless="${b.okundu}">Yeni</span>
+                </a>
+            </li>
+        </ul>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: altBilgi}"></footer>
+    <nav th:replace="~{fragments/layout :: altMenu('')}"></nav>
+
+    <script>
+        // Liste görüldü: "Yeni" işaretleri bu ziyarette kalır, zildeki sayı sıfırlanır
+        (function () {
+            const idler = [...document.querySelectorAll('[data-bildirim-id]')].map(o => Number(o.dataset.bildirimId));
+            if (!document.querySelector('.notif-row.unread')) return;
+            KeepUp.api('/api/notifications/read?sonId=' + Math.max(...idler), { method: 'POST' })
+                .then(KeepUp.bildirimSayisiniOku).catch(() => {});
+        })();
+    </script>
+</body>
+</html>

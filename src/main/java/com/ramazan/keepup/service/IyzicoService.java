@@ -138,7 +138,11 @@ public class IyzicoService {
     static OdemeSonucu yorumla(CheckoutForm yanit, String secretKey) {
         if (yanit == null || !Status.SUCCESS.getValue().equals(yanit.getStatus())) {
             log.info("iyzico sonuç vermedi: {}", yanit == null ? "boş yanıt" : yanit.getErrorCode() + " " + yanit.getErrorMessage());
-            return OdemeSonucu.belirsiz();
+            // 3D Secure'dan sonra reddedilen kart da hata olarak gelir ve bu yanıtın imzası doğrulanmaz.
+            // Ret üyelik açmadığı için imzasız kabul edilebilir; diğer hatalarda sonuç hâlâ belirsizdir.
+            return yanit != null && "FAILURE".equals(yanit.getPaymentStatus())
+                    ? new OdemeSonucu(OdemeDurumu.BASARISIZ, yanit.getPaymentId(), null, null, null)
+                    : OdemeSonucu.belirsiz();
         }
         if (!yanit.verifySignature(secretKey)) {
             log.error("iyzico sonuç yanıtının imzası geçersiz, ödeme no: {}", yanit.getPaymentId());

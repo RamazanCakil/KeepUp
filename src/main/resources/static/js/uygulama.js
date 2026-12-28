@@ -42,9 +42,46 @@
         try { veri = metin ? JSON.parse(metin) : null; } catch (e) { veri = metin; }
         if (!yanit.ok) {
             const mesaj = (veri && veri.mesaj) ? veri.mesaj : 'İşlem başarısız oldu (' + yanit.status + ').';
-            throw new Error(mesaj);
+            throw Object.assign(new Error(mesaj), { durum: yanit.status });
         }
         return veri;
+    };
+
+    /**
+     * Onay alıp gruptan çıkar. Ayrıldıysa gidilecek adresi, vazgeçildiyse ya da hata olduysa null döndürür.
+     * etkinlik: { id, durum, organizatorMu, katilimciSayisi }
+     */
+    KeepUp.gruptanAyril = async function (etkinlik) {
+        const satirlar = ['Gruptan ve grup sohbetinden ayrılmak istediğine emin misin?'];
+        if (etkinlik.katilimciSayisi <= 1) satirlar.push('Grupta senden başka kimse yok: etkinlik ve sohbeti kalıcı olarak silinir.');
+        else if (etkinlik.durum === 'COMPLETED') satirlar.push('Etkinlik bittiği için gruba tekrar katılamazsın.');
+        else if (etkinlik.durum === 'CANCELLED') satirlar.push('Etkinlik iptal edildiği için gruba tekrar katılamazsın.');
+        else if (etkinlik.organizatorMu) satirlar.push('Etkinlik iptal olmaz, organizatörlük sıradaki katılımcıya geçer.');
+        if (etkinlik.durum === 'ACTIVE') satirlar.push('Canlı takibin sürüyorsa durur ve kaydedilmez. Kaydetmek istiyorsan önce "Bitir"e bas.');
+        else if (etkinlik.durum === 'COMPLETED') satirlar.push('Aktivite geçmişindeki kaydın silinmez.');
+        if (!confirm(satirlar.join('\n\n'))) return null;
+        try {
+            const yanit = await KeepUp.api(`/api/events/${etkinlik.id}/leave`, { method: 'POST' });
+            return yanit.etkinlikSilindi ? '/routes' : `/events/${etkinlik.id}`;
+        } catch (e) {
+            KeepUp.bildirim(e.message, 'error');
+            return null;
+        }
+    };
+
+    /** Sayfadaki "Gruptan Ayrıl" düğmesini çalıştırır. guncel: sayfa açıldıktan sonra değişen bilgiler (canlı takip). */
+    KeepUp.ayrilDugmesi = function (sonra, guncel = () => ({})) {
+        const dugme = document.getElementById('ayrilBtn');
+        if (!dugme) return;
+        dugme.addEventListener('click', async () => {
+            const g = guncel();
+            if (g.mesgul) return; // aktivite şu an kaydediliyor
+            const d = dugme.dataset;
+            dugme.disabled = true;
+            const adres = await KeepUp.gruptanAyril({ id: d.etkinlikId, durum: g.durum || d.durum, organizatorMu: d.organizator === 'true', katilimciSayisi: Number(d.kisi) });
+            if (adres) sonra(adres);
+            else dugme.disabled = false;
+        });
     };
 
     /** Fotoğraf yükler, URL döndürür. */
@@ -99,6 +136,11 @@
         if (!hedefOge || typeof L === 'undefined') return null;
         const noktalar = KeepUp.koordinatlariAyristir(koordinatlar);
         const etkilesimli = ayarlar.interactive !== false;
+        if (ayarlar.uclariGizli && noktalar.length < 2) {
+            hedefOge.classList.add('map-hidden');
+            hedefOge.textContent = '🔒 Bu rota kısa olduğu için haritası gizli';
+            return null;
+        }
         const harita = L.map(hedefOge, {
             zoomControl: etkilesimli, attributionControl: etkilesimli,
             dragging: etkilesimli, scrollWheelZoom: false, doubleClickZoom: etkilesimli,
@@ -109,10 +151,13 @@
         }).addTo(harita);
         if (noktalar.length) {
             const cizgi = L.polyline(noktalar, { color: ayarlar.color || '#0284c7', weight: ayarlar.weight || 5, opacity: 0.95 }).addTo(harita);
-            L.circleMarker(noktalar[0], { radius: 8, color: '#fff', weight: 3, fillColor: '#10b981', fillOpacity: 1 })
-                .addTo(harita).bindPopup('🟢 Başlangıç');
-            L.circleMarker(noktalar[noktalar.length - 1], { radius: 8, color: '#fff', weight: 3, fillColor: '#ef4444', fillOpacity: 1 })
-                .addTo(harita).bindPopup('🏁 Bitiş');
+            // Sunucu iki ucu kestiyse çizginin uçları gerçek başlangıç ve bitiş değildir
+            if (!ayarlar.uclariGizli) {
+                L.circleMarker(noktalar[0], { radius: 8, color: '#fff', weight: 3, fillColor: '#10b981', fillOpacity: 1 })
+                    .addTo(harita).bindPopup('🟢 Başlangıç');
+                L.circleMarker(noktalar[noktalar.length - 1], { radius: 8, color: '#fff', weight: 3, fillColor: '#ef4444', fillOpacity: 1 })
+                    .addTo(harita).bindPopup('🏁 Bitiş');
+            }
             harita.fitBounds(cizgi.getBounds(), { padding: [ayarlar.padding || 25, ayarlar.padding || 25] });
         }
         return harita;
@@ -124,7 +169,8 @@
             if (oge.dataset.mapReady) return;
             oge.dataset.mapReady = '1';
             KeepUp.rotaHaritasiCiz(oge, oge.getAttribute('data-coords'), {
-                interactive: oge.getAttribute('data-route-map') !== 'static'
+                interactive: oge.getAttribute('data-route-map') !== 'static',
+                uclariGizli: oge.dataset.uclariGizli === 'true'
             });
         });
     };
@@ -148,6 +194,56 @@
         const mm = String(m).padStart(2, '0'), ss = String(s).padStart(2, '0');
         return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
     };
+
+    // ---------------- Bildirim zili ----------------
+
+    const BILDIRIM_ARALIGI_MS = 45000;
+    let sonBildirimSayisi = null;
+
+    KeepUp.bildirimSayisiniOku = async function () {
+        const rozet = document.getElementById('bildirimSayisi');
+        if (!rozet) return;
+        // KeepUp.api kullanılmaz: oturum bittiyse arka plandaki bu istek kimseyi giriş sayfasına atmasın
+        const yanit = await fetch('/api/notifications/count');
+        if (!yanit.ok) return;
+        const { okunmamis, acilDurumlar } = await yanit.json();
+        acilSeridiniGoster(acilDurumlar);
+        rozet.hidden = okunmamis === 0;
+        rozet.textContent = okunmamis > 9 ? '9+' : okunmamis;
+        document.getElementById('bildirimZili').setAttribute('aria-label', okunmamis ? `Bildirimler, ${okunmamis} yeni` : 'Bildirimler');
+        if (sonBildirimSayisi !== null && okunmamis > sonBildirimSayisi) KeepUp.bildirim('🔔 Yeni bildirimin var.');
+        sonBildirimSayisi = okunmamis;
+    };
+
+    /** Gruplarından birinde acil durum uyarısı açıksa her sayfanın üstünde durur. Canlı takip ekranının kendi bandı vardır. */
+    function acilSeridiniGoster(uyarilar) {
+        let serit = document.getElementById('acilSeridi');
+        if (!uyarilar.length) { if (serit) serit.remove(); return; }
+        if (!serit) {
+            serit = document.createElement('div');
+            serit.id = 'acilSeridi';
+            serit.className = 'sos-strip';
+            serit.setAttribute('role', 'alert');
+            document.querySelector('.app-header').after(serit);
+        }
+        const html = uyarilar.map(u => `<a href="/live/${u.etkinlikId}">🆘 ${u.benMi ? 'Acil durum uyarın hâlâ açık' : `<strong>${KeepUp.htmlKacis(u.adSoyad)}</strong> acil durum uyarısı verdi`}
+            (${KeepUp.htmlKacis(u.etkinlikBasligi)}). <u>${u.benMi ? 'Uyarına git' : 'Konumunu gör'}</u></a>`).join('');
+        if (serit.dataset.html !== html) { serit.dataset.html = html; serit.innerHTML = html; }
+    }
+
+    /** Sohbet ekrandayken o grubun "yeni mesaj" bildirimi okunmuş sayılır. */
+    KeepUp.sohbetOkundu = function (etkinlikId) {
+        if (document.visibilityState !== 'visible') return;
+        fetch(`/api/events/${etkinlikId}/messages/read`, { method: 'POST' }).catch(() => {});
+    };
+
+    function bildirimleriIzle() {
+        if (!ben.girisYapildi) return;
+        const oku = () => { if (document.visibilityState === 'visible') KeepUp.bildirimSayisiniOku().catch(() => {}); };
+        oku();
+        setInterval(oku, BILDIRIM_ARALIGI_MS);
+        document.addEventListener('visibilitychange', oku);
+    }
 
     // ---------------- Gönderi etkileşimleri (akış + detay) ----------------
 
@@ -186,7 +282,7 @@
         ['DIGER', 'Başka bir neden']
     ];
 
-    function pencereAc(baslik, govde) {
+    const pencereAc = KeepUp.pencereAc = function (baslik, govde) {
         const pencere = document.createElement('div');
         pencere.className = 'modal-overlay active';
         pencere.innerHTML = `<div class="modal-window" role="dialog" aria-modal="true" aria-label="${KeepUp.htmlKacis(baslik)}">
@@ -200,7 +296,7 @@
         const ilk = pencere.querySelector('.modal-form button, .modal-form input');
         if (ilk) ilk.focus();
         return { pencere, kapat };
-    }
+    };
 
     KeepUp.icerikMenusu = function (tur, hedefId, kullaniciId, ad) {
         if (!KeepUp.girisGerekli()) return;
@@ -246,7 +342,7 @@
                 <li>Takipleşmeniz biter. Birbirinizin düzenlediği, henüz başlamamış etkinliklerden çıkarılırsınız.</li>
                 <li>Ona haber verilmez. Engeli Profil → Profili Düzenle → "Engellediğim kişiler" bölümünden kaldırabilirsin.</li>
             </ul>
-            <p class="modal-sub">Akış herkese açık olduğu için, giriş yapmadan bakan biri gönderilerini yine görebilir.</p>
+            <p class="modal-sub">Herkese açık gönderilerini, giriş yapmadan bakan biri yine görebilir.</p>
             <div class="form-error" role="alert"></div>
             <div class="modal-footer"><button type="button" class="btn-secondary" data-kapat>Vazgeç</button><button type="button" class="btn-danger" data-onayla>Engelle</button></div>
         </div>`);
@@ -272,6 +368,7 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         KeepUp.rotaHaritalariniBaslat();
+        bildirimleriIzle();
 
         // Giriş gerektiren link/butonlar: data-require-login
         document.querySelectorAll('[data-require-login]').forEach(oge => {

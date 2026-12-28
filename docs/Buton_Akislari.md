@@ -25,8 +25,8 @@ Hangi butona basılırsa basılsın, istek controller'a varmadan önce şu yol i
 
 1. **`JwtKimlikDogrulamaFiltresi.doFilterInternal()`**: istekteki oturum çerezinden (veya `Authorization: Bearer`) token'ı alır (`tokenAyikla()`).
 2. **`TokenService.dogrula(token)`**: token'ın imzasını ve süresini kontrol eder, içindeki kullanıcı id'sini ve şifre izini verir.
-3. **`KullaniciRepository.findById(id)`** → tablo `users`: kullanıcıyı veritabanından okur. **`TokenService.oturumGecerliMi()`** ile token alındıktan sonra şifrenin değişip değişmediğine bakar; değiştiyse oturum geçersizdir.
-4. **`kimlikDogrula()`**: kullanıcıyı `SecurityContextHolder`'a koyar (artık "giriş yapmış" sayılır).
+3. **`KullaniciRepository.findById(id)`** → tablo `users`: kullanıcıyı veritabanından okur. **`TokenService.oturumGecerliMi()`** ile token alındıktan sonra şifrenin değişip değişmediğine bakar; değiştiyse oturum geçersizdir. Silinmiş, askıya alınmış ya da e-postası doğrulanmamış hesap da giriş yapmış sayılmaz.
+4. **`kimlikDogrula()`**: kullanıcıyı `SecurityContextHolder`'a koyar (artık "giriş yapmış" sayılır). `ROLE_ADMIN` yetkisi yalnızca iki adımlı girişle açılmış yönetici oturumuna verilir.
 5. **`GuvenlikConfig`** kuralları kontrol edilir: ör. `/profile`, `/chat/**`, `/live/**` ve çoğu `/api/**` giriş ister; `/api/database/**` yalnızca ADMIN.
 
 Sonraki adımlarda geçen **`AuthService.kullaniciGerekli()`** ve **`AuthService.mevcutKullaniciVeyaNull()`** veritabanına gitmez; sadece bu filtrenin `SecurityContext`'e koyduğu kullanıcıyı okur. `kullaniciGerekli()` kullanıcı yoksa 401 hatası atar.
@@ -34,6 +34,15 @@ Sonraki adımlarda geçen **`AuthService.kullaniciGerekli()`** ve **`AuthService
 ### 0.3 Her HTML sayfada ortak çalışan kod
 
 **`AktifKullaniciAdvice.mevcutKullanici()`** her `@Controller` sayfasında otomatik çalışır, `AuthService.mevcutKullaniciVeyaNull()` ile giriş yapan kullanıcıyı modele `mevcutKullanici` adıyla koyar. Üst menüde "Giriş Yap" mı yoksa profil resmi mi görüneceğine bu karar verir.
+
+### 0.3.1 Gönderi ve etkinlikler kişiye göre hazırlanır
+
+Entity'ler dışarıya doğrudan verilmez. Hem sayfalar hem mobil uygulama şu iki dönüşümden geçmiş hallerini alır:
+
+- **`PostService.yanitlaraDonustur(postlar, bakan)`** → `PostYaniti`: sahibinden başkasına rotanın başı ve sonu kesilmiş gider, konum yazısı gitmez. Giriş yapmayan, birlikte tamamlayanların adını görmez, yalnızca sayısını görür.
+- **`GrupEtkinligiService.yanitaDonustur(etkinlik, bakan)`** → `EtkinlikYaniti`: tam rotayı yalnızca katılanlar ve düzenleyen görür. Giriş yapmayan buluşma yerini, açıklamayı ve katılımcıları görmez.
+- Kesme işini **`KonumGizliligi.kirp(koordinatlar)`** yapar: başlangıç ve bitişin en az 200 metre çevresi çıkarılır.
+- Hangi gönderinin görüneceğine **`PostService.gorunenler(postlar, bakan)`** karar verir (görünürlük seçimi, engel, askı).
 
 ### 0.4 Repository metotları nereden geliyor?
 
@@ -52,8 +61,8 @@ Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir ke
 ### S1. Akış: `GET /` veya `GET /feed` (opsiyonel `?tur=RUNNING`)
 - **Controller:** `AnasayfaController.akis(tur, model)`
 - **Service:** `AuthService.mevcutKullaniciVeyaNull()`: giriş yapan kullanıcıyı alır (yoksa null).
-- **Service:** `PostService.getTureGorePostlar(tur)`: herkese açık gönderileri getirir.
-  - **Repository:** tür yoksa `PostRepository.findByGorunurlukOrderByOlusturulmaZamaniDesc(PUBLIC)`, tür varsa `findByGorunurlukAndAktiviteTuruOrderByOlusturulmaZamaniDesc(PUBLIC, tur)` → `posts`
+- **Service:** `PostService.getTureGorePostlar(tur)`: herkese açık gönderileri ve takip ettiklerimin takipçilerine açtığı gönderileri getirir.
+  - **Repository:** tür yoksa `PostRepository.findByGorunurlukInOrderByOlusturulmaZamaniDesc([PUBLIC, FOLLOWERS])`, tür varsa `findByGorunurlukInAndAktiviteTuruOrderByOlusturulmaZamaniDesc([PUBLIC, FOLLOWERS], tur)` → `posts`
 - **Service:** `PostService.begenilenPostIdleri(ben)`: kalp ikonunu dolu göstermek için.
   - **Repository:** `PostBegeniRepository.findBegenilenPostIdleri(kullaniciId)` → `post_likes`
 - **Service (giriş yaptıysa):** `AktiviteService.getKullaniciAktiviteleri(id)`: "Aktiviteni paylaş" kutusu için henüz paylaşılmamış aktiviteler.
@@ -62,7 +71,7 @@ Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir ke
 
 ### S2. Gönderi detayı: `GET /posts/{id}`
 - **Controller:** `AnasayfaController.postDetay(id, model)`
-- **Service:** `PostService.getPostById(id)`: gönderiyi bulur, yoksa 404.
+- **Service:** `PostService.getPostById(id, ben)`: gönderiyi bulur; yoksa ya da ben göremiyorsam 404.
   - **Repository:** `PostRepository.findById(id)` → `posts` (yorumlar `post.yorumlar` ilişkisiyle `comments` tablosundan gelir)
 - **Service:** `PostService.begenilenPostIdleri(ben)` → `PostBegeniRepository.findBegenilenPostIdleri` → `post_likes`
 - Controller ayrıca `sahibiMi` hesaplar ("Gönderiyi Sil" butonu sadece sahibine görünür).
@@ -75,7 +84,7 @@ Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir ke
 - **Service:** `GrupEtkinligiService.getKullaniciEtkinlikleri(kullanici)` → `GrupEtkinligiRepository.findByKatilimciKullaniciId` (`@Query`) → `group_events` + `event_participants`
 - **Repository (controller doğrudan):** `AktiviteRepository.sumMesafeByKullaniciId` ve `sumSureDakikaByKullaniciId` → `activities` (toplam km / saat)
 - **Service:** `RotaService.getKullaniciRotalari(kullanici)` → `RotaRepository.findByKullaniciIdOrderByOlusturulmaZamaniDesc` → `routes`
-- **Service:** `PostService.getKullaniciPostlari(id)` → `PostRepository.findByKullaniciIdOrderByOlusturulmaZamaniDesc` → `posts`
+- **Service:** `PostService.getKullaniciPostlari(id, ben)` → `PostRepository.findByKullaniciIdOrderByOlusturulmaZamaniDesc` → `posts`
 - **Service:** `TakipService.getTakipciSayisi(id)` → `TakipRepository.countByTakipEdilenId` → `follows`
 - **Service:** `TakipService.getTakipEdilenSayisi(id)` → `TakipRepository.countByTakipciId` → `follows`
 - **Sonuç:** `profil.html`
@@ -118,10 +127,21 @@ Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir ke
 - **Controller:** `RotaController.etkinlikDetaySayfasi(id, model)`
 - **Service:** `GrupEtkinligiService.getEtkinlikById(id)` → `GrupEtkinligiRepository.findById` → `group_events`
 - **Service:** `GrupEtkinligiService.durumuGuncelle(etkinlik)`: saati geldiyse PLANNED → ACTIVE, herkes bitirdiyse/12 saat geçtiyse → COMPLETED.
-  - **Repository:** `AktiviteRepository.countDistinctKullanicilarByEtkinlikId` → `activities`; durum değişirse `GrupEtkinligiRepository.save` → `group_events` ve `ChatService.sistemMesajiGonder` → `ChatMesajiRepository.save` → `chat_messages`
+  - **Repository:** `AktiviteRepository.bitirenIdler` → `activities`; durum değişirse `GrupEtkinligiRepository.save` → `group_events` ve `ChatService.sistemMesajiGonder` → `ChatMesajiRepository.save` → `chat_messages`
 - **Service:** `GrupEtkinligiService.bitirdiMi(etkinlik, ben)` → `AktiviteRepository.existsByGrupEtkinligiIdAndKullaniciId` → `activities`
 - Entity metotları: `etkinlik.katilimciMi(ben)`, `etkinlik.organizatorMu(ben)` (hangi butonların görüneceğini belirler).
 - **Sonuç:** `etkinlik-detay.html`
+
+### S10a. Etkinliği düzenle formu: `GET /events/{id}/edit` *(giriş gerekir, yalnızca organizatör)*
+- **Controller:** `RotaController.etkinlikDuzenleSayfasi(id, model)`
+- **Service:** `GrupEtkinligiService.getDuzenlenebilirEtkinlik(id, ben)` → `GrupEtkinligiRepository.kilitleyerekBul` → `group_events` (organizatör değilsen 403; başladıysa ya da iptal edildiyse 400)
+- **Sonuç:** `rota-paylas.html` (S9 ile aynı sayfa; `etkinlik` doluysa düzenleme formu olur)
+
+### S10b. Bildirimler: `GET /bildirimler` *(giriş gerekir)*
+- **Controller:** `BildirimController.bildirimlerSayfasi(model)`
+- **Service:** `BildirimService.getBildirimler(ben)`: son 50 bildirim; engellediğin kişilerin ve ayrıldığın grupların bildirimleri gelmez
+  - **Repository:** `BildirimRepository.gorunenler` → `notifications`
+- **Sonuç:** `bildirimler.html`. Sayfa açılınca JS `POST /api/notifications/read?sonId=...` ile gördüklerini okunmuş yapar → `BildirimRepository.okundu`
 
 ### S11. Sohbet menüsü: `GET /chat` *(giriş gerekir)*
 - **Controller:** `ChatController.chatAnasayfa(model)`
@@ -169,10 +189,26 @@ Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir ke
 | Rotalar | `GET /routes` | → **S7** |
 | Sohbet | `GET /chat` | → **S11** |
 | + (Rota çiz) / alt menü ortadaki + | `GET /routes/create` | → **S8** |
+| 🔔 Zil (giriş yaptıysan) | `GET /bildirimler` | → **S10b** |
 | Profil resmi / alt menü Profil | `GET /profile` (giriş yoksa `/login`) | → **S3** (veya **S5**) |
 | 👑 Premium | `GET /premium` | → **Bölüm 18** |
 | Giriş Yap | `GET /login` | → **S5** |
 | Kayıt Ol | `GET /register` | → **S6** |
+
+**Zildeki sayı (otomatik, 45 saniyede bir):** `GET /api/notifications/count`
+- **JS:** `KeepUp.bildirimSayisiniOku()` (`uygulama.js`)
+- **Controller:** `BildirimRestController.getSayi()` → **Service:** `BildirimService.getOkunmamisSayisi(ben)` → **Repository:** `BildirimRepository.okunmamisSayisi` → `notifications`
+
+**Bildirim nasıl oluşuyor?** `BildirimService` metotlarını diğer servisler çağırır; kayıt, asıl işlem veritabanına yazıldıktan sonra arka planda yapılır.
+
+| Ne olunca | Kim çağırır | Kime gider |
+|---|---|---|
+| Mesaj yazılınca | `ChatService.mesajGonder` → `mesajGeldi` | Gruptaki diğerlerine (okunmamışlar tek bildirimde toplanır) |
+| Biri katılınca | `etkinligeKatil` → `katildi` | Organizatöre |
+| Aktivite başlayınca | `aktiflestir` → `basladi` | Gruba (elle başlatan organizatör hariç) |
+| Etkinlik değişince / iptal olunca | `etkinligiDuzenle` → `degisti`, `etkinligiIptalEt` → `iptalEdildi` | Organizatör dışındaki gruba |
+| Organizatörlük geçince | `etkinliktenAyril` → `organizatorOldu` | Yeni organizatöre |
+| Etkinlik tamamen silinince | `HesapSilmeService`, `etkinlikKaldir` → `kaldirilacak` | Kalan katılımcılara |
 
 ---
 
@@ -218,7 +254,9 @@ Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir ke
 - **Service:** `AuthService.login(istek, ip)` (çok fazla hatalı denemede geçici olarak durdurur)
   - **Repository:** `KullaniciRepository.findByKullaniciAdi(sorgu)`, bulamazsa `findByEmail(sorgu)` → `users`
   - Şifre kontrolü: `PasswordEncoder.matches(...)` (BCrypt)
-  - `TokenService.uret(kullanici)`: imzalı token üretir
+  - E-postası doğrulanmamışsa giriş olmaz (`neden: EPOSTA_DOGRULANMADI`); sayfada "Doğrulama bağlantısını yeniden gönder" düğmesi çıkar → `POST /api/auth/dogrulama-gonder` → `EpostaDogrulamaService.yenidenGonder`
+  - Yönetici hesabında iki adımlı giriş kuruluysa kod istenir (`neden: IKI_ADIM`) → `IkiAdimService.koduDogrula` → `TotpService`
+  - `TokenService.uret(kullanici, ikiAdimli)`: imzalı token üretir
 - **Controller:** `oturumCerezi(token)`: token'ı HttpOnly çerez olarak `Set-Cookie` ile gönderir.
 - **Sonuç:** tarayıcı `redirect` parametresindeki sayfaya ya da `/`'a gider.
 
@@ -248,12 +286,22 @@ Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir ke
 - **Controller:** `AuthRestController.kayitOl(KayitIstegi istek, HttpServletRequest http)` (`@Valid` ile alanlar doğrulanır)
 - **Service:** `AuthService.kayitOl(istek, ip)`
   - Kullanıcı adını temizler ve kurala uyuyor mu bakar.
+  - **Repository:** `KullaniciRepository.findByEmail` → `users` (e-posta kayıtlı mı; doğrulanmamış eski kayıt varsa silinir)
   - **Repository:** `KullaniciRepository.existsByKullaniciAdi` → `users` (ad alınmış mı)
-  - **Repository:** `KullaniciRepository.findByEmail` → `users` (e-posta kayıtlı mı)
   - Şifreyi `PasswordEncoder.encode` ile hash'ler.
   - **Repository:** `KullaniciRepository.save(kullanici)` → `users` (INSERT)
-  - `TokenService.uret()` ile token üretir.
-- **Controller:** oturum çerezini koyar, kullanıcı direkt giriş yapmış olur.
+  - `EpostaDogrulamaService.baglantiGonder(kullanici)`: 24 saat geçerli doğrulama bağlantısını e-postayla yollar (bilgisayarında e-posta ayarı yoksa konsola yazar).
+- **Sonuç:** "bağlantı gönderdik" mesajı. Adres doğrulanana kadar giriş yapılamaz. 2 gün içinde doğrulanmazsa `HesapTemizleyici` hesabı siler.
+
+**"Hesabımı Aç" (`eposta-dogrula.html`, e-postadaki bağlantıyla açılır)**: `POST /api/auth/eposta-dogrula`
+- **Controller:** `AuthRestController.epostaDogrula(...)`
+- **Service:** `AuthService.epostaDogrula` → `EpostaDogrulamaService.dogrula(token, sifre, ip)`
+  - **Repository:** `KullaniciRepository.kilitleyerekBul` → `users`; bağlantı ve şifre doğruysa hesap açılır (UPDATE)
+- **Controller:** oturum çerezini koyar, kullanıcı giriş yapmış olur.
+
+**"İki adımlı girişi kur" (yalnızca yönetici, `iki-adim.html`)**: `GET /iki-adim`, sonra
+- `POST /api/auth/iki-adim/baslat` → `IkiAdimService.baslat`: şifreyi yeniden sorar, karekod üretir.
+- `POST /api/auth/iki-adim/onayla` → `IkiAdimService.onayla`: telefondaki kod doğruysa `users.totp_secret` kaydedilir, yeni oturum açılır.
 
 **Giriş Yap sekmesi / akışa göz at**: → **S5** / **S1**
 
@@ -351,15 +399,31 @@ Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir ke
     - `durumuBildir()`: WebSocket `/topic/event.{id}.system` yayını
 - **Sonuç:** tarayıcı `/live/{id}`'ye gider → **S13**
 
-**"Gruptan Ayrıl"**: `POST /api/events/{id}/leave`
-- **JS:** `grupEtkinligindenAyril(etkinlikId)`
+**"✏️ Etkinliği Düzenle"** (organizatör, etkinlik başlamadan): `GET /events/{id}/edit` → **S10a**. Formdaki **"Değişiklikleri Kaydet"**: `PUT /api/events/{id}`
+- **JS:** `yayinla(e)` (`rota-paylas.html`; `data-etkinlik-id` doluysa PUT gönderir)
+- **Controller:** `GrupEtkinligiRestController.etkinligiDuzenle(id, EtkinlikOlusturmaIstegi istek)`
+- **Service:** `GrupEtkinligiService.etkinligiDuzenle(etkinlikId, istek, kullanici)`: yetki, tarih ve uzunluk kontrolü; neyin değiştiğini bulur
+  - **Repository:** `GrupEtkinligiRepository.save` → `group_events`
+  - **Service:** `ChatService.sistemMesajiGonder("✏️ Etkinlik değişti. ...")`, `BildirimService.degisti(...)` → `notifications`
+- **Sonuç:** `/events/{id}?changed=1` → **S10**
+
+**"❌ Etkinliği İptal Et"** (organizatör, etkinlik başlamadan): `POST /api/events/{id}/cancel`
+- **Controller:** `GrupEtkinligiRestController.etkinligiIptalEt(id)`
+- **Service:** `GrupEtkinligiService.etkinligiIptalEt(etkinlikId, kullanici)` → `etkinlik.iptalEt()`: `cancelled_at` dolar, `getDurum()` artık `CANCELLED` döner
+  - **Repository:** `GrupEtkinligiRepository.save` → `group_events`; ardından sohbet mesajı ve `BildirimService.iptalEdildi(...)`
+- **Sonuç:** sayfa yenilenir. Etkinlik Rotalar listesinden kalkar, sohbeti açık kalır.
+
+**"Gruptan Ayrıl"** (katılan herkese, etkinliğin her durumunda; S12 ve S13'te de var): `POST /api/events/{id}/leave`
+- **JS:** `KeepUp.ayrilDugmesi(...)` → `KeepUp.gruptanAyril(etkinlik)` (`uygulama.js`): duruma göre onay sorusu, sonra istek
 - **Controller:** `GrupEtkinligiRestController.etkinliktenAyril(id)`
 - **Service:** `GrupEtkinligiService.etkinliktenAyril(etkinlikId, kullanici)`
-  - **Repository:** `GrupEtkinligiRepository.findById` → `group_events`
-  - Organizatör ayrılamaz; `etkinlik.katilimciCikar(kullanici)` listeden çıkarır.
+  - **Repository:** `GrupEtkinligiRepository.kilitleyerekBul` → `group_events` (aynı anda gelen ikinci istek bekler)
+  - `etkinlik.katilimciCikar(kullanici)` listeden çıkarır; `CanliKonumService.kullaniciKonumunuKaldir` canlı konumunu siler.
+  - Ayrılan organizatörse ve etkinlik bitmemişse organizatörlük sıradaki katılımcıya geçer.
+  - Grupta kimse kalmadıysa etkinlik ve sohbeti silinir; aktiviteler geçmişte kalır (`AktiviteRepository.etkinlikBaginiKopar`).
   - **Repository:** `GrupEtkinligiRepository.save` → `event_participants` (satır silinir)
   - **Service:** `ChatService.sistemMesajiGonder("... gruptan ayrıldı.")` → `ChatMesajiRepository.save` → `chat_messages`
-- **Sonuç:** sayfa yenilenir → **S10**
+- **Sonuç:** `/events/{id}` açılır → **S10**; etkinlik silindiyse `/routes` → **S7**
 
 ---
 
@@ -381,7 +445,10 @@ Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir ke
   - Boş mu, 1000 karakteri geçiyor mu kontrol eder.
   - **Repository:** `ChatMesajiRepository.save(mesaj)` → `chat_messages` (INSERT)
   - `yayinla()`: WebSocket `/topic/event.{id}.chat`
+  - `BildirimService.mesajGeldi(...)` → `notifications` (gruptaki diğerlerine)
 - **Sonuç:** mesaj ekrana eklenir.
+
+**Otomatik (sohbet ekrandayken): "yeni mesaj" bildirimini okunmuş yap**: `POST /api/events/{etkinlikId}/messages/read` → `ChatRestController.okundu` → `BildirimService.sohbetOkundu` → `BildirimRepository.etkinliktekiOkundu`
 
 **Otomatik (her 3 saniyede): yeni mesajları çek**: `GET /api/events/{etkinlikId}/messages?sonra={sonMesajId}`
 - **JS:** `yokla()` (`setInterval(yokla, 3000)`)
@@ -443,6 +510,28 @@ Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir ke
 **Bitiş penceresinde "📸 Fotoğraf ekle & akışta paylaş"**: `GET /activities/{id}/share` → **S14**
 
 **"Aktivite geçmişime git"**: `GET /profile?sekme=activities` → **S3**
+
+### Güvenlik düğmeleri (`static/js/guvenlik.js`)
+
+Sayfa her 4 saniyede `GET /api/events/{id}/safety` çağırır: `GuvenlikRestController.getDurum` → `GuvenlikService.getDurum`. Açık acil durum uyarıları, gruptan uzaklaşanlar ve açık paylaşım bağlantısı tek yanıtta gelir.
+
+**"🆘 Acil Durum"**: pencereyi açar, sunucuya gitmez. "112'yi Ara" ve "Bir Yakınına Mesaj Yaz" telefonun kendi uygulamalarını açar.
+
+**"🆘 Gruba Uyarı Gönder"**: `POST /api/events/{id}/emergency`
+- **Service:** `GuvenlikService.acilDurumBildir(etkinlikId, ben, konum)`
+  - **Repository:** `AcilDurumRepository.save` → `emergency_alerts` (kişi başına bir açık uyarı; ikinci istek konumu yeniler)
+  - **Service:** `BildirimService.acilDurum` → gruptakilere `notifications`
+- Diğer sayfalardaki kırmızı şerit `GET /api/notifications/count` yanıtındaki `acilDurumlar` listesinden çizilir.
+
+**"Gördüm"**: `POST /api/events/{id}/emergency/{acilId}/seen` → `AcilDurumGorenRepository.save` → `emergency_alert_views`
+
+**"İyiyim, Uyarıyı Kapat"**: `DELETE /api/events/{id}/emergency` → `AcilDurumRepository.kapat` (satır konumuyla silinir)
+
+**"📡 Yakınımla Paylaş" → "Bağlantı Oluştur" / "Durdur"**: `POST` / `DELETE /api/events/{id}/location-share`
+- **Service:** `GuvenlikService.paylasimBaslat` / `paylasimDurdur` → `KonumPaylasimiRepository` → `location_shares`
+- Yakının açtığı sayfa: `GET /konum#anahtar` (`paylasilan-konum.html`, giriş gerekmez). Sayfa 10 saniyede bir `POST /api/shared-location` çağırır → `GuvenlikService.izle(anahtar)`.
+
+**Gruptan uzaklaşma**: düğmesi yoktur. `UzaklasmaTakibi`, bellekteki canlı konumlardan en kalabalık kümeyi bulur; 1 dakikadır dışında olanlar (yürüyüş ve doğa yürüyüşü 400 m, koşu 600 m, bisiklet 1500 m) hem kendilerine hem gruba gösterilir.
 
 ---
 
@@ -628,6 +717,8 @@ API (`@RestController`) hatalarını `GenelHataYoneticisi` (`@RestControllerAdvi
 **`EtkinlikZamanlayici.etkinlikDurumlariniGuncelle()`**: kimse tıklamadan her 30 saniyede bir çalışır (`@Scheduled`).
 - **Repository:** `GrupEtkinligiRepository.findByDurumIn(PLANNED, ACTIVE)` → `group_events`
 - Her biri için **Service:** `GrupEtkinligiService.durumuGuncelle(etkinlik)`: saati gelen etkinliği ACTIVE yapar, süresi dolanı COMPLETED yapar (`save` + sohbete sistem mesajı).
+
+**`GuvenlikTemizleyici.bitenleriSil()`**: 15 dakikada bir, 24 saati dolan acil durum uyarılarını ve biten konum paylaşımlarını siler.
 
 ---
 

@@ -68,15 +68,16 @@ public class SikayetService {
 
     private Hedef hedefiBul(SikayetTuru tur, Long id, Kullanici ben) {
         Optional<Hedef> hedef = switch (tur) {
-            case GONDERI -> postRepository.findById(id)
+            case GONDERI -> Optional.of(postService.getPostById(id, ben)) // göremediği gönderiyi şikayet edemez
                     .map(p -> new Hedef(p.getKullanici(), birlestir(p.getBaslik(), p.getHikaye(), p.getAciklama())));
-            case YORUM -> yorumRepository.findById(id).map(y -> new Hedef(y.getKullanici(), y.getIcerik()));
+            case YORUM -> yorumRepository.findById(id)
+                    .filter(y -> !postService.gorunenler(List.of(y.getPost()), ben).isEmpty()).map(y -> new Hedef(y.getKullanici(), y.getIcerik()));
             // Mesajı yalnızca o sohbetin üyeleri görebilir, o yüzden yalnızca onlar şikayet edebilir
             case MESAJ -> chatMesajiRepository.findById(id).filter(m -> m.getGrupEtkinligi().katilimciMi(ben))
                     .map(m -> new Hedef(m.getGonderen(), m.getIcerik()));
             case ETKINLIK -> grupEtkinligiRepository.findById(id)
                     .map(e -> new Hedef(e.getOrganizator(), birlestir(e.getBaslik(), e.getBulusmaNoktasi(), e.getUzunAciklama())));
-            case KULLANICI -> kullaniciRepository.findById(id).filter(k -> k.getSilinmeZamani() == null)
+            case KULLANICI -> kullaniciRepository.findById(id).filter(k -> k.getSilinmeZamani() == null && !k.isDogrulamaBekliyor())
                     .map(k -> new Hedef(k, birlestir(k.getAdSoyad(), k.getBio(), k.getKonum())));
         };
         return hedef.orElseThrow(() -> new KaynakBulunamadiException("Şikayet ettiğin içerik bulunamadı, silinmiş olabilir."));

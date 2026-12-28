@@ -49,7 +49,7 @@ class MobilApiTests {
     }
 
     private String yetki(Kullanici k) {
-        return "Bearer " + tokenler.uret(k);
+        return "Bearer " + tokenler.uret(k, false);
     }
 
     @Test
@@ -66,7 +66,9 @@ class MobilApiTests {
                 .andExpect(jsonPath("$[0].baslik").value("Bitti"))
                 .andExpect(jsonPath("$[0].kullaniciPremiumMu").value(true))
                 .andExpect(content().string(not(containsString("gizli.com"))));
-        mvc.perform(get("/api/users/" + k.getId() + "/events")).andExpect(status().isOk())
+        // Kimin nereye katılacağını yalnızca üyeler görür
+        mvc.perform(get("/api/users/" + k.getId() + "/events")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
+        mvc.perform(get("/api/users/" + k.getId() + "/events").header("Authorization", yetki(kullanici(null)))).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].baslik").value("Pazar turu"))
                 .andExpect(content().string(not(containsString("gizli.com"))));
         mvc.perform(get("/api/users/" + k.getId() + "/profile")).andExpect(status().isOk())

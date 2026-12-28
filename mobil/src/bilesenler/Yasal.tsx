@@ -5,12 +5,13 @@ import { renk } from '@/tema';
 import { Yazi } from './temel';
 
 /** Yasal metinler tek yerde, sitede durur; uygulama içi tarayıcıda açılır. */
-export const siteSayfasiAc = (yol: '/gizlilik' | '/hakkimizda' | '/iade' | '/mesafeli-satis') => { WebBrowser.openBrowserAsync(SITE + yol); };
+export const siteSayfasiAc = (yol: '/gizlilik' | '/hakkimizda' | '/iade' | '/kullanim-kosullari' | '/mesafeli-satis') => { WebBrowser.openBrowserAsync(SITE + yol); };
 
 export const YasalBaglantilar = () => (
   <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 20, padding: 12 }}>
     <Baglanti yazi="Hakkımızda ve İletişim" onPress={() => siteSayfasiAc('/hakkimizda')} />
     <Baglanti yazi="Gizlilik" onPress={() => siteSayfasiAc('/gizlilik')} />
+    <Baglanti yazi="Kullanım Koşulları" onPress={() => siteSayfasiAc('/kullanim-kosullari')} />
     <Baglanti yazi="Harita © OpenStreetMap" onPress={() => { WebBrowser.openBrowserAsync('https://www.openstreetmap.org/copyright'); }} />
   </View>
 );

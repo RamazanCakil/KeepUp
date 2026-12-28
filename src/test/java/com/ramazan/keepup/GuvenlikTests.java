@@ -47,7 +47,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
-@TestPropertySource(properties = {"keepup.site-url=https://test.keepup", "keepup.upload-dir=target/test-uploads"})
+@TestPropertySource(properties = {"keepup.site-url=https://test.keepup", "keepup.upload-dir=target/test-uploads", "keepup.eposta-dogrulama=false"})
 class GuvenlikTests {
 
     @Autowired WebApplicationContext baglam;
@@ -84,7 +84,7 @@ class GuvenlikTests {
     }
 
     private String kayit(String ad, boolean okudu) {
-        return "{\"kullaniciAdi\":\"" + ad + "\",\"adSoyad\":\"A B\",\"email\":\"" + ad + "@t.com\",\"sifre\":\"dogruSifre1\",\"aydinlatmaOkundu\":" + okudu + "}";
+        return "{\"kullaniciAdi\":\"" + ad + "\",\"adSoyad\":\"A B\",\"email\":\"" + ad + "@t.com\",\"sifre\":\"dogruSifre1\",\"kosullarKabul\":true,\"onSekizYasinda\":true,\"aydinlatmaOkundu\":" + okudu + "}";
     }
 
     @Test
@@ -131,7 +131,9 @@ class GuvenlikTests {
         mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(kayit(ad, false))).andExpect(status().isBadRequest());
         mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(kayit(ad, true))).andExpect(status().isOk())
                 .andExpect(header().string("Set-Cookie", allOf(containsString("HttpOnly"), containsString("Secure"), containsString("SameSite=Lax"), not(containsString("Max-Age")))));
-        assertNotNull(kullanicilar.findByKullaniciAdi(ad).orElseThrow().getAydinlatmaZamani());
+        Kullanici kayitli = kullanicilar.findByKullaniciAdi(ad).orElseThrow();
+        assertNotNull(kayitli.getAydinlatmaZamani());
+        assertNotNull(kayitli.getKosullarKabulZamani());
 
         String dogru = "{\"kullaniciAdiVeyaEmail\":\"" + ad + "\",\"sifre\":\"dogruSifre1\",\"beniHatirla\":true}";
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(dogru)).andExpect(status().isOk())

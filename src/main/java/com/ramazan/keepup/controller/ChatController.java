@@ -28,7 +28,7 @@ public class ChatController {
         List<GrupEtkinligi> etkinliklerim = grupEtkinligiService.getKullaniciEtkinlikleri(ben);
         if (!etkinliklerim.isEmpty()) {
             GrupEtkinligi ilk = etkinliklerim.stream()
-                    .filter(e -> e.getDurum() != com.ramazan.keepup.model.EtkinlikDurumu.COMPLETED)
+                    .filter(e -> !e.kapandiMi())
                     .findFirst().orElse(etkinliklerim.get(0));
             return "redirect:/chat/" + ilk.getId();
         }
@@ -45,8 +45,9 @@ public class ChatController {
         if (!etkinlik.katilimciMi(ben)) {
             return "redirect:/events/" + etkinlikId;
         }
-        grupEtkinligiService.durumuGuncelle(etkinlik);
+        etkinlik = grupEtkinligiService.durumuGuncelle(etkinlik);
         model.addAttribute("etkinlik", etkinlik);
+        model.addAttribute("organizatorMu", etkinlik.organizatorMu(ben));
         model.addAttribute("mesajlar", chatService.getMesajlar(etkinlikId, ben));
         model.addAttribute("etkinliklerim", grupEtkinligiService.getKullaniciEtkinlikleri(ben));
         model.addAttribute("aktifMenu", "chat");

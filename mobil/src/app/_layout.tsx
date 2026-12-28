@@ -7,6 +7,8 @@ import { useEffect } from 'react';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BildirimSaglayici } from '@/bilesenler/Bildirim';
+import { useTelefonBildirimi } from '@/bildirim/telefonBildirimi';
+import { AcilSeridi } from '@/guvenlik/AcilSeridi';
 import { OturumSaglayici, useOturum } from '@/oturum/Oturum';
 import { renk, yaziTipi } from '@/tema';
 
@@ -32,6 +34,7 @@ function Ekranlar() {
   const [yazilar, yaziHatasi] = useFonts({ PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold });
   const acilabilir = hazir && (yazilar || !!yaziHatasi);
   useEffect(() => { if (acilabilir) SplashScreen.hideAsync(); }, [acilabilir]);
+  useTelefonBildirimi(acilabilir && !!ben);
   if (!acilabilir) return null;
 
   return (
@@ -51,6 +54,8 @@ function Ekranlar() {
         </Stack.Protected>
 
         <Stack.Protected guard={!!ben}>
+          <Stack.Screen name="bildirimler" options={{ title: 'Bildirimler' }} />
+          <Stack.Screen name="events/[id]/edit" options={{ title: 'Etkinliği Düzenle' }} />
           <Stack.Screen name="chat/[id]" options={{ title: 'Grup Sohbeti' }} />
           <Stack.Screen name="live/[id]" options={{ headerShown: false }} />
           <Stack.Screen name="routes/create" options={{ title: 'Rota Oluştur' }} />
@@ -63,6 +68,7 @@ function Ekranlar() {
           <Stack.Screen name="hesap-sil" options={{ title: 'Hesabımı Sil' }} />
         </Stack.Protected>
       </Stack>
+      {ben && <AcilSeridi />}
     </>
   );
 }

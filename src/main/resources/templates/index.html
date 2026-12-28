@@ -78,6 +78,10 @@
                                         <span class="separator">•</span>
                                         <span class="post-location" th:text="${post.konum}">Belgrad Ormanı</span>
                                     </th:block>
+                                    <th:block th:if="${post.gorunurluk.name() != 'PUBLIC'}">
+                                        <span class="separator">•</span>
+                                        <span class="post-visibility" th:text="${post.gorunurluk.emoji + ' ' + post.gorunurluk.gorunenAd}">🔒 Yalnızca ben</span>
+                                    </th:block>
                                 </div>
                             </div>
                         </a>
@@ -94,7 +98,7 @@
                             </div>
                         </div>
                         <div class="post-media post-media-map" th:if="${post.gorselUrl == null || post.gorselUrl.isEmpty()}"
-                             data-route-map="static" th:attr="data-coords=${post.rotaKoordinatlariJson}"></div>
+                             data-route-map="static" th:attr="data-coords=${post.rotaKoordinatlariJson}, data-uclari-gizli=${post.uclariGizli}"></div>
                     </a>
 
                     <!-- Mini istatistikler -->
@@ -133,7 +137,7 @@
                         <a th:href="@{'/posts/' + ${post.id}}" class="btn-clean-detail-link">
                             <div class="prompt-text">
                                 <span class="prompt-main">🗺️ Rota haritası, istatistikler ve hikaye</span>
-                                <span class="prompt-sub" th:text="${#lists.size(post.katilimcilar) > 0 ? (#lists.size(post.katilimcilar) + ' kişiyle birlikte tamamlandı') : 'Detaylar için tıkla'}">Detaylar</span>
+                                <span class="prompt-sub" th:text="${post.katilimciSayisi > 0 ? (post.katilimciSayisi + ' kişiyle birlikte tamamlandı') : 'Detaylar için tıkla'}">Detaylar</span>
                             </div>
                             <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg>
                         </a>

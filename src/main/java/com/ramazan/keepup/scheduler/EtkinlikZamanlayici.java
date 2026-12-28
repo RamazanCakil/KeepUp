@@ -32,9 +32,9 @@ public class EtkinlikZamanlayici {
         for (GrupEtkinligi etkinlik : acikEtkinlikler) {
             try {
                 EtkinlikDurumu onceki = etkinlik.getDurum();
-                grupEtkinligiService.durumuGuncelle(etkinlik);
-                if (onceki != etkinlik.getDurum()) {
-                    log.info("Etkinlik #{} durumu: {} → {}", etkinlik.getId(), onceki, etkinlik.getDurum());
+                EtkinlikDurumu yeni = grupEtkinligiService.durumuGuncelle(etkinlik).getDurum();
+                if (onceki != yeni) {
+                    log.info("Etkinlik #{} durumu: {} → {}", etkinlik.getId(), onceki, yeni);
                 }
             } catch (Exception e) {
                 log.warn("Etkinlik #{} durumu güncellenemedi: {}", etkinlik.getId(), e.getMessage());

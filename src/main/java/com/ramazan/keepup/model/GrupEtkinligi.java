@@ -58,6 +58,12 @@ public class GrupEtkinligi {
     @Column(name = "started_at") private LocalDateTime baslamaZamani;
     @Column(name = "completed_at") private LocalDateTime tamamlanmaZamani;
 
+    /**
+     * Organizatör iptal ettiyse zamanı. status sütununa COMPLETED yazılır, getDurum() ise CANCELLED döner: eski veritabanlarında
+     * status sütunu yalnızca ilk üç değeri kabul eder.
+     */
+    @Column(name = "cancelled_at") private LocalDateTime iptalZamani;
+
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "organizer_id")
     private Kullanici organizator;
@@ -87,7 +93,18 @@ public class GrupEtkinligi {
     }
 
     public EtkinlikDurumu getDurum() {
+        if (iptalZamani != null) return EtkinlikDurumu.CANCELLED;
         return durum != null ? durum : EtkinlikDurumu.PLANNED;
+    }
+
+    public void iptalEt() {
+        durum = EtkinlikDurumu.COMPLETED;
+        iptalZamani = LocalDateTime.now();
+    }
+
+    /** Tamamlandı ya da iptal edildi: artık katılım alınmaz, organizatörü değişmez. */
+    public boolean kapandiMi() {
+        return getDurum() == EtkinlikDurumu.COMPLETED || getDurum() == EtkinlikDurumu.CANCELLED;
     }
 
     public String getOrganizatorAdSoyad() {
@@ -108,21 +125,32 @@ public class GrupEtkinligi {
         return LocalDateTime.of(etkinlikTarihi, etkinlikSaati != null ? etkinlikSaati : LocalTime.of(9, 0));
     }
 
+    /** Düzenleyen değişince ekranda görünen adı da değişir. */
+    public void organizatoruDegistir(Kullanici yeni) {
+        organizator = yeni;
+        organizatorAdSoyad = yeni.getAdSoyad();
+        organizatorEtiket = "@" + yeni.getKullaniciAdi();
+        organizatorAvatarUrl = yeni.getAvatarUrl();
+    }
+
     public boolean organizatorMu(Kullanici kullanici) {
         return kullanici != null && organizator != null && Objects.equals(organizator.getId(), kullanici.getId());
     }
 
     public boolean katilimciMi(Kullanici kullanici) {
         if (kullanici == null || katilimcilar == null) return false;
-        return katilimcilar.stream().anyMatch(p ->
-                Objects.equals(p.getKullaniciId(), kullanici.getId())
-                        || (p.getKullaniciId() == null && p.getKullaniciAdi() != null
-                            && p.getKullaniciAdi().replace("@", "").equalsIgnoreCase(kullanici.getKullaniciAdi())));
+        return katilimcilar.stream().anyMatch(p -> ayniKisiMi(p, kullanici));
+    }
+
+    private static boolean ayniKisiMi(AktiviteKatilimcisi p, Kullanici kullanici) {
+        return Objects.equals(p.getKullaniciId(), kullanici.getId())
+                || (p.getKullaniciId() == null && p.getKullaniciAdi() != null
+                    && p.getKullaniciAdi().replace("@", "").equalsIgnoreCase(kullanici.getKullaniciAdi()));
     }
 
     public boolean katilimciCikar(Kullanici kullanici) {
         if (kullanici == null || katilimcilar == null) return false;
-        return katilimcilar.removeIf(p -> Objects.equals(p.getKullaniciId(), kullanici.getId()));
+        return katilimcilar.removeIf(p -> ayniKisiMi(p, kullanici));
     }
 
     public int getKatilimciSayisi() {

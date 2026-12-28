@@ -1,5 +1,6 @@
 package com.ramazan.keepup.data_transfer;
 
+import com.ramazan.keepup.model.Gorunurluk;
 import com.ramazan.keepup.model.AktiviteKatilimcisi;
 import com.ramazan.keepup.model.AktiviteTuru;
 import lombok.AllArgsConstructor;
@@ -20,6 +21,8 @@ public class PostOlusturmaIstegi {
     private String kullaniciAvatarUrl;
     private AktiviteTuru aktiviteTuru;
     private String baslik;
+    /** Boşsa herkese açık */
+    private Gorunurluk gorunurluk;
     private String konum;
     private String aciklama;
     private String hikaye; // Detaylı hikaye

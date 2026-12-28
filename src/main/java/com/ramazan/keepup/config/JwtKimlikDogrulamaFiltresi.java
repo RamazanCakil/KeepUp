@@ -29,6 +29,11 @@ public class JwtKimlikDogrulamaFiltresi extends OncePerRequestFilter {
     private final KullaniciRepository kullaniciRepository;
     private final TokenService tokenService;
 
+    public static final String YONETICI = "ROLE_ADMIN";
+
+    /** Trafik kaydına (application-yayin.properties) üye numarasını yazan istek özelliği */
+    public static final String TRAFIK_KULLANICI = "keepup.kullaniciId";
+
     private static final List<String> ATLANAN_YOLLAR = List.of(
             "/css/", "/js/", "/images/", "/uploads/", "/favicon.ico"
     );
@@ -52,16 +57,19 @@ public class JwtKimlikDogrulamaFiltresi extends OncePerRequestFilter {
         String token = tokenAyikla(istek);
         if (StringUtils.hasText(token)) {
             tokenService.dogrula(token)
-                    .flatMap(oturum -> kullaniciRepository.findById(oturum.kullaniciId())
+                    .ifPresent(oturum -> kullaniciRepository.findById(oturum.kullaniciId())
                             .filter(kullanici -> kullanici.getSilinmeZamani() == null && kullanici.getAskiyaAlinmaZamani() == null
-                                    && tokenService.oturumGecerliMi(oturum, kullanici)))
-                    .ifPresent(kullanici -> kimlikDogrula(kullanici, istek));
+                                    && !kullanici.isDogrulamaBekliyor() && tokenService.oturumGecerliMi(oturum, kullanici))
+                            .ifPresent(kullanici -> kimlikDogrula(kullanici, oturum, istek)));
         }
         filtreZinciri.doFilter(istek, yanit);
     }
 
-    private void kimlikDogrula(Kullanici kullanici, HttpServletRequest istek) {
-        var yetkiler = List.of(new SimpleGrantedAuthority("ROLE_" + (kullanici.getRol() != null ? kullanici.getRol() : "USER")));
+    private void kimlikDogrula(Kullanici kullanici, TokenService.Oturum oturum, HttpServletRequest istek) {
+        // Yönetici yetkisi yalnızca iki adımlı girişle açılan oturumda verilir; diğerleri normal üye gibi çalışır
+        boolean yonetici = "ADMIN".equals(kullanici.getRol()) && oturum.ikiAdimli() && kullanici.getTotpAnahtari() != null;
+        var yetkiler = List.of(new SimpleGrantedAuthority(yonetici ? YONETICI : "ROLE_USER"));
+        istek.setAttribute(TRAFIK_KULLANICI, kullanici.getId());
         var kimlikDogrulama = new UsernamePasswordAuthenticationToken(kullanici, null, yetkiler);
         SecurityContextHolder.getContext().setAuthentication(kimlikDogrulama);
     }

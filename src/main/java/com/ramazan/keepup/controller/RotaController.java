@@ -1,5 +1,6 @@
 package com.ramazan.keepup.controller;
 
+import com.ramazan.keepup.data_transfer.EtkinlikYaniti;
 import com.ramazan.keepup.model.*;
 import com.ramazan.keepup.service.AuthService;
 import com.ramazan.keepup.service.GrupEtkinligiService;
@@ -28,7 +29,7 @@ public class RotaController {
     @GetMapping("/routes")
     public String rotalarSayfasi(@RequestParam(name = "tur", required = false) AktiviteTuru tur, Model model) {
         Kullanici ben = authService.mevcutKullaniciVeyaNull();
-        model.addAttribute("paylasilanRotalar", grupEtkinligiService.getTumEtkinlikler(tur, ben));
+        model.addAttribute("paylasilanRotalar", grupEtkinligiService.yanitlaraDonustur(grupEtkinligiService.getTumEtkinlikler(tur, ben), ben));
         model.addAttribute("kayitliRotalarim", rotaService.getKullaniciRotalari(ben));
         model.addAttribute("aktiviteTurleri", AktiviteTuru.values());
         model.addAttribute("seciliTur", tur);
@@ -59,13 +60,25 @@ public class RotaController {
     public String etkinlikDetaySayfasi(@PathVariable Long id, Model model) {
         Kullanici ben = authService.mevcutKullaniciVeyaNull();
         GrupEtkinligi etkinlik = grupEtkinligiService.durumuGuncelle(grupEtkinligiService.getGorunurEtkinlik(id, ben));
-        model.addAttribute("etkinlik", etkinlik);
-        model.addAttribute("rota", etkinlik.getRota());
-        model.addAttribute("katilimciMi", etkinlik.katilimciMi(ben));
-        model.addAttribute("organizatorMu", etkinlik.organizatorMu(ben));
+        EtkinlikYaniti gorunum = grupEtkinligiService.yanitaDonustur(etkinlik, ben);
+        model.addAttribute("etkinlik", gorunum);
+        model.addAttribute("rota", gorunum.getRota());
+        model.addAttribute("katilimciMi", gorunum.isKatilimciMi());
+        model.addAttribute("organizatorMu", gorunum.isOrganizatorMu());
         model.addAttribute("bitirdiMi", grupEtkinligiService.bitirdiMi(etkinlik, ben));
         model.addAttribute("aktifMenu", "routes");
         return "etkinlik-detay";
+    }
+
+    /** Etkinliği düzenleme formu (yalnızca organizatör, etkinlik başlamadan) */
+    @GetMapping("/events/{id}/edit")
+    public String etkinlikDuzenleSayfasi(@PathVariable Long id, Model model) {
+        GrupEtkinligi etkinlik = grupEtkinligiService.getDuzenlenebilirEtkinlik(id, authService.kullaniciGerekli());
+        model.addAttribute("etkinlik", etkinlik);
+        model.addAttribute("rota", etkinlik.getRota());
+        model.addAttribute("aktiviteTurleri", AktiviteTuru.values());
+        model.addAttribute("aktifMenu", "routes");
+        return "rota-paylas";
     }
 
     /** Canlı takip ekranı (yalnızca katılımcılar) */
@@ -73,7 +86,7 @@ public class RotaController {
     public String canliAktivite(@PathVariable Long etkinlikId, Model model) {
         Kullanici ben = authService.kullaniciGerekli();
         GrupEtkinligi etkinlik = grupEtkinligiService.durumuGuncelle(grupEtkinligiService.getEtkinlikById(etkinlikId));
-        if (!etkinlik.katilimciMi(ben)) {
+        if (!etkinlik.katilimciMi(ben) || etkinlik.getDurum() == EtkinlikDurumu.CANCELLED) {
             return "redirect:/events/" + etkinlikId;
         }
         model.addAttribute("simulasyonAcik", simulasyonAcik);

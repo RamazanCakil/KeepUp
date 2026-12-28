@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>İki Adımlı Giriş - KeepUp</title>
+    <link rel="stylesheet" th:href="@{/css/stil.css}" href="/css/stil.css">
+    <style>
+        body { background: linear-gradient(135deg, #0f4c2a 0%, #1a7a3f 50%, #2d9b5a 100%); min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+        .auth-container { background: white; border-radius: 24px; padding: 48px 40px; width: 100%; max-width: 440px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+        .auth-brand { text-align: center; margin-bottom: 32px; }
+        .auth-brand .logo { font-size: 48px; display: block; margin-bottom: 8px; }
+        .auth-brand h1 { font-size: 28px; font-weight: 800; color: #0f4c2a; margin: 0; }
+        .auth-brand p { color: #64748b; font-size: 14px; margin: 4px 0 0; }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 8px; }
+        .form-group input { width: 100%; padding: 14px 16px; border: 2px solid #e2e8f0; border-radius: 12px; font-size: 15px; font-family: inherit; outline: none; transition: border-color 0.2s; box-sizing: border-box; }
+        .form-group input:focus { border-color: #2d9b5a; }
+        .btn-auth { width: 100%; padding: 16px; background: linear-gradient(135deg, #0f4c2a, #2d9b5a); color: white; border: none; border-radius: 14px; font-size: 16px; font-weight: 700; cursor: pointer; font-family: inherit; transition: transform 0.2s; margin-top: 8px; }
+        .btn-auth:hover { transform: translateY(-1px); }
+        .error-msg { background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; padding: 12px 16px; border-radius: 10px; font-size: 13px; margin-bottom: 16px; display: none; }
+        .success-msg { background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; padding: 12px 16px; border-radius: 10px; font-size: 13px; margin-bottom: 16px; display: none; }
+    </style>
+</head>
+<body>
+    <div class="auth-container">
+        <div class="auth-brand">
+            <span class="logo">🔐</span>
+            <h1>İki Adımlı Giriş</h1>
+            <p th:if="${!kurulu}">Yönetici araçları, girişte telefonundaki kod da sorulunca açılır</p>
+            <p th:if="${kurulu}">Kurulu. Telefonunu değiştirdiysen buradan yeniden kurabilirsin</p>
+        </div>
+
+        <div id="errorMsg" class="error-msg" role="alert"></div>
+        <div id="successMsg" class="success-msg" role="status"></div>
+
+        <form id="baslatForm">
+            <p style="font-size:14px;color:#374151;line-height:1.6;">Önce telefonuna bir doğrulama uygulaması kur (ör. Google Authenticator ya da Microsoft Authenticator).</p>
+            <div class="form-group">
+                <label for="password">KeepUp şifren</label>
+                <input type="password" id="password" autocomplete="current-password" maxlength="72" required>
+            </div>
+            <div class="form-group" th:if="${kurulu}">
+                <label for="oldCode">Şu anki uygulamadaki kod</label>
+                <input type="text" id="oldCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>
+            </div>
+            <button type="submit" class="btn-auth">Devam Et</button>
+        </form>
+
+        <form id="onayForm" style="display:none;">
+            <p style="font-size:14px;color:#374151;line-height:1.6;">Uygulamada karekodu okut. Aynı telefondaysan anahtarı elle yazabilirsin:</p>
+            <img id="qr" alt="Doğrulama uygulamasında okutulacak karekod" style="display:block;width:220px;margin:0 auto 12px;">
+            <p style="text-align:center;font-family:monospace;font-size:14px;word-break:break-all;" id="secret"></p>
+            <div class="form-group">
+                <label for="code">Uygulamada görünen 6 haneli kod</label>
+                <input type="text" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>
+            </div>
+            <button type="submit" class="btn-auth">Kurulumu Bitir</button>
+        </form>
+
+        <p style="text-align:center;margin-top:18px;"><a href="/profile" style="color:#64748b;font-size:13px;">← Profiline dön</a></p>
+    </div>
+
+    <script>
+        const oge = id => document.getElementById(id);
+        function goster(id, mesaj) {
+            oge('errorMsg').style.display = oge('successMsg').style.display = 'none';
+            if (!id) return;
+            oge(id).textContent = mesaj;
+            oge(id).style.display = 'block';
+        }
+        async function gonder(form, adres, govde) {
+            const buton = form.querySelector('.btn-auth');
+            buton.disabled = true;
+            goster();
+            try {
+                const yanit = await fetch(adres, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(govde) });
+                const veri = await yanit.json().catch(() => ({}));
+                if (yanit.ok && veri.basarili) return veri;
+                goster('errorMsg', veri.mesaj || 'İşlem başarısız oldu. Tekrar dene.');
+            } catch (hata) {
+                goster('errorMsg', 'Sunucuya bağlanılamadı. Lütfen tekrar deneyin.');
+            } finally {
+                buton.disabled = false;
+            }
+            return null;
+        }
+        oge('baslatForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const veri = await gonder(e.target, '/api/auth/iki-adim/baslat', { sifre: oge('password').value, kod: oge('oldCode') ? oge('oldCode').value : null });
+            if (!veri) return;
+            oge('qr').src = veri.veri.karekod;
+            oge('secret').textContent = veri.veri.anahtar.replace(/(.{4})/g, '$1 ').trim();
+            e.target.style.display = 'none';
+            oge('onayForm').style.display = 'block';
+            oge('code').focus();
+        });
+        oge('onayForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const veri = await gonder(e.target, '/api/auth/iki-adim/onayla', { kod: oge('code').value });
+            if (!veri) return;
+            e.target.style.display = 'none';
+            goster('successMsg', veri.mesaj);
+        });
+    </script>
+</body>
+</html>

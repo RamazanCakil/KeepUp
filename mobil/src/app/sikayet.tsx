@@ -101,7 +101,7 @@ function Engel({ tur, kullaniciId, ad }: { tur: SikayetTuru; kullaniciId: string
       <Madde>Birbirinizin profilini, gönderilerini, yorumlarını, sohbet mesajlarını ve canlı konumunu görmezsiniz.</Madde>
       <Madde>Takipleşmeniz biter. Birbirinizin düzenlediği, henüz başlamamış etkinliklerden çıkarılırsınız.</Madde>
       <Madde>Ona haber verilmez. Engeli Profili Düzenle → "Engellediğim kişiler" bölümünden kaldırabilirsin.</Madde>
-      <Yazi boyut={13} renkli={renk.soluk}>Akış herkese açık olduğu için, giriş yapmadan bakan biri gönderilerini yine görebilir.</Yazi>
+      <Yazi boyut={13} renkli={renk.soluk}>Herkese açık gönderilerini, giriş yapmadan bakan biri yine görebilir.</Yazi>
       <FormHatasi mesaj={hata} />
       <Buton tur="tehlike" yazi="Engelle" onPress={engelle} bekliyor={bekliyor} />
       <Buton tur="metin" yazi="Vazgeç" onPress={() => router.back()} />

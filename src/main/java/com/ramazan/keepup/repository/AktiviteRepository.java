@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Repository
 public interface AktiviteRepository extends JpaRepository<Aktivite, Long> {
@@ -24,8 +25,8 @@ public interface AktiviteRepository extends JpaRepository<Aktivite, Long> {
 
     Optional<Aktivite> findFirstByGrupEtkinligiIdAndKullaniciId(Long etkinlikId, Long kullaniciId);
 
-    @Query("SELECT COUNT(DISTINCT a.kullanici.id) FROM Aktivite a WHERE a.grupEtkinligi.id = :etkinlikId")
-    long countDistinctKullanicilarByEtkinlikId(@Param("etkinlikId") Long etkinlikId);
+    @Query("SELECT DISTINCT a.kullanici.id FROM Aktivite a WHERE a.grupEtkinligi.id = :etkinlikId")
+    Set<Long> bitirenIdler(@Param("etkinlikId") Long etkinlikId);
 
     @Query("SELECT COALESCE(SUM(a.mesafeKm), 0.0) FROM Aktivite a WHERE a.kullanici.id = :kullaniciId")
     Double sumMesafeByKullaniciId(@Param("kullaniciId") Long kullaniciId);

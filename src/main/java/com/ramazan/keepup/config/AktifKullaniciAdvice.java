@@ -21,4 +21,10 @@ public class AktifKullaniciAdvice {
     public Kullanici mevcutKullanici() {
         return authService.mevcutKullaniciVeyaNull();
     }
+
+    /** Oturum iki adımlı girişle açılmış bir yönetici oturumu mu? */
+    @ModelAttribute("yoneticiMi")
+    public boolean yoneticiMi() {
+        return authService.yoneticiOturumuMu();
+    }
 }

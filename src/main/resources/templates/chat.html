@@ -35,7 +35,10 @@
                     <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"></path></svg>
                     <span>Rota Detayı</span>
                 </a>
-                <a th:if="${etkinlik.durum.name() == 'ACTIVE'}" th:href="@{'/live/' + ${etkinlik.id}}" class="btn-live-pill">🔴 Canlı Takip</a>
+                <div class="chat-top-actions">
+                    <a th:if="${etkinlik.durum.name() == 'ACTIVE'}" th:href="@{'/live/' + ${etkinlik.id}}" class="btn-live-pill">🔴 Canlı Takip</a>
+                    <button type="button" id="ayrilBtn" class="btn-leave-group" th:attr="data-etkinlik-id=${etkinlik.id}, data-durum=${etkinlik.durum.name()}, data-organizator=${organizatorMu}, data-kisi=${etkinlik.katilimciSayisi}">Gruptan Ayrıl</button>
+                </div>
             </div>
 
             <div class="chat-title-center">
@@ -127,6 +130,7 @@
             try {
                 const mesajlar = await KeepUp.api(`/api/events/${ETKINLIK_ID}/messages?sonra=${sonId}`);
                 mesajlar.forEach(mesajEkle);
+                if (mesajlar.length) KeepUp.sohbetOkundu(ETKINLIK_ID);
             } catch (e) { /* bağlantı hatası: sonraki denemede tekrar */ }
         }
 
@@ -148,8 +152,11 @@
             }
         });
 
+        KeepUp.ayrilDugmesi(adres => { window.location.href = adres; });
         enAltaKaydir();
         setInterval(yokla, 3000);
+        KeepUp.sohbetOkundu(ETKINLIK_ID);
+        document.addEventListener('visibilitychange', () => KeepUp.sohbetOkundu(ETKINLIK_ID));
     </script>
 </body>
 </html>

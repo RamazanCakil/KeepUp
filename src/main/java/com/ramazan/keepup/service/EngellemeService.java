@@ -32,9 +32,9 @@ public class EngellemeService {
     private final TakipRepository takipRepository;
     private final GrupEtkinligiRepository grupEtkinligiRepository;
 
-    /** İçeriği bu kişiye gösterilmeyecek üyeler: arasında engel olanlar ve askıya alınmış hesaplar. */
+    /** İçeriği bu kişiye gösterilmeyecek üyeler: arasında engel olanlar askıya alınmış ve e-postası onaylanmamış hesaplar. */
     public Set<Long> gizliIdler(Kullanici bakan) {
-        Set<Long> idler = new HashSet<>(kullaniciRepository.askidakiIdler());
+        Set<Long> idler = new HashSet<>(kullaniciRepository.gorunmeyenIdler());
         if (bakan != null) {
             idler.addAll(engellemeRepository.engellediklerininIdleri(bakan.getId()));
             idler.addAll(engellemeRepository.engelleyenlerinIdleri(bakan.getId()));
@@ -58,7 +58,7 @@ public class EngellemeService {
     @Transactional
     public void engelle(Kullanici ben, Long hedefId) {
         if (ben.getId().equals(hedefId)) throw new HataliIstekException("Kendini engelleyemezsin.");
-        Kullanici hedef = kullaniciRepository.findById(hedefId).filter(k -> k.getSilinmeZamani() == null)
+        Kullanici hedef = kullaniciRepository.findById(hedefId).filter(k -> k.getSilinmeZamani() == null && !k.isDogrulamaBekliyor())
                 .orElseThrow(() -> new KaynakBulunamadiException("Kullanıcı bulunamadı"));
         if (engelledimMi(ben, hedefId)) return;
 

@@ -11,6 +11,7 @@ import { useBildirim } from '@/bilesenler/Bildirim';
 import { IcerikMenusu } from '@/bilesenler/IcerikMenusu';
 import { Avatar, Buton, profileGit, Yazi, Yukleniyor } from '@/bilesenler/temel';
 import { gunAy, ilkAd, saat } from '@/ortak/bicim';
+import { gruptanAyril } from '@/ortak/gruptanAyril';
 import { useAralik, useVeri } from '@/ortak/kancalar';
 import { DURUM_ADI, TURLER } from '@/ortak/tur';
 import { useOturum } from '@/oturum/Oturum';
@@ -29,6 +30,7 @@ export default function GrupSohbeti() {
   const [metin, setMetin] = useState('');
   const [gonderiliyor, setGonderiliyor] = useState(false);
   const [onde, setOnde] = useState(false);
+  const [ayriliyor, setAyriliyor] = useState(false);
   const sonId = useRef(0);
 
   // Aynı mesaj hem gönderme yanıtından hem sorgudan gelebilir: id'ye göre tekilleştirilir
@@ -41,6 +43,7 @@ export default function GrupSohbeti() {
     if (bastan) sonId.current = 0;
     try {
       const yeniler = await api<ChatMesaji[]>(`/api/events/${id}/messages${sonId.current ? `?sonra=${sonId.current}` : ''}`);
+      if (bastan || yeniler.length) api(`/api/events/${id}/messages/read`, { method: 'POST' }).catch(() => {}); // "yeni mesaj" bildirimi okundu
       if (yeniler.length) sonId.current = Math.max(...yeniler.map((m) => m.id));
       if (bastan) setMesajlar(yeniler);
       else if (yeniler.length || !mesajlar) ekle(yeniler);
@@ -64,6 +67,16 @@ export default function GrupSohbeti() {
   };
 
   const e = etkinlik.veri;
+  const ayril = async () => {
+    if (!e) return;
+    setAyriliyor(true);
+    try {
+      const sonuc = await gruptanAyril(e, ben?.id);
+      // Altta süren canlı takip varsa önce o ekran kendini durdurur (useAyrilinca), sonra kapatılabilir
+      if (sonuc) setTimeout(() => { if (sonuc.etkinlikSilindi) router.dismissTo('/rotalar'); else router.dismissTo({ pathname: '/events/[id]', params: { id } }); }, 100);
+    } catch (h) { bildir(hataMetni(h), 'hata'); }
+    finally { setAyriliyor(false); }
+  };
   return (
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={baslikBoyu - bottom} style={{ flex: 1, backgroundColor: '#fff' }}>
       <Stack.Screen options={{ title: e?.baslik ?? 'Grup Sohbeti' }} />
@@ -77,9 +90,10 @@ export default function GrupSohbeti() {
               </Pressable>
             ))}
           </ScrollView>
-          <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'center' }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
             <Buton kucuk tur="cerceve" yazi="Rota Detayı" onPress={() => router.push({ pathname: '/events/[id]', params: { id } })} />
             {e.durum === 'ACTIVE' && <Buton kucuk tur="canli" yazi="🔴 Canlı Takip" onPress={() => router.push({ pathname: '/live/[id]', params: { id } })} />}
+            <Buton kucuk tur="metinTehlike" yazi="Gruptan Ayrıl" onPress={ayril} bekliyor={ayriliyor} />
           </View>
         </View>
       )}

@@ -30,11 +30,14 @@ keepup.satici.meslek-odasi=
 keepup.satici.sunucu=
 # Aşağıdaki e-posta kutusunun firması ve ülkesi, ör. "X Bilişim A.Ş., Türkiye"
 keepup.satici.eposta-firmasi=
-# Metinleri bir hukukçu onayladıktan sonra true yapın: "taslak" uyarısı kalkar. Yayında true olmadan uygulama açılmaz.
+# Bu iki firmadan biri verileri Türkiye dışında tutuyorsa evet, ikisi de Türkiye'de tutuyorsa hayir yazın.
+# "evet" ise firmayla KVKK standart sözleşmesi imzalanıp 5 iş günü içinde KVKK'ya bildirilmelidir.
+keepup.satici.yurt-disi-aktarim=
+# Metinleri baştan sona okuyup kabul ettikten sonra true yapın (mümkünse bir hukukçuya da gösterin): "taslak" uyarısı kalkar. Yayında true olmadan uygulama açılmaz.
 keepup.yasal.metinler-onayli=false
 
 # ------------------------------------------------------------------
-# "Şifremi unuttum" e-postalarını gönderen kutu. Değerler e-posta firmanın SMTP ayarları sayfasında yazar.
+# Kayıt doğrulama ve "Şifremi unuttum" e-postalarını gönderen kutu. Değerler e-posta firmanın SMTP ayarları sayfasında yazar.
 # Bilgisayarda denerken boş bırakabilirsin: e-posta gönderilmez, bağlantı konsola yazılır.
 # ------------------------------------------------------------------
 # SMTP sunucusu, ör. smtp.firma.com
@@ -48,7 +51,26 @@ keepup.posta.sifre=
 #keepup.posta.gonderen=
 
 # ------------------------------------------------------------------
+# Telefon bildirimleri (mobil uygulama kapalıyken). Zil simgesindeki bildirimler bu ayar olmadan da çalışır.
+# Kurulum: mobil/BENIOKU.md, "Telefon bildirimleri". Bildirimler ABD'deki Expo, Google ve Apple sunucularından geçer.
+# ------------------------------------------------------------------
+#keepup.telefon-bildirimi.acik=true
+# Yayında zorunlu: Expo, Google ve Apple ile KVKK standart sözleşmesi imzalanıp 5 iş günü içinde KVKK'ya bildirildiyse evet
+#keepup.telefon-bildirimi.standart-sozlesme=
+# İsteğe bağlı: expo.dev hesabında "Enhanced Security for Push Notifications" açıldıysa oradaki erişim anahtarı
+#keepup.telefon-bildirimi.expo-anahtari=
+
+# ------------------------------------------------------------------
 # Yalnızca canlı sunucuda
 # ------------------------------------------------------------------
+# Yalnızca bu kodu bilenler üye olabilir (en az 8 karakter). 5651 sayılı Kanun yeni üyelerin yaşının e-Devlet belirteciyle
+# doğrulanmasını istiyor; bu bağlanana kadar kaydı herkese açmayın.
+#keepup.kayit.davet-kodu=
+# Yaş doğrulaması bağlandıktan sonra davet kodunu silip bunu açın
+#keepup.kayit.herkese-acik=true
+
 # MySQL'deki "keepup" kullanıcısının şifresi (en az 12 karakter)
 #keepup.db.sifre=
+
+# Yönetici: önce "UPDATE users SET role='ADMIN' WHERE username='...'" çalıştır, sonra sitede /iki-adim sayfasından
+# iki adımlı girişi kur. Telefon kaybolursa: UPDATE users SET totp_secret=NULL WHERE username='...'

@@ -12,6 +12,7 @@ import { RotaOnizleme } from '@/bilesenler/RotaOnizleme';
 import { Avatar, Banner, Bilgi, Buton, Etiket, Kart, profileGit, Yazi, Yukleniyor } from '@/bilesenler/temel';
 import { kalanSure, km, saat, tarihAyristir, uzunTarih } from '@/ortak/bicim';
 import { onayla } from '@/ortak/diyalog';
+import { gruptanAyril } from '@/ortak/gruptanAyril';
 import { useAralik, useVeri } from '@/ortak/kancalar';
 import { turMetni } from '@/ortak/tur';
 import { useOturum } from '@/oturum/Oturum';
@@ -44,10 +45,22 @@ export default function EtkinlikDetay() {
   };
   const katil = () => yap(() => api(`/api/events/${id}/join`, { method: 'POST' }), sohbeteGit);
   const ayril = async () => {
-    if (await onayla('Gruptan ayrıl', 'Bu rotadan ve grup sohbetinden ayrılmak istediğine emin misin?', 'Ayrıl', true)) yap(() => api(`/api/events/${id}/leave`, { method: 'POST' }));
+    setBekliyor(true);
+    try {
+      const sonuc = await gruptanAyril(e, ben?.id);
+      if (sonuc?.etkinlikSilindi) router.dismissTo('/rotalar');
+      else if (sonuc) await veri.oku();
+    } catch (h) { bildir(hataMetni(h), 'hata'); }
+    finally { setBekliyor(false); }
   };
   const baslat = async () => {
     if (await onayla('Etkinlik şimdi başlatılsın mı?', 'Tüm katılımcılar için canlı takip açılır.', 'Başlat')) yap(() => api(`/api/events/${id}/start`, { method: 'POST' }), canliyaGit);
+  };
+
+  const iptalEt = async () => {
+    const digerleri = e.katilimciSayisi - 1;
+    const mesaj = `Bu geri alınamaz.${digerleri > 0 ? ` Diğer ${digerleri} katılımcıya bildirim gider.` : ''} Grup sohbeti açık kalır, nedenini oradan yazabilirsin.`;
+    if (await onayla('Etkinlik iptal edilsin mi?', mesaj, 'İptal Et', true)) yap(() => api(`/api/events/${id}/cancel`, { method: 'POST' }));
   };
 
   return (
@@ -63,18 +76,20 @@ export default function EtkinlikDetay() {
         </View>
       </Banner>
 
-      <RotaOnizleme koordinatlar={e.rota.rotaKoordinatlariJson} yazi={`${km(e.rota.mesafeKm)} • ~${e.rota.tahminiDakika} dk${e.rota.yukseklikKazanci ? ` • +${e.rota.yukseklikKazanci} m` : ''}`} />
+      {/* key: katılınca tam rota gelir, harita yeniden çizilsin */}
+      <RotaOnizleme key={String(e.rota.uclariGizli)} koordinatlar={e.rota.rotaKoordinatlariJson} uclariGizli={e.rota.uclariGizli} yazi={`${km(e.rota.mesafeKm)} • ~${e.rota.tahminiDakika} dk${e.rota.yukseklikKazanci ? ` • +${e.rota.yukseklikKazanci} m` : ''}`} />
 
       <Kart style={{ gap: 14 }}>
+        {e.rota.uclariGizli && <Yazi boyut={12} renkli={renk.soluk}>🔒 Rotanın başlangıç ve bitiş çevresi gizli. Tam rotayı yalnızca gruba katılanlar görür.</Yazi>}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           <Bilgi etiket="Tarih" deger={uzunTarih(e.etkinlikTarihi)} /><Bilgi etiket="Saat" deger={saat(e.etkinlikSaati)} />
           <Bilgi etiket="Zorluk" deger={e.zorluk} /><Bilgi etiket="Mesafe" deger={km(e.rota.mesafeKm)} />
         </View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Yazi boyut={22}>📍</Yazi>
+          <Yazi boyut={22}>{e.girisGerekli ? '🔒' : '📍'}</Yazi>
           <View style={{ flex: 1 }}>
             <Yazi boyut={12} renkli={renk.soluk}>Yer / Buluşma Noktası</Yazi>
-            <Yazi kalinlik="kalin" boyut={15}>{e.bulusmaNoktasi}</Yazi>
+            <Yazi kalinlik="kalin" boyut={15}>{e.girisGerekli ? 'Buluşma yerini ve katılımcıları görmek için giriş yap' : e.bulusmaNoktasi}</Yazi>
             {e.rota.bitisKonumAdi && <Yazi boyut={12} renkli={renk.soluk}>Bitiş: {e.rota.bitisKonumAdi}</Yazi>}
           </View>
         </View>
@@ -99,6 +114,11 @@ export default function EtkinlikDetay() {
             {katildim && <Buton yazi="💬 Grup Sohbeti" onPress={sohbeteGit} />}
             {bitirdiMi && <Buton tur="cerceve" yazi="Aktivite geçmişimde gör" onPress={() => router.push('/profil')} />}
           </>
+        ) : e.durum === 'CANCELLED' ? (
+          <>
+            <Not>❌ Organizatör bu etkinliği iptal etti.</Not>
+            {katildim && <Buton yazi="💬 Grup Sohbeti" onPress={sohbeteGit} />}
+          </>
         ) : !ben ? (
           <Buton yazi="Giriş yap ve gruba katıl" onPress={() => router.push('/giris')} />
         ) : !katildim ? (
@@ -109,8 +129,17 @@ export default function EtkinlikDetay() {
             {bitirdiMi && <Not>✅ Bu rotayı tamamladın, aktivite geçmişine kaydedildi.</Not>}
             <Buton yazi="💬 Grup Sohbetine Git" onPress={sohbeteGit} />
             {organizatorMu && e.durum === 'PLANNED' && <Buton tur="cerceve" yazi="▶️ Şimdi Başlat (organizatör)" onPress={baslat} bekliyor={bekliyor} />}
-            {!organizatorMu && <Buton tur="metinTehlike" yazi="Gruptan Ayrıl" onPress={ayril} bekliyor={bekliyor} />}
+            {organizatorMu && e.durum === 'PLANNED' && (
+              <>
+                <Buton tur="cerceve" yazi="✏️ Etkinliği Düzenle" onPress={() => router.push({ pathname: '/events/[id]/edit', params: { id } })} />
+                <Buton tur="metinTehlike" yazi="Etkinliği İptal Et" onPress={iptalEt} bekliyor={bekliyor} />
+              </>
+            )}
           </>
+        )}
+        {katildim && <Buton tur="metinTehlike" yazi="Gruptan Ayrıl" onPress={ayril} bekliyor={bekliyor} />}
+        {!katildim && (e.durum === 'PLANNED' || e.durum === 'ACTIVE') && (
+          <Yazi boyut={12} renkli={renk.soluk} style={{ textAlign: 'center' }}>Etkinliği KeepUp değil, paylaşan üye düzenler. Sağlığının ve hava durumunun uygun olduğundan emin ol.</Yazi>
         )}
         {e.durum === 'PLANNED' && <Yazi boyut={12} renkli={renk.soluk} style={{ textAlign: 'center' }}>{katildim ? 'Gruptasın.' : 'Katıldığında grup sohbetine eklenirsin.'} Etkinlik saati gelince canlı takip otomatik başlar.</Yazi>}
       </View>

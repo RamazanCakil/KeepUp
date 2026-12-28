@@ -1,5 +1,8 @@
 package com.ramazan.keepup.controller;
 
+import java.util.Arrays;
+import com.ramazan.keepup.exception.HataliIstekException;
+import com.ramazan.keepup.model.Gorunurluk;
 import com.ramazan.keepup.data_transfer.AktiviteOzetiYaniti;
 import com.ramazan.keepup.data_transfer.ApiYaniti;
 import com.ramazan.keepup.data_transfer.AktiviteBitirmeIstegi;
@@ -48,7 +51,13 @@ public class AktiviteRestController {
         List<String> gorseller = govde.get("gorseller") instanceof List<?> l
                 ? l.stream().filter(String.class::isInstance).map(String.class::cast).toList()
                 : List.of();
-        AktiviteOzetiYaniti paylasilan = aktiviteService.aktiviteyiPostOlarakPaylas(id, authService.kullaniciGerekli(), baslik, hikaye, gorseller);
+        Gorunurluk gorunurluk = null;
+        if (govde.get("gorunurluk") instanceof String s) {
+            // Anlaşılmayan bir seçim sessizce "herkese açık" sayılmasın
+            gorunurluk = Arrays.stream(Gorunurluk.values()).filter(g -> g.name().equals(s)).findFirst()
+                    .orElseThrow(() -> new HataliIstekException("Gönderiyi kimlerin göreceğini seç."));
+        }
+        AktiviteOzetiYaniti paylasilan = aktiviteService.aktiviteyiPostOlarakPaylas(id, authService.kullaniciGerekli(), baslik, hikaye, gorseller, gorunurluk);
         return ResponseEntity.ok(ApiYaniti.ok("Aktivite akışta paylaşıldı!", paylasilan));
     }
 

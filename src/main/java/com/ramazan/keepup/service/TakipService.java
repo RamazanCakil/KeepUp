@@ -28,6 +28,7 @@ public class TakipService {
     private final KullaniciRepository kullaniciRepository;
     private final PostRepository postRepository;
     private final EngellemeService engellemeService;
+    private final PostService postService;
 
     @Transactional
     public boolean kullaniciTakipEt(Long takipciId, Long hedefKullaniciId) {
@@ -103,7 +104,7 @@ public class TakipService {
         if (takipEdilenIdler.isEmpty()) {
             return Collections.emptyList();
         }
-        return postRepository.findAllByOrderByOlusturulmaZamaniDesc().stream()
+        return postService.gorunenler(postRepository.findAllByOrderByOlusturulmaZamaniDesc(), ben).stream()
                 .filter(p -> p.getKullanici() != null && takipEdilenIdler.contains(p.getKullanici().getId()))
                 .collect(Collectors.toList());
     }

@@ -64,8 +64,9 @@ public class VeritabaniYedekService {
             sb.append("\n-- ------------------------------------------------------------------------------\n");
             sb.append("-- 1. Kullanıcılar (users)\n");
             sb.append("-- ------------------------------------------------------------------------------\n");
+            // İki adımlı girişin anahtarı (totp_secret) bilerek yazılmaz: yedeği ele geçiren kod üretemesin
             for (Kullanici u : kullanicilar) {
-                sb.append("INSERT INTO `users` (`id`, `username`, `full_name`, `email`, `password`, `avatar_url`, `bio`, `location`, `role`, `created_at`, `premium_until`, `profile_theme`, `suspended_at`) VALUES (")
+                sb.append("INSERT INTO `users` (`id`, `username`, `full_name`, `email`, `password`, `avatar_url`, `bio`, `location`, `role`, `created_at`, `premium_until`, `profile_theme`, `suspended_at`, `email_unverified`, `terms_accepted_at`, `terms_version`) VALUES (")
                         .append(u.getId()).append(", ")
                         .append(sqlMetni(u.getKullaniciAdi())).append(", ")
                         .append(sqlMetni(u.getAdSoyad())).append(", ")
@@ -78,7 +79,10 @@ public class VeritabaniYedekService {
                         .append(u.getOlusturulmaZamani() != null ? "'" + u.getOlusturulmaZamani().format(TARIH_SAAT_BICIMI) + "'" : "NOW()").append(", ")
                         .append(u.getPremiumBitis() != null ? "'" + u.getPremiumBitis().format(TARIH_SAAT_BICIMI) + "'" : "NULL").append(", ")
                         .append(sqlMetni(u.getProfilTemasi() != null ? u.getProfilTemasi().name() : null)).append(", ")
-                        .append(u.getAskiyaAlinmaZamani() != null ? "'" + u.getAskiyaAlinmaZamani().format(TARIH_SAAT_BICIMI) + "'" : "NULL")
+                        .append(u.getAskiyaAlinmaZamani() != null ? "'" + u.getAskiyaAlinmaZamani().format(TARIH_SAAT_BICIMI) + "'" : "NULL").append(", ")
+                        .append(u.isDogrulamaBekliyor() ? "1" : "0").append(", ")
+                        .append(u.getKosullarKabulZamani() != null ? "'" + u.getKosullarKabulZamani().format(TARIH_SAAT_BICIMI) + "'" : "NULL").append(", ")
+                        .append(sqlMetni(u.getKosullarSurumu()))
                         .append(") ON DUPLICATE KEY UPDATE `full_name`=VALUES(`full_name`);\n");
             }
         }
@@ -406,6 +410,9 @@ public class VeritabaniYedekService {
                 .append("  `premium_until` DATETIME DEFAULT NULL,\n")
                 .append("  `profile_theme` VARCHAR(30) DEFAULT NULL,\n")
                 .append("  `suspended_at` DATETIME DEFAULT NULL,\n")
+                .append("  `email_unverified` BIT(1) DEFAULT NULL,\n")
+                .append("  `terms_accepted_at` DATETIME DEFAULT NULL,\n")
+                .append("  `terms_version` VARCHAR(20) DEFAULT NULL,\n")
                 .append("  PRIMARY KEY (`id`)\n")
                 .append(") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;\n\n");
 

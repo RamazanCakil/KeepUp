@@ -4,14 +4,15 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { api, gorselYukle, hataMetni } from '@/api/istemci';
-import type { Aktivite, ApiYaniti } from '@/api/tipler';
+import type { Aktivite, ApiYaniti, Gorunurluk } from '@/api/tipler';
 import { useBildirim } from '@/bilesenler/Bildirim';
 import { Ekran } from '@/bilesenler/Ekran';
 import { RotaOnizleme } from '@/bilesenler/RotaOnizleme';
-import { Banner, Bilgi, Buton, Etiket, FormHatasi, Girdi, Kart, Yazi, Yukleniyor } from '@/bilesenler/temel';
+import { Banner, Bilgi, Buton, Etiket, FormHatasi, Girdi, Kart, Secenekler, Yazi, Yukleniyor } from '@/bilesenler/temel';
 import { gunAy, km } from '@/ortak/bicim';
 import { fotografSec } from '@/ortak/fotograf';
 import { useVeri } from '@/ortak/kancalar';
+import { GORUNURLUKLER } from '@/ortak/gorunurluk';
 import { turMetni } from '@/ortak/tur';
 import { renk } from '@/tema';
 
@@ -29,6 +30,7 @@ function Form({ aktivite: a }: { aktivite: Aktivite }) {
   const [baslik, setBaslik] = useState(a.baslik);
   const [hikaye, setHikaye] = useState('');
   const [fotograflar, setFotograflar] = useState<{ uri: string; url: string | null }[]>([]); // url gelene kadar yükleniyor
+  const [gorunurluk, setGorunurluk] = useState<Gorunurluk>('PUBLIC');
   const [hata, setHata] = useState('');
   const [bekliyor, setBekliyor] = useState(false);
   const yukleniyor = fotograflar.some((f) => !f.url);
@@ -55,7 +57,7 @@ function Form({ aktivite: a }: { aktivite: Aktivite }) {
     setHata('');
     setBekliyor(true);
     try {
-      const { veri } = await api<ApiYaniti<Aktivite>>(`/api/activities/${a.id}/share`, { method: 'POST', body: { baslik: baslik.trim(), hikaye: hikaye.trim(), gorseller: fotograflar.map((f) => f.url) } });
+      const { veri } = await api<ApiYaniti<Aktivite>>(`/api/activities/${a.id}/share`, { method: 'POST', body: { baslik: baslik.trim(), hikaye: hikaye.trim(), gorseller: fotograflar.map((f) => f.url), gorunurluk } });
       router.replace({ pathname: '/posts/[id]', params: { id: String(veri.postId) } });
     } catch (e) {
       setHata(hataMetni(e));
@@ -65,7 +67,7 @@ function Form({ aktivite: a }: { aktivite: Aktivite }) {
 
   return (
     <Ekran>
-      <Banner baslik="Aktiviteni Paylaş" alt="Fotoğraf ekle, hikayeni yaz; rota haritan ve istatistiklerinle birlikte herkes görebilsin." ust={<Etiket yazi={turMetni(a.aktiviteTuru)} zemin="rgba(255,255,255,0.9)" />} />
+      <Banner baslik="Aktiviteni Paylaş" alt="Fotoğraf ekle, hikayeni yaz; rota haritan ve istatistiklerinle birlikte paylaş." ust={<Etiket yazi={turMetni(a.aktiviteTuru)} zemin="rgba(255,255,255,0.9)" />} />
       <RotaOnizleme koordinatlar={a.rotaKoordinatlariJson} yazi={`${km(a.mesafeKm, 2)} • ${a.sureMetni}`} />
       <Kart style={{ gap: 16 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
@@ -90,6 +92,9 @@ function Form({ aktivite: a }: { aktivite: Aktivite }) {
           </View>
         </View>
         <Girdi etiket="Hikayen" placeholder="Rota nasıldı? Neler gördün, nasıl hissettin?" cokSatir={4} maxLength={4000} value={hikaye} onChangeText={setHikaye} />
+        <Secenekler etiket="Kimler görebilir?" secenekler={GORUNURLUKLER} secili={gorunurluk} degis={setGorunurluk} />
+        <Yazi boyut={12} renkli={renk.soluk} style={{ lineHeight: 18 }}>Takip isteği onay beklemez: "Takipçiler" seçersen seni takip eden herkes görür. Bunu sonradan gönderinin sayfasından değiştirebilirsin.</Yazi>
+        <Yazi boyut={12} renkli={renk.soluk} style={{ lineHeight: 18 }}>🔒 Rotanın başlangıç ve bitiş çevresi başkalarına gösterilmez. Fotoğraflarında evin ya da adresin görünmediğinden emin ol.</Yazi>
         <FormHatasi mesaj={hata} />
         <Buton yazi={yukleniyor ? 'Fotoğraflar yükleniyor' : 'Akışta Paylaş'} onPress={paylas} bekliyor={bekliyor} pasif={yukleniyor} />
       </Kart>

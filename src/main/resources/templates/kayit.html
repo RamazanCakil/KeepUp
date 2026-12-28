@@ -88,8 +88,19 @@
                 <textarea id="bio" placeholder="Doğa tutkunu, hafta sonu koşucusu 🌲"></textarea>
             </div>
 
+            <div class="form-group" th:if="${davetli}">
+                <label for="inviteCode">Davet Kodu</label>
+                <input type="text" id="inviteCode" maxlength="100" autocomplete="off" required>
+            </div>
+
             <label class="notice-check"><input type="checkbox" id="privacyRead" required>
                 <span><a href="/gizlilik" target="_blank">Gizlilik ve Aydınlatma Metni</a>'ni okudum ve anladım.</span></label>
+
+            <label class="notice-check"><input type="checkbox" id="termsAccepted" required>
+                <span><a href="/kullanim-kosullari" target="_blank">Kullanım Koşulları</a>'nı okudum, kabul ediyorum. Spor yaparken kendi sağlığımdan ve güvenliğimden sorumlu olduğumu biliyorum.</span></label>
+
+            <label class="notice-check"><input type="checkbox" id="adultDeclared" required>
+                <span>18 yaşımı doldurdum.</span></label>
 
             <button type="submit" class="btn-auth">Hesabımı Oluştur →</button>
 
@@ -128,6 +139,9 @@
                 email: document.getElementById('email').value.trim(),
                 sifre,
                 aydinlatmaOkundu: document.getElementById('privacyRead').checked,
+                kosullarKabul: document.getElementById('termsAccepted').checked,
+                onSekizYasinda: document.getElementById('adultDeclared').checked,
+                davetKodu: document.getElementById('inviteCode')?.value.trim() || null,
                 konum: document.getElementById('location').value.trim() || null,
                 bio: document.getElementById('bio').value.trim() || null
             };
@@ -141,8 +155,10 @@
                 });
                 const yanitGovdesi = await yanit.json().catch(() => ({}));
                 if (yanit.ok && yanitGovdesi.basarili) {
-                    basariGoster('Hesabınız oluşturuldu! Yönlendiriliyorsunuz...');
-                    window.location.href = yonlendirmeHedefi();
+                    basariGoster(yanitGovdesi.mesaj);
+                    if (yanitGovdesi.veri) window.location.href = yonlendirmeHedefi();
+                    else document.getElementById('registerForm').style.display = 'none'; // adresini doğrulaması bekleniyor
+                    window.scrollTo(0, 0);
                 } else {
                     hataGoster(yanitGovdesi.mesaj || 'Kayıt sırasında bir hata oluştu.');
                 }

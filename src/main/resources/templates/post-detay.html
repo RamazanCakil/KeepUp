@@ -15,7 +15,7 @@
                 <span class="activity-type-badge" th:text="${post.aktiviteTuru.emoji + ' ' + post.aktiviteTuru.gorunenAd}">🚴‍♂️ Bisiklet</span>
             </div>
             <h1 class="banner-title" th:text="${post.baslik}">Aktivite</h1>
-            <p class="banner-subtitle" th:text="${post.konum}">Konum</p>
+            <p class="banner-subtitle" th:if="${post.konum != null}" th:text="${post.konum}">Konum</p>
         </div>
 
         <article class="story-card" th:attr="data-post-id=${post.id}">
@@ -30,8 +30,16 @@
                         </p>
                     </div>
                 </a>
+                <span class="post-visibility" th:if="${!sahibiMi && post.gorunurluk.name() != 'PUBLIC'}" th:text="${post.gorunurluk.emoji + ' ' + post.gorunurluk.gorunenAd}">👥 Takipçiler</span>
                 <button th:if="${sahibiMi}" class="btn-text-danger" th:onclick="|postSil(${post.id})|">Gönderiyi Sil</button>
                 <th:block th:if="${!sahibiMi && post.kullanici != null}"><button th:replace="~{fragments/layout :: icerikMenusu('GONDERI', ${post.id}, ${post.kullanici.id}, ${post.kullaniciAdSoyad})}"></button></th:block>
+            </div>
+
+            <div class="visibility-row" th:if="${sahibiMi}">
+                <label for="gorunurlukSecimi">Kimler görebilir?</label>
+                <select id="gorunurlukSecimi" class="report-status" th:onchange="|gorunurlukDegistir(${post.id}, this)|">
+                    <option th:each="g : ${gorunurlukler}" th:value="${g.name()}" th:selected="${g == post.gorunurluk}" th:text="${g.emoji + ' ' + g.gorunenAd}">Herkese açık</option>
+                </select>
             </div>
 
             <!-- FOTOĞRAFLAR -->
@@ -112,12 +120,16 @@
                     <h3>🗺️ Tamamlanan Rota</h3>
                     <span class="map-badge">GPS izi</span>
                 </div>
-                <div class="route-leaflet-map" data-route-map="interactive" th:attr="data-coords=${post.rotaKoordinatlariJson}"></div>
-                <div class="route-map-footer">
+                <div class="route-leaflet-map" data-route-map="interactive" th:attr="data-coords=${post.rotaKoordinatlariJson}, data-uclari-gizli=${post.uclariGizli}"></div>
+                <div class="route-map-footer" th:if="${post.uclariGizli}">
+                    <span>🔒 Gizlilik için rotanın başlangıç ve bitiş çevresi gösterilmiyor</span>
+                </div>
+                <div class="route-map-footer" th:unless="${post.uclariGizli}">
                     <span>🟢 Başlangıç</span>
                     <span>〰️ Gidilen yol</span>
                     <span>🏁 Varış</span>
                 </div>
+                <p class="modal-sub" th:if="${sahibiMi}">Tam rotayı yalnızca sen görürsün. Başkalarına başlangıç ve bitiş çevresi gösterilmez.</p>
             </div>
 
             <!-- BİRLİKTE TAMAMLAYANLAR -->
@@ -135,6 +147,10 @@
                         </div>
                     </a>
                 </div>
+            </div>
+
+            <div class="group-participants-section" th:if="${mevcutKullanici == null && post.katilimciSayisi > 0}">
+                <p class="modal-sub" th:text="${post.katilimciSayisi + ' kişiyle birlikte tamamlandı. Kimler olduğunu görmek için giriş yap.'}">3 kişi</p>
             </div>
 
             <!-- YORUMLAR -->
@@ -225,6 +241,18 @@
                 const oge = document.getElementById(id);
                 if (oge) oge.textContent = Math.max(0, (parseInt(oge.textContent) || 0) + fark);
             });
+        }
+
+        async function gorunurlukDegistir(postId, secim) {
+            const onceki = Array.from(secim.options).find(o => o.defaultSelected);
+            try {
+                const yanit = await KeepUp.api(`/api/posts/${postId}/visibility`, { method: 'PUT', body: { gorunurluk: secim.value } });
+                Array.from(secim.options).forEach(o => { o.defaultSelected = o.value === secim.value; });
+                KeepUp.bildirim(yanit.mesaj);
+            } catch (e) {
+                if (onceki) secim.value = onceki.value;
+                KeepUp.bildirim(e.message, 'error');
+            }
         }
 
         async function postSil(postId) {

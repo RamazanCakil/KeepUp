@@ -22,7 +22,7 @@ import java.util.List;
 @Profile("yayin")
 public class YayinKontrolu implements BeanFactoryPostProcessor, EnvironmentAware {
 
-    private static final List<String> YASAL_SAYFALAR = List.of("gizlilik", "mesafeli-satis", "iade", "hakkimizda");
+    private static final List<String> YASAL_SAYFALAR = List.of("gizlilik", "kullanim-kosullari", "mesafeli-satis", "iade", "hakkimizda");
 
     private Environment ortam;
 
@@ -52,8 +52,9 @@ public class YayinKontrolu implements BeanFactoryPostProcessor, EnvironmentAware
             sorunlar.add("keepup.iyzico.base-url canlı adres olmalı: https://api.iyzipay.com (satışı kapalı tutmak için iyzico anahtarlarını boş bırak)");
         }
         for (String alan : List.of("sunucu", "kullanici", "sifre")) {
-            if (oku(o, "keepup.posta." + alan).isEmpty()) sorunlar.add("keepup.posta." + alan + " boş (\"Şifremi unuttum\" e-postaları için)");
+            if (oku(o, "keepup.posta." + alan).isEmpty()) sorunlar.add("keepup.posta." + alan + " boş (doğrulama ve \"Şifremi unuttum\" e-postaları için)");
         }
+        if (oku(o, "keepup.eposta-dogrulama").equals("false")) sorunlar.add("keepup.eposta-dogrulama yayında kapatılamaz");
         List<String> zorunlu = new ArrayList<>(List.of("unvan", "adres", "eposta", "sunucu", "eposta-firmasi"));
         if (satisAcik) zorunlu.addAll(List.of("telefon", "kep"));
         for (String alan : zorunlu) {
@@ -61,6 +62,16 @@ public class YayinKontrolu implements BeanFactoryPostProcessor, EnvironmentAware
         }
         if (satisAcik && oku(o, "keepup.satici.vergi-no").isEmpty() && oku(o, "keepup.satici.mersis").isEmpty()) {
             sorunlar.add("keepup.satici.vergi-no ya da keepup.satici.mersis dolu olmalı");
+        }
+        if (!List.of("evet", "hayir").contains(oku(o, "keepup.satici.yurt-disi-aktarim"))) {
+            sorunlar.add("keepup.satici.yurt-disi-aktarim evet ya da hayir olmalı: sunucu veya e-posta firması veriyi yurt dışında mı tutuyor?");
+        }
+        if (oku(o, "keepup.telefon-bildirimi.acik").equals("true") && !oku(o, "keepup.telefon-bildirimi.standart-sozlesme").equals("evet")) {
+            sorunlar.add("keepup.telefon-bildirimi.acik=true için keepup.telefon-bildirimi.standart-sozlesme=evet olmalı: bildirimler ABD'deki sunuculardan geçer, KVKK m. 9 standart sözleşmesi gerekir");
+        }
+        // 5651 ek m. 4/7: sosyal ağlar yeni üyenin yaşını e-Devlet belirteciyle doğrulamak zorunda, bu henüz bağlı değil
+        if (oku(o, "keepup.kayit.davet-kodu").length() < 8 && !oku(o, "keepup.kayit.herkese-acik").equals("true")) {
+            sorunlar.add("keepup.kayit.davet-kodu en az 8 karakter olmalı: yaş doğrulaması bağlanana kadar kayıt yalnızca davetle açılır");
         }
         if (!oku(o, "keepup.yasal.metinler-onayli").equals("true")) {
             sorunlar.add("keepup.yasal.metinler-onayli=true değil: yasal metinler hâlâ taslak");

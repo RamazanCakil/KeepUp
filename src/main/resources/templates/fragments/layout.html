@@ -63,6 +63,10 @@
                     <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     <span>Rota Oluştur</span>
                 </a>
+                <a th:href="@{/bildirimler}" class="icon-btn bell-btn" id="bildirimZili" title="Bildirimler" aria-label="Bildirimler">
+                    <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.7 21a2 2 0 0 1-3.4 0"></path></svg>
+                    <span class="notification-badge" id="bildirimSayisi" hidden></span>
+                </a>
                 <a th:href="@{/profile}" class="user-profile-badge" th:classappend="${aktif == 'profile'} ? 'active'" th:title="${mevcutKullanici.adSoyad + ' — Profilim'}">
                     <img th:replace="~{fragments/layout :: avatar(${mevcutKullanici.avatarUrl}, ${mevcutKullanici.adSoyad}, ${'profile-avatar' + (mevcutKullanici?.premiumMu ? ' gold-frame' : '')})}">
                 </a>
@@ -102,6 +106,7 @@
 <footer class="site-footer" th:fragment="altBilgi">
     <a th:href="@{/hakkimizda}">Hakkımızda ve İletişim</a>
     <a th:href="@{/gizlilik}">Gizlilik</a>
+    <a th:href="@{/kullanim-kosullari}">Kullanım Koşulları</a>
     <a th:href="@{/mesafeli-satis}">Mesafeli Satış Sözleşmesi</a>
     <a th:href="@{/iade}">İade ve Cayma</a>
     <a href="https://www.openstreetmap.org/copyright" rel="noopener">Harita © OpenStreetMap</a>

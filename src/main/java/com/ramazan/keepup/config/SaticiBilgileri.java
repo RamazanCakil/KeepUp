@@ -12,8 +12,8 @@ import org.springframework.stereotype.Component;
 @Getter
 public class SaticiBilgileri {
 
-    /** Yasal metinler değiştikçe artırılır; her siparişe hangi sürümün onaylandığı yazılır. */
-    public static final String METIN_SURUMU = "2026-12-23";
+    /** Yasal metinler değiştikçe artırılır; her siparişe ve her yeni üyeliğe hangi sürümün onaylandığı yazılır. */
+    public static final String METIN_SURUMU = "2026-12-28-2";
 
     private final String unvan;
     private final String adres;
@@ -25,9 +25,13 @@ public class SaticiBilgileri {
     private final String meslekOdasi;
     /** Sitenin barındırıldığı firma ve ülke; gizlilik metninde görünür */
     private final String sunucu;
-    /** "Şifremi unuttum" e-postalarını taşıyan firma ve ülkesi; gizlilik metninde görünür */
+    /** Doğrulama ve "Şifremi unuttum" e-postalarını taşıyan firma ve ülkesi; gizlilik metninde görünür */
     private final String epostaFirmasi;
-    /** Metinler bir hukukçuya gösterilip kesinleştirildi mi? false iken sayfalarda "taslak" uyarısı çıkar. */
+    /** Sunucu ya da e-posta firması veriyi yurt dışında tutuyorsa true: gizlilik metnine KVKK m. 9 açıklaması eklenir */
+    private final boolean yurtDisiAktarim;
+    /** Telefon bildirimleri açıksa gizlilik metnine Expo, Google ve Apple'a aktarım eklenir */
+    private final boolean telefonBildirimi;
+    /** Site sahibi metinleri okuyup kesinleştirdi mi? false iken sayfalarda "taslak" uyarısı çıkar. */
     private final boolean metinlerOnayli;
 
     public SaticiBilgileri(@Value("${keepup.satici.unvan:}") String unvan,
@@ -40,6 +44,8 @@ public class SaticiBilgileri {
                            @Value("${keepup.satici.meslek-odasi:}") String meslekOdasi,
                            @Value("${keepup.satici.sunucu:}") String sunucu,
                            @Value("${keepup.satici.eposta-firmasi:}") String epostaFirmasi,
+                           @Value("${keepup.satici.yurt-disi-aktarim:}") String yurtDisiAktarim,
+                           @Value("${keepup.telefon-bildirimi.acik:false}") boolean telefonBildirimi,
                            @Value("${keepup.yasal.metinler-onayli:false}") boolean metinlerOnayli) {
         this.unvan = unvan.trim();
         this.adres = adres.trim();
@@ -51,6 +57,8 @@ public class SaticiBilgileri {
         this.meslekOdasi = meslekOdasi.trim();
         this.sunucu = sunucu.trim();
         this.epostaFirmasi = epostaFirmasi.trim();
+        this.yurtDisiAktarim = yurtDisiAktarim.trim().equalsIgnoreCase("evet");
+        this.telefonBildirimi = telefonBildirimi;
         this.metinlerOnayli = metinlerOnayli;
     }
 

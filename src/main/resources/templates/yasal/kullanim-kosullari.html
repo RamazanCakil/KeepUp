@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: bas('Kullanım Koşulları', false)}"></head>
+<body class="legal-page">
+
+    <header th:replace="~{fragments/layout :: ust('')}"></header>
+
+    <main class="legal-main">
+        <h1>Kullanım Koşulları</h1>
+        <p th:replace="~{fragments/yasal :: taslak}"></p>
+        <p>Bu koşullar, KeepUp sitesini ve mobil uygulamasını kullanırken senin ve KeepUp'ın hak ve yükümlülüklerini belirler. Üye olurken bu koşulları kabul edersin. Kişisel verilerinin nasıl işlendiği <a th:href="@{/gizlilik}">Gizlilik ve Aydınlatma Metni</a>'nde, Premium satın alma koşulları <a th:href="@{/mesafeli-satis}">Mesafeli Satış Sözleşmesi</a>'nde ayrıca anlatılır.</p>
+
+        <h2>1. Taraflar ve sözleşmenin kurulması</h2>
+        <table th:replace="~{fragments/yasal :: saticiTablosu}"></table>
+        <p>Bu sözleşme, yukarıdaki kişi ya da şirket (metinde "KeepUp" ya da "biz") ile üye olan kişi arasındadır. Kayıt olurken bu metni onayladığında kurulur ve hesabın açık olduğu sürece geçerlidir. Temel üyelik ücretsizdir. Onay zamanını ve onayladığın metnin sürümünü saklarız. Giriş yapmadan gezerken de 4, 6 ve 8. maddelere uyman gerekir.</p>
+
+        <h2>2. KeepUp ne yapar, ne yapmaz?</h2>
+        <p>KeepUp rota çizmeni, aktivitelerini kaydetmeni ve paylaşmanı, üyelerin kendi aralarında grup etkinliği düzenlemesini sağlar. KeepUp etkinliklerin düzenleyicisi, rehberi, antrenörü, seyahat acentesi ya da taşıyıcısı değildir. Rotaları ve etkinlikleri üyeler oluşturur, KeepUp bunları önceden denetlemez.</p>
+
+        <h2>3. Üyelik ve yaş sınırı</h2>
+        <ul>
+            <li><strong>KeepUp yalnızca 18 yaşını doldurmuş kişilere açıktır.</strong> Kayıt olurken bunu beyan edersin. Beyanın doğru değilse hesap kapatılır.</li>
+            <li>Kanunun gerektirdiği hallerde yaşını doğrulamanı isteyebiliriz. 18 yaşından küçük olduğuna dair makul bir şüphe varsa hesabı doğrulanana kadar askıya alırız. Bu karara 8. maddedeki yolla ücretsiz itiraz edebilirsin.</li>
+            <li>Kayıt bazı dönemlerde yalnızca davetle açık olabilir.</li>
+            <li>Doğru bilgi vermen ve e-posta adresini doğrulaman gerekir. Başkası adına hesap açamazsın, hesabını başkasına devredemezsin.</li>
+            <li>Şifreni kimseyle paylaşma. Hesabının izinsiz kullanıldığını fark edersen şifreni değiştir ve bize yaz.</li>
+        </ul>
+
+        <h2>4. Sporun riskleri ve senin sorumlulukların</h2>
+        <p>Koşu, yürüyüş, doğa yürüyüşü ve bisiklet, düşme, sakatlanma, trafik kazası, kaybolma, hayvan saldırısı, kötü hava ve ölüme kadar varabilen ağır sağlık sorunları gibi riskler taşır. Bir rotaya çıkmaya ya da etkinliğe katılmaya sen karar verirsin ve bu riskleri bilerek hareket edersin:</p>
+        <ul>
+            <li>Sağlık durumunun yapacağın aktiviteye uygun olduğundan sen emin olursun. Bir hastalığın, sakatlığın ya da şüphen varsa önce doktoruna danış. KeepUp'taki kalori, tempo ve benzeri değerler tahmindir, tıbbi tavsiye değildir.</li>
+            <li>Trafik kurallarına, uyarı levhalarına, özel mülk, orman, milli park ve askeri bölge yasaklarına uyarsın. Hareket halindeyken telefon ekranına bakma. Bisiklette kask ve ışık kullan.</li>
+            <li>Haritalar, yol önerileri, mesafe, yükselti ve zorluk bilgileri hatalı ya da eski olabilir. Bir yolun açık, güvenli ya da geçilebilir olduğu garanti edilmez. Yola çıkmadan hava durumunu ve rotayı kendin kontrol et; yolda gördüğün ile haritada yazan çelişirse gördüğüne göre davran.</li>
+            <li>Uygun ekipman, su ve şarjlı bir telefon bulundur. Canlı takip internet ve GPS'e bağlıdır, kesilebilir. Canlı takip, acil durum uyarısı ve konum bağlantısı bir güvenlik ya da kurtarma hizmeti değildir ve kimse seni oradan izlemekle görevli değildir.</li>
+            <li>Kendini kötü hissedersen dur. Kaza sigortası KeepUp üyeliğine dahil değildir, istersen kendin yaptırabilirsin.</li>
+        </ul>
+        <p><strong>Acil durumda KeepUp'a yazma, 112'yi ara.</strong></p>
+        <h3>Acil durum uyarısı, konum bağlantısı ve gruptan uzaklaşma uyarısı</h3>
+        <ul>
+            <li><strong>KeepUp yardım çağırmaz.</strong> "Gruba Uyarı Gönder", 112'ye, polise ya da KeepUp'a haber vermez. Uyarını yalnızca etkinliğin katılımcıları ve konum bağlantını açanlar görür. Hayati tehlikede önce 112'yi ara.</li>
+            <li>Uyarının ulaşacağı garanti değildir: internet, GPS, şarj ve karşıdakinin telefonuna bakmasına bağlıdır. "Gördü" yazısı çıkmadıysa uyarını kimsenin görmediğini varsay.</li>
+            <li>Gruptan uzaklaşma uyarısı yalnızca canlı takibi açık ve konumu güncel olanlar için çalışır. Sinyali kesilen, telefonu kapanan ya da takibi başlatmayan biri için uyarı çıkmaz. Uyarı olmaması herkesin iyi olduğu anlamına gelmez.</li>
+            <li>Uyarıyı yalnızca gerçekten yardıma ihtiyacın olduğunda ver, tehlike geçince kapat. Bilerek asılsız uyarı vermek yasaktır.</li>
+            <li>Uyarı veren katılımcının konumunu yalnızca ona yardım etmek ya da 112'ye bildirmek için kullanabilirsin.</li>
+            <li>Konum bağlantını kime göndereceğinden sen sorumlusun; bağlantıyı bilen herkes seni görür. Sana gönderilen bir bağlantıyı, gönderenin izni olmadan başkasına iletemezsin.</li>
+        </ul>
+
+        <h2>5. Grup etkinlikleri</h2>
+        <ul>
+            <li>Etkinliği, onu paylaşan üye düzenler. Rotanın, saatin ve buluşma yerinin uygunluğundan, bildiği tehlikeleri katılımcılara söylemekten ve etkinlik için bir izin gerekiyorsa onu almaktan düzenleyen sorumludur.</li>
+            <li>Düzenleyen, etkinlik başlamadan zamanını, buluşma yerini ve diğer bilgilerini değiştirebilir ya da etkinliği iptal edebilir. Değişiklik ve iptal, katılanlara KeepUp içinde bildirilir ve grup sohbetine yazılır. Bildirimler gecikebilir ya da telefonuna ulaşmayabilir; yola çıkmadan önce etkinlik sayfasına bak.</li>
+            <li>Düzenleyen, etkinlik bitmeden gruptan ayrılırsa düzenleyicilik sıradaki katılımcıya geçer ve bu ona bildirilir. Düzenleyici olmak istemeyen etkinliği iptal edebilir ya da gruptan ayrılabilir.</li>
+            <li><strong>Ücretli etkinlik düzenlenemez.</strong> Katılım ücreti, bağış şartı ya da ücretli rehberlik istenemez. Bu işler ayrı izin ve belge gerektirebilir.</li>
+            <li>Katılmak ve istediğin an ayrılmak senin kararındır. Her katılımcı kendi davranışından ve kendi güvenliğinden sorumludur.</li>
+            <li>Tanımadığın kişilerle buluşurken herkese açık bir yer seç ve bir yakınına haber ver. Buluşma yeri olarak evini yazma.</li>
+            <li>KeepUp üyelerin kimliğini ve sabıka kaydını kontrol etmez.</li>
+            <li>Canlı takibi başlattığında konumun ve gruptan uzaklaşırsan uzaklığın aynı etkinliğin katılımcılarına görünür. Başkasının konumunu etkinlik dışında kullanamaz ve paylaşamazsın.</li>
+        </ul>
+
+        <h2>6. Paylaştığın içerik ve yasaklar</h2>
+        <ul>
+            <li>Yazdığın ve yüklediğin her şey sana aittir ve ondan sen sorumlusun. Fotoğraftaki kişilerin iznini alman gerekir. 18 yaşından küçüklerin fotoğrafını velisinin izni olmadan paylaşma.</li>
+            <li>İçeriğini KeepUp'ta, seçtiğin görünürlüğe göre göstermemiz, saklamamız ve teknik olarak boyutlandırmamız için bize ücretsiz ve münhasır olmayan bir izin verirsin. Bu izin içeriği ya da hesabını sildiğinde biter; yedeklerdeki kopyalar en geç 30 gün içinde silinir. İçeriğini reklamda kullanmayız ve satmayız.</li>
+        </ul>
+        <p>Şunlar yasaktır: hakaret, taciz, tehdit, nefret söylemi; cinsel içerik; şiddeti ya da tehlikeli davranışı özendirmek; başkasının kişisel bilgisini ya da konumunu izinsiz paylaşmak veya birini takip edip rahatsız etmek; sahte hesap; spam ve izinsiz reklam; başkasının telif hakkını çiğnemek; siteye zarar vermek, güvenlik önlemlerini aşmaya çalışmak, veriyi otomatik araçlarla toplu çekmek; kanuna aykırı her türlü içerik.</p>
+
+        <h2>7. KeepUp'ın hakları ve harita verileri</h2>
+        <p>KeepUp adı, logosu, tasarımı ve yazılımı bize aittir; izinsiz kopyalanamaz. Harita verileri OpenStreetMap katkıcılarına aittir ve Open Database License ile sunulur. Kendi rotalarını istediğin gibi kullanabilirsin.</p>
+
+        <h2>8. Şikayet, içerik kaldırma, askıya alma ve itiraz</h2>
+        <ul>
+            <li>Kurallara aykırı içeriği yanındaki menüden şikayet edebilir, bir üyeyi engelleyebilirsin. Üye değilsen, hakkını ihlal eden içeriği bağlantısıyla birlikte <span th:replace="~{fragments/yasal :: alan(${satici.eposta}, 'e-posta')}"></span> adresine yazabilirsin.</li>
+            <li>Bu koşullara ya da kanuna aykırı içeriği kaldırabiliriz. Ağır ya da tekrarlanan ihlalde hesabı askıya alabilir veya kapatabiliriz. Ölçülü davranır, acil bir tehlike ya da kanuni engel yoksa nedenini sana bildiririz.</li>
+            <li>Karara <span th:replace="~{fragments/yasal :: alan(${satici.eposta}, 'e-posta')}"></span> adresine yazarak ücretsiz itiraz edebilirsin. İtirazını bir insan inceler ve en geç 15 gün içinde yanıtlar. Mahkemeye ve yetkili kurumlara başvurma hakkın her zaman saklıdır.</li>
+            <li>Premium üyeyken hesabın askıya alınır ya da kapatılırsa, kalan günlerin ücreti ödeme yaptığın karta iade edilir. 14 günlük cayma süresi içindeysen tutarın tamamı iade edilir.</li>
+        </ul>
+
+        <h2>9. KeepUp'ın sorumluluğu ve sınırları</h2>
+        <ul>
+            <li>Siteyi özenle işletiriz, ama kesintisiz ya da hatasız çalışacağını garanti edemeyiz. Bakım, arıza, internet, harita hizmeti ya da GPS sorunu yüzünden kayıt eksik olabilir. Önemli rotalarının bir kopyasını sakla.</li>
+            <li>KeepUp, kendi kusuru olmadıkça şu nedenlerle doğan zararlardan sorumlu değildir: 4. maddedeki spor risklerinin gerçekleşmesi; üyelerin davranışları; üyelerin oluşturduğu rota, etkinlik ve içerikler; harita ve yol verilerindeki hatalar; canlı takibin kesilmesi; acil durum ya da uzaklaşma uyarısının internet, GPS veya telefon yüzünden ulaşmaması; mücbir sebepler.</li>
+            <li>KeepUp yer sağlayıcı olarak üyelerin içeriğini önceden kontrol etmekle ya da hukuka aykırı bir durum olup olmadığını araştırmakla yükümlü değildir. Hukuka aykırı içerik kendisine bildirildiğinde gereğini yapar.</li>
+            <li><strong>Neyi sınırlamıyoruz:</strong> KeepUp'ın kastından, ihmalinden ya da başka bir kusurundan doğan ölüm, yaralanma ve maddi zararlarda kanundan gelen sorumluluğu ve tüketici olarak sahip olduğun bütün haklar aynen geçerlidir. Bu metindeki hiçbir hüküm bunları kaldırmaz ya da daraltmaz.</li>
+        </ul>
+
+        <h2>10. Sözleşmenin sona ermesi</h2>
+        <ul>
+            <li>Hesabını istediğin an, neden göstermeden ve ücret ödemeden Profil → Profili Düzenle → "Hesabımı sil" ile kapatabilirsin.</li>
+            <li>KeepUp'ı ya da önemli bir özelliğini tamamen kapatmaya karar verirsek en az 30 gün önce e-postayla haber veririz. Premium üyelerin kalan günlerinin ücretini iade ederiz.</li>
+        </ul>
+
+        <h2>11. Koşullardaki değişiklikler</h2>
+        <ul>
+            <li>Koşulları yalnızca haklı bir nedenle değiştiririz: kanun değişikliği, yeni bir özellik, güvenlik ya da bir hatanın düzeltilmesi gibi.</li>
+            <li>Haklarını etkileyen bir değişikliği, yürürlüğe girmeden en az 15 gün önce e-postayla bildiririz. Kanun ya da güvenlik daha erken uygulamayı gerektiriyorsa süre daha kısa olabilir.</li>
+            <li>Yeni metin yürürlüğe girdikten sonraki ilk girişinde onayını isteriz. Sessiz kalman kabul sayılmaz. Kabul etmezsen hesabını kapatabilirsin; Premium üyeysen kalan günlerin ücretini iade ederiz.</li>
+            <li>Satın aldığın bir Premium üyeliğin fiyatı ve süresi sonradan değiştirilemez.</li>
+        </ul>
+
+        <h2>12. Uygulanacak hukuk ve anlaşmazlıklar</h2>
+        <p>Türkiye Cumhuriyeti hukuku uygulanır. Bir sorun olursa önce bize yaz, birlikte çözmeye çalışalım; bu bir ön şart değildir. Tüketici olarak, kanundaki parasal sınıra kadar Tüketici Hakem Heyeti'ne, sınırın üzerinde Tüketici Mahkemesi'ne başvurabilirsin. Oturduğun yerdeki heyete ve mahkemeye de gidebilirsin. Tüketici Mahkemesi'nde dava açmadan önce arabulucuya başvurmak gerekir (6502 sayılı Kanun m. 73/A). Hakem heyetinin görevindeki uyuşmazlıklarda arabulucu şartı yoktur.</p>
+        <p>Bu metnin bir hükmü geçersiz sayılırsa diğer hükümler geçerli kalır. Bir hüküm birden çok anlama geliyorsa senin lehine olan anlam uygulanır.</p>
+
+        <p th:replace="~{fragments/yasal :: surum}"></p>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: altBilgi}"></footer>
+    <nav th:replace="~{fragments/layout :: altMenu('')}"></nav>
+</body>
+</html>

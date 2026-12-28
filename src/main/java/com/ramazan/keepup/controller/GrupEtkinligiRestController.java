@@ -1,5 +1,6 @@
 package com.ramazan.keepup.controller;
 
+import com.ramazan.keepup.data_transfer.EtkinlikYaniti;
 import com.ramazan.keepup.data_transfer.EtkinlikOlusturmaIstegi;
 import com.ramazan.keepup.model.GrupEtkinligi;
 import com.ramazan.keepup.model.Kullanici;
@@ -27,19 +28,22 @@ public class GrupEtkinligiRestController {
     private boolean simulasyonAcik;
 
     @GetMapping
-    public ResponseEntity<List<GrupEtkinligi>> getEtkinlikler() {
-        return ResponseEntity.ok(grupEtkinligiService.getTumEtkinlikler(null, authService.mevcutKullaniciVeyaNull()));
+    public ResponseEntity<List<EtkinlikYaniti>> getEtkinlikler() {
+        Kullanici ben = authService.mevcutKullaniciVeyaNull();
+        return ResponseEntity.ok(grupEtkinligiService.yanitlaraDonustur(grupEtkinligiService.getTumEtkinlikler(null, ben), ben));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<GrupEtkinligi> getEtkinlikById(@PathVariable Long id) {
-        return ResponseEntity.ok(grupEtkinligiService.getGorunurEtkinlik(id, authService.mevcutKullaniciVeyaNull()));
+    public ResponseEntity<EtkinlikYaniti> getEtkinlikById(@PathVariable Long id) {
+        Kullanici ben = authService.mevcutKullaniciVeyaNull();
+        return ResponseEntity.ok(grupEtkinligiService.yanitaDonustur(grupEtkinligiService.getGorunurEtkinlik(id, ben), ben));
     }
 
     /** Kayıtlı rotayı başlık/yer/zaman/açıklama ile paylaş */
     @PostMapping
-    public ResponseEntity<GrupEtkinligi> etkinlikOlustur(@RequestBody EtkinlikOlusturmaIstegi istek) {
-        return ResponseEntity.ok(grupEtkinligiService.etkinlikOlustur(istek, authService.kullaniciGerekli()));
+    public ResponseEntity<EtkinlikYaniti> etkinlikOlustur(@RequestBody EtkinlikOlusturmaIstegi istek) {
+        Kullanici ben = authService.kullaniciGerekli();
+        return ResponseEntity.ok(grupEtkinligiService.yanitaDonustur(grupEtkinligiService.etkinlikOlustur(istek, ben), ben));
     }
 
     /** Gruba katıl → otomatik olarak grup sohbetine eklenir */
@@ -54,13 +58,28 @@ public class GrupEtkinligiRestController {
         ));
     }
 
+    /** Etkinlik başlamadan, sürerken ya da bittikten sonra gruptan ayrıl */
     @PostMapping("/{id}/leave")
     public ResponseEntity<Map<String, Object>> etkinliktenAyril(@PathVariable Long id) {
-        grupEtkinligiService.etkinliktenAyril(id, authService.kullaniciGerekli());
-        return ResponseEntity.ok(Map.of("basarili", true, "mesaj", "Gruptan ayrıldınız."));
+        boolean silindi = grupEtkinligiService.etkinliktenAyril(id, authService.kullaniciGerekli());
+        return ResponseEntity.ok(Map.of("basarili", true, "mesaj", "Gruptan ayrıldın.", "etkinlikSilindi", silindi));
     }
 
-    /** PLANNED / ACTIVE / COMPLETED */
+    /** Organizatör, başlamamış etkinliğin bilgilerini değiştirir */
+    @PutMapping("/{id}")
+    public ResponseEntity<EtkinlikYaniti> etkinligiDuzenle(@PathVariable Long id, @RequestBody EtkinlikOlusturmaIstegi istek) {
+        Kullanici ben = authService.kullaniciGerekli();
+        return ResponseEntity.ok(grupEtkinligiService.yanitaDonustur(grupEtkinligiService.etkinligiDuzenle(id, istek, ben), ben));
+    }
+
+    /** Organizatör, başlamamış etkinliği iptal eder; sohbeti açık kalır */
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<Map<String, Object>> etkinligiIptalEt(@PathVariable Long id) {
+        GrupEtkinligi etkinlik = grupEtkinligiService.etkinligiIptalEt(id, authService.kullaniciGerekli());
+        return ResponseEntity.ok(Map.of("basarili", true, "mesaj", "Etkinlik iptal edildi.", "durum", etkinlik.getDurum().name()));
+    }
+
+    /** PLANNED / ACTIVE / COMPLETED / CANCELLED */
     @GetMapping("/{id}/status")
     public ResponseEntity<Map<String, Object>> getEtkinlikDurumu(@PathVariable Long id) {
         Kullanici ben = authService.mevcutKullaniciVeyaNull();
@@ -70,6 +89,7 @@ public class GrupEtkinligiRestController {
         govde.put("durum", etkinlik.getDurum().name());
         govde.put("baslangicZamani", etkinlik.getBaslangicZamani() != null ? etkinlik.getBaslangicZamani().toString() : null);
         govde.put("katilimciSayisi", etkinlik.getKatilimciSayisi());
+        govde.put("katilimciMi", etkinlik.katilimciMi(ben));
         govde.put("bitirdiMi", grupEtkinligiService.bitirdiMi(etkinlik, ben));
         govde.put("simulasyonAcik", simulasyonAcik);
         return ResponseEntity.ok(govde);

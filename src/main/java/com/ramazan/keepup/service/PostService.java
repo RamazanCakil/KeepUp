@@ -1,5 +1,6 @@
 package com.ramazan.keepup.service;
 
+import com.ramazan.keepup.repository.TakipRepository;
 import com.ramazan.keepup.data_transfer.PostOlusturmaIstegi;
 import com.ramazan.keepup.data_transfer.PostYaniti;
 import com.ramazan.keepup.exception.HataliIstekException;
@@ -19,7 +20,8 @@ import java.util.*;
 
 /**
  * Akış gönderileri: Tamamlanan aktivitelerin fotoğraf + rota ile paylaşılmış hali.
- * Herkese açık (PUBLIC) gönderileri herkes görebilir; beğeni ve yorum için giriş gerekir.
+ * Kimin göreceğini gönderi sahibi seçer (Gorunurluk): herkes, takipçileri ya da yalnızca kendisi.
+ * Beğeni ve yorum için giriş gerekir. Rotanın başı ve sonu yalnızca gönderi sahibine gösterilir.
  */
 @Service
 @RequiredArgsConstructor
@@ -31,23 +33,50 @@ public class PostService {
     private final AktiviteRepository aktiviteRepository;
     private final DosyaDepolamaService dosyaDepolamaService;
     private final EngellemeService engellemeService;
+    private final TakipRepository takipRepository;
+    private final KonumGizliligi konumGizliligi;
 
-    /** Akış; bakan kişiyle arasında engel olanların gönderileri çıkarılır. */
+    /** Akış: herkese açık gönderiler ve takip edilenlerin takipçilerine açtıkları; arada engel olanlarınki çıkarılır. */
     public List<Post> getTureGorePostlar(AktiviteTuru aktiviteTuru, Kullanici bakan) {
         List<Post> postlar = aktiviteTuru == null
-                ? postRepository.findByGorunurlukOrderByOlusturulmaZamaniDesc(Gorunurluk.PUBLIC)
-                : postRepository.findByGorunurlukAndAktiviteTuruOrderByOlusturulmaZamaniDesc(Gorunurluk.PUBLIC, aktiviteTuru);
+                ? postRepository.findByGorunurlukInOrderByOlusturulmaZamaniDesc(AKISTAKILER)
+                : postRepository.findByGorunurlukInAndAktiviteTuruOrderByOlusturulmaZamaniDesc(AKISTAKILER, aktiviteTuru);
+        return gorunenler(postlar, bakan);
+    }
+
+    private static final List<Gorunurluk> AKISTAKILER = List.of(Gorunurluk.PUBLIC, Gorunurluk.FOLLOWERS);
+
+    /** Birinin profilindeki gönderiler; bakan kişinin göremeyecekleri çıkarılır. */
+    public List<Post> getKullaniciPostlari(Long kullaniciId, Kullanici bakan) {
+        return gorunenler(postRepository.findByKullaniciIdOrderByOlusturulmaZamaniDesc(kullaniciId), bakan);
+    }
+
+    /** Listeden, bakan kişinin görmemesi gereken gönderileri çıkarır (engel, askıya alma, görünürlük seçimi). */
+    public List<Post> gorunenler(List<Post> postlar, Kullanici bakan) {
+        if (postlar.isEmpty()) return postlar;
         Set<Long> gizliler = engellemeService.gizliIdler(bakan);
-        return postlar.stream().filter(p -> p.getKullanici() == null || !gizliler.contains(p.getKullanici().getId())).toList();
+        Set<Long> takipEttiklerim = bakan == null ? Set.of() : new HashSet<>(takipRepository.findTakipEdilenKullaniciIdleri(bakan.getId()));
+        return postlar.stream().filter(p -> gorebilirMi(p, bakan, gizliler, takipEttiklerim)).toList();
     }
 
-    public List<Post> getKullaniciPostlari(Long kullaniciId) {
-        return postRepository.findByKullaniciIdOrderByOlusturulmaZamaniDesc(kullaniciId);
+    private static boolean gorebilirMi(Post p, Kullanici bakan, Set<Long> gizliler, Set<Long> takipEttiklerim) {
+        Long sahipId = p.getKullanici() != null ? p.getKullanici().getId() : null;
+        if (sahipId != null && gizliler.contains(sahipId)) return false;
+        if (sahibiMi(p, bakan)) return true;
+        return switch (p.getGorunurluk()) {
+            case PUBLIC -> true;
+            case FOLLOWERS -> sahipId != null && takipEttiklerim.contains(sahipId);
+            case PRIVATE -> false;
+        };
     }
 
-    /** Bakan kişiyle gönderi sahibi arasında engel varsa gönderi yokmuş gibi davranılır. */
+    private static boolean sahibiMi(Post p, Kullanici bakan) {
+        return bakan != null && p.getKullanici() != null && Objects.equals(p.getKullanici().getId(), bakan.getId());
+    }
+
+    /** Bakan kişinin görmemesi gereken gönderi yokmuş gibi davranılır. */
     public Post getPostById(Long id, Kullanici bakan) {
-        return postRepository.findById(id).filter(p -> !engellemeService.gizliMi(p.getKullanici(), bakan))
+        return postRepository.findById(id).filter(p -> !gorunenler(List.of(p), bakan).isEmpty())
                 .orElseThrow(() -> new KaynakBulunamadiException("Gönderi bulunamadı: " + id));
     }
 
@@ -91,7 +120,7 @@ public class PostService {
 
         Post post = Post.builder()
                 .kullanici(yazar)
-                .gorunurluk(Gorunurluk.PUBLIC)
+                .gorunurluk(istek.getGorunurluk() != null ? istek.getGorunurluk() : Gorunurluk.PUBLIC)
                 .kullaniciAdSoyad(yazar.getAdSoyad())
                 .kullaniciEtiket("@" + yazar.getKullaniciAdi())
                 .kullaniciAvatarUrl(yazar.getAvatarUrl())
@@ -181,11 +210,19 @@ public class PostService {
         yorumRepository.delete(yorum);
     }
 
+    /** Paylaşılmış gönderiyi kimlerin göreceğini sonradan değiştirir. */
+    @Transactional
+    public void gorunurlukDegistir(Long postId, Gorunurluk gorunurluk, Kullanici kullanici) {
+        Post post = getPostById(postId, kullanici);
+        if (!sahibiMi(post, kullanici)) throw new ErisimEngellendiException("Bu gönderiyi değiştirme yetkiniz yok.");
+        post.setGorunurluk(gorunurluk);
+    }
+
     /** Gönderiyi yalnızca sahibi silebilir. */
     @Transactional
     public void postSil(Long postId, Kullanici kullanici) {
         Post post = getPostById(postId, kullanici);
-        if (post.getKullanici() == null || !Objects.equals(post.getKullanici().getId(), kullanici.getId())) {
+        if (!sahibiMi(post, kullanici)) {
             throw new ErisimEngellendiException("Bu gönderiyi silme yetkiniz yok.");
         }
         postKaldir(post);
@@ -207,12 +244,16 @@ public class PostService {
 
     public List<PostYaniti> yanitlaraDonustur(List<Post> postlar, Kullanici bakan) {
         Set<Long> begenilenIdler = begenilenPostIdleri(bakan), gizliler = engellemeService.gizliIdler(bakan);
-        return postlar.stream().map(p -> yanitaDonustur(p, begenilenIdler, gizliler)).toList();
+        return postlar.stream().map(p -> yanitaDonustur(p, bakan, begenilenIdler, gizliler)).toList();
     }
 
-    private static PostYaniti yanitaDonustur(Post p, Set<Long> begenilenIdler, Set<Long> gizliler) {
+    /** Gönderiyi bakan kişinin görebileceği bilgilerle hazırlar. Sayfalar ve mobil uygulama gönderiyi yalnızca bu yolla alır. */
+    private PostYaniti yanitaDonustur(Post p, Kullanici bakan, Set<Long> begenilenIdler, Set<Long> gizliler) {
+        boolean sahibiMi = sahibiMi(p, bakan);
+        List<AktiviteKatilimcisi> katilimcilar = p.getKatilimcilar() != null ? new ArrayList<>(p.getKatilimcilar()) : new ArrayList<>();
         return PostYaniti.builder()
                 .id(p.getId())
+                .kullanici(p.getKullanici())
                 .kullaniciId(p.getKullanici() != null ? p.getKullanici().getId() : null)
                 .kullaniciAdSoyad(p.getKullaniciAdSoyad())
                 .kullaniciEtiket(p.getKullaniciEtiket())
@@ -220,13 +261,15 @@ public class PostService {
                 .kullaniciPremiumMu(p.getKullanici() != null && p.getKullanici().isPremiumMu())
                 .aktiviteTuru(p.getAktiviteTuru())
                 .baslik(p.getBaslik())
-                .konum(p.getKonum())
+                .konum(sahibiMi ? p.getKonum() : null) // buluşma yeri ya da rotanın başlangıç adresi olabilir
                 .aciklama(p.getAciklama())
                 .hikaye(p.getHikaye())
                 .gorselUrl(p.getGorselUrl())
                 .galeriGorselleri(p.getGaleriGorselleri() != null ? new ArrayList<>(p.getGaleriGorselleri()) : new ArrayList<>())
-                .katilimcilar(p.getKatilimcilar() != null ? new ArrayList<>(p.getKatilimcilar()) : new ArrayList<>())
-                .rotaKoordinatlariJson(p.getRotaKoordinatlariJson())
+                .katilimcilar(bakan != null ? katilimcilar : List.of()) // adları yalnızca üyeler görür
+                .katilimciSayisi(katilimcilar.size())
+                .rotaKoordinatlariJson(sahibiMi ? p.getRotaKoordinatlariJson() : konumGizliligi.kirp(p.getRotaKoordinatlariJson()))
+                .uclariGizli(!sahibiMi)
                 .mesafeKm(p.getMesafeKm())
                 .sureDakika(p.getSureDakika())
                 .yukseklikKazanci(p.getYukseklikKazanci())

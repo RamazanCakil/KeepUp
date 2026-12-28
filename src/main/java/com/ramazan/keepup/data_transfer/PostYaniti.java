@@ -1,5 +1,7 @@
 package com.ramazan.keepup.data_transfer;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.ramazan.keepup.model.Kullanici;
 import com.ramazan.keepup.model.AktiviteKatilimcisi;
 import com.ramazan.keepup.model.AktiviteTuru;
 import com.ramazan.keepup.model.Gorunurluk;
@@ -18,6 +20,9 @@ import java.util.List;
 @Builder
 public class PostYaniti {
     private Long id;
+    /** Yalnızca sayfa şablonları için (profil bağlantısı, Premium rozeti); JSON yanıtında yer almaz */
+    @JsonIgnore
+    private Kullanici kullanici;
     private Long kullaniciId;
     private String kullaniciAdSoyad;
     private String kullaniciEtiket;
@@ -37,7 +42,11 @@ public class PostYaniti {
     @Builder.Default
     private List<AktiviteKatilimcisi> katilimcilar = new ArrayList<>();
 
+    private int katilimciSayisi;
+
     private String rotaKoordinatlariJson;
+    /** Doğruysa çizginin iki ucu rotanın gerçek başı ve sonu değildir */
+    private boolean uclariGizli;
     private Double mesafeKm;
     private Integer sureDakika;
     private Integer yukseklikKazanci;

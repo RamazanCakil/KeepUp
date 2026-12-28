@@ -14,6 +14,9 @@
         <button class="btn-finish-sm" id="finishBtn" onclick="bitisiOnayla()" disabled>Bitir 🏁</button>
     </div>
 
+    <!-- Acil durum uyarıları ve gruptan uzaklaşma (guvenlik.js doldurur) -->
+    <div class="safety-stack" id="guvenlikBandi" role="alert"></div>
+
     <!-- HARİTA -->
     <div class="live-map-wrap">
         <div id="liveMap"></div>
@@ -39,7 +42,7 @@
                 <div id="ovReady" style="display:none">
                     <div class="ov-icon">🚀</div>
                     <h2>Aktivite başladı!</h2>
-                    <p>Takibi başlattığında konumun gruptaki herkese canlı olarak görünür; mesafe, hız ve süren hesaplanır.</p>
+                    <p>Takibi başlattığında konumun gruptaki herkese canlı olarak görünür; mesafe, hız ve süren hesaplanır. Gruptan uzaklaşırsan sana ve gruba haber verilir.</p>
                     <button class="ov-btn" onclick="takibiBaslat(false)">📍 GPS ile Takibi Başlat</button>
                     <button th:if="${simulasyonAcik}" class="ov-btn ov-btn-ghost" onclick="takibiBaslat(true)">🧪 Test: Rota üzerinde simülasyon (10× hızlı)</button>
                     <p class="ov-hint">Bitiş noktasına ulaştığında aktivite otomatik tamamlanır ve geçmişine kaydedilir.</p>
@@ -73,7 +76,12 @@
             <div class="metric-box"><div class="metric-value c-indigo" id="mElev">0</div><div class="metric-label">YÜKSELTİ M</div></div>
             <div class="metric-box"><div class="metric-value c-cyan" id="mGps">-</div><div class="metric-label">GPS</div></div>
         </div>
+        <div class="safety-actions" id="guvenlikDugmeleri" hidden>
+            <button type="button" class="btn-sos" id="acilBtn">🆘 Acil Durum</button>
+            <button type="button" class="btn-share-loc" id="paylasBtn">📡 Yakınımla Paylaş</button>
+        </div>
         <div class="live-participants" id="participantsList"></div>
+        <button type="button" id="ayrilBtn" class="btn-leave-live" th:attr="data-etkinlik-id=${etkinlik.id}, data-durum=${etkinlik.durum.name()}, data-organizator=${organizatorMu}, data-kisi=${etkinlik.katilimciSayisi}">Gruptan Ayrıl</button>
     </div>
 
     <!-- BİTİŞ MODALI -->
@@ -93,6 +101,7 @@
         </div>
     </div>
 
+    <script th:src="@{/js/guvenlik.js}" src="/js/guvenlik.js"></script>
     <script th:inline="javascript">
         const ETKINLIK_ID = /*[[${etkinlik.id}]]*/ 0;
         const BASLANGIC_DURUMU = /*[[${etkinlik.durum.name()}]]*/ 'PLANNED';
@@ -108,6 +117,7 @@
 
         const SIMULASYON_ACIK = /*[[${simulasyonAcik}]]*/ false;
         const BITIS_YARICAPI_KM = 0.04;   // bitişe 40 m yaklaşınca tamamlandı
+        const DURURKEN_GONDERIM_MS = 20000;
         const SIM_CARPANI = 10;           // simülasyon hız çarpanı
         const SIM_HIZ_KMSA = { RUNNING: 10, CYCLING: 20, HIKING: 4.5, WALKING: 5 }[AKTIVITE_TURU] || 8;
 
@@ -171,10 +181,28 @@
         async function durumuYokla() {
             try {
                 const s = await KeepUp.api(`/api/events/${ETKINLIK_ID}/status`);
+                if (!s.katilimciMi && !bitti) return gruptanCikildi(`/events/${ETKINLIK_ID}`);
                 if (s.bitirdiMi && !bitti && !bitiriliyor) { bitti = true; }
+                if (s.durum === 'CANCELLED') return window.location.replace(`/events/${ETKINLIK_ID}`);
                 if (s.durum !== durum) { durum = s.durum; durumuUygula(); }
-            } catch (e) { /* tekrar denenecek */ }
+            } catch (e) { if (e.durum === 404 && !bitti) gruptanCikildi('/routes'); /* diğer hatalar: tekrar denenecek */ }
         }
+
+        // Bu sayfadan ya da başka bir sekmeden gruptan ayrıldı: konum paylaşımı hemen durur
+        function gruptanCikildi(adres) {
+            if (izlemeId !== null) navigator.geolocation.clearWatch(izlemeId);
+            clearInterval(simZamanlayici);
+            takipte = false;
+            window.location.href = adres;
+        }
+        KeepUp.ayrilDugmesi(gruptanCikildi, () => ({ durum, mesgul: bitiriliyor && !bitti }));
+        KeepUp.guvenlikBaslat({
+            etkinlikId: ETKINLIK_ID, harita,
+            durum: () => durum,
+            bitti: () => bitti,
+            konumum: () => takipte ? sonKonum : null,
+            haritayiAc: () => { $('overlay').style.display = 'none'; }
+        });
         setInterval(geriSayim, 1000); geriSayim();
         setInterval(durumuYokla, 5000);
 
@@ -265,7 +293,11 @@
             if (sonKonum) {
                 const d = KeepUp.haversineKm(sonKonum, konum);
                 const dt = Math.max(0.5, simdi - sonKonumZamani);
-                if (d < 0.003 && !simulasyon) { anlikKmSa = 0; return; } // 3 m altı titreşim
+                if (d < 0.003 && !simulasyon) { // 3 m altı titreşim
+                    anlikKmSa = 0;
+                    if (Date.now() - sonGonderim > DURURKEN_GONDERIM_MS) konumGonder(lat, lng, rakim); // duran kişi haritadan kaybolmasın
+                    return;
+                }
                 const kmSa = hizMs != null && hizMs >= 0 && !simulasyon ? hizMs * 3.6 : d / (dt / 3600);
                 if (kmSa > 80) return; // GPS sıçraması
                 mesafeKm += d;

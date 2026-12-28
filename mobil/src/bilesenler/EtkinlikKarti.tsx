@@ -34,12 +34,12 @@ export function EtkinlikKarti({ etkinlik: e, benimId }: { etkinlik: Etkinlik; be
           <Yazi kalinlik="cokKalin" boyut={18}>{e.baslik}</Yazi>
           {benimMi ? <Etiket yazi="🌟 Senin paylaşımın" zemin="#fef9c3" renkli="#854d0e" /> : katildim ? <Etiket yazi="✓ Katıldın" zemin={renk.anaAcik} renkli={renk.anaKoyu} /> : null}
         </View>
-        <SabitHarita koordinatlar={e.rota.rotaKoordinatlariJson} boy={180} />
+        <SabitHarita koordinatlar={e.rota.rotaKoordinatlariJson} uclariGizli={e.rota.uclariGizli} boy={180} />
         <View style={s.haritaUstu}><Yazi kalinlik="kalin" boyut={12} renkli="#fff">{km(e.rota.mesafeKm)} • ~{e.rota.tahminiDakika} dk</Yazi></View>
 
         <View style={{ padding: 14, gap: 10 }}>
           <Satir ikon="📅" etiket="Tarih & Saat" deger={`${uzunTarih(e.etkinlikTarihi)} • ${saat(e.etkinlikSaati)}`} />
-          <Satir ikon="📍" etiket="Buluşma Noktası" deger={e.bulusmaNoktasi ?? '-'} />
+          <Satir ikon="📍" etiket="Buluşma Noktası" deger={e.girisGerekli ? 'Görmek için giriş yap' : e.bulusmaNoktasi ?? '-'} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ flexDirection: 'row' }}>
               {e.katilimcilar.slice(0, 6).map((k, i) => (
@@ -53,7 +53,7 @@ export function EtkinlikKarti({ etkinlik: e, benimId }: { etkinlik: Etkinlik; be
         <View style={s.detay}>
           <View style={{ flex: 1 }}>
             <Yazi kalinlik="kalin" boyut={13} renkli={renk.anaKoyu}>{katildim ? '💬 Detaylar & grup sohbeti' : '🗺️ Detayları incele & gruba katıl'}</Yazi>
-            <Yazi boyut={12} renkli={renk.soluk}>Rota haritası, açıklama ve katılımcılar</Yazi>
+            <Yazi boyut={12} renkli={renk.soluk}>{e.girisGerekli ? 'Buluşma yeri ve katılımcılar üyelere açık' : 'Rota haritası, açıklama ve katılımcılar'}</Yazi>
           </View>
           <Feather name="chevron-right" size={20} color={renk.anaKoyu} />
         </View>

@@ -54,10 +54,20 @@
                 <label style="display:flex;gap:8px;align-items:center;color:#374151;"><input type="checkbox" id="rememberMe"> Beni hatırla (7 gün)</label>
                 <a href="/sifremi-unuttum" style="color:#15803d;font-weight:600;">Şifremi unuttum</a>
             </div>
+            <div class="form-group" id="codeGroup" style="display:none;">
+                <label for="code">Doğrulama kodu</label>
+                <input type="text" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="6 haneli kod">
+            </div>
+            <div id="termsGroup" style="display:none;margin-bottom:12px;font-size:13px;color:#374151;line-height:1.5;">
+                <label style="display:flex;gap:8px;margin-bottom:10px;"><input type="checkbox" id="termsAccepted">
+                    <span><a href="/kullanim-kosullari" target="_blank" style="color:#15803d;">Kullanım Koşulları</a>'nı okudum, kabul ediyorum. Spor yaparken kendi sağlığımdan ve güvenliğimden sorumlu olduğumu biliyorum.</span></label>
+                <label style="display:flex;gap:8px;"><input type="checkbox" id="adultDeclared"> <span>18 yaşımı doldurdum.</span></label>
+            </div>
             <button type="submit" class="btn-auth">Giriş Yap →</button>
+            <button type="button" id="resendBtn" style="display:none;width:100%;margin-top:10px;padding:12px;border:2px solid #e2e8f0;border-radius:12px;background:#fff;color:#15803d;font:inherit;font-weight:600;cursor:pointer;">Doğrulama bağlantısını yeniden gönder</button>
         </form>
 
-        <p style="text-align:center;margin-top:18px;"><a href="/" style="color:#64748b;font-size:13px;">← Giriş yapmadan akışa göz at</a><br><a href="/gizlilik" style="color:#64748b;font-size:13px;">Gizlilik</a></p>
+        <p style="text-align:center;margin-top:18px;"><a href="/" style="color:#64748b;font-size:13px;">← Giriş yapmadan akışa göz at</a><br><a href="/gizlilik" style="color:#64748b;font-size:13px;">Gizlilik</a> · <a href="/kullanim-kosullari" style="color:#64748b;font-size:13px;">Kullanım Koşulları</a></p>
     </div>
 
     <script>
@@ -82,6 +92,26 @@
             await girisYap(document.getElementById('usernameOrEmail').value.trim(), document.getElementById('password').value);
         });
 
+        document.getElementById('resendBtn').addEventListener('click', async (e) => {
+            const buton = e.currentTarget;
+            buton.disabled = true;
+            mesajlariGizle();
+            try {
+                const yanit = await fetch('/api/auth/dogrulama-gonder', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kullaniciAdiVeyaEmail: document.getElementById('usernameOrEmail').value.trim() })
+                });
+                const govde = await yanit.json().catch(() => ({}));
+                if (yanit.ok) { basariGoster(govde.mesaj); buton.style.display = 'none'; }
+                else hataGoster(govde.mesaj || 'Bağlantı gönderilemedi. Tekrar dene.');
+            } catch (hata) {
+                hataGoster('Sunucuya bağlanılamadı. Lütfen tekrar deneyin.');
+            } finally {
+                buton.disabled = false;
+            }
+        });
+
         async function girisYap(kullaniciAdiVeyaEmail, sifre) {
             mesajlariGizle();
             const buton = document.querySelector('.btn-auth');
@@ -90,7 +120,8 @@
                 const yanit = await fetch('/api/auth/login', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ kullaniciAdiVeyaEmail, sifre, beniHatirla: document.getElementById('rememberMe').checked })
+                    body: JSON.stringify({ kullaniciAdiVeyaEmail, sifre, kod: document.getElementById('code').value.trim() || null, beniHatirla: document.getElementById('rememberMe').checked,
+                        kosullarKabul: document.getElementById('termsAccepted').checked, onSekizYasinda: document.getElementById('adultDeclared').checked })
                 });
                 const yanitGovdesi = await yanit.json().catch(() => ({}));
                 if (yanit.ok && yanitGovdesi.basarili) {
@@ -98,6 +129,21 @@
                     basariGoster('Giriş başarılı! Yönlendiriliyorsunuz...');
                     window.location.href = yonlendirmeHedefi();
                 } else {
+                    if (yanitGovdesi.neden === 'KOSULLAR_ONAYLANMADI') {
+                        const kutular = document.getElementById('termsGroup');
+                        const ilkSoru = kutular.style.display === 'none';
+                        kutular.style.display = 'block';
+                        if (ilkSoru) { basariGoster(yanitGovdesi.mesaj); return; }
+                    }
+                    if (yanitGovdesi.neden === 'IKI_ADIM') {
+                        const kod = document.getElementById('code');
+                        const ilkSoru = document.getElementById('codeGroup').style.display === 'none';
+                        document.getElementById('codeGroup').style.display = 'block';
+                        kod.value = '';
+                        kod.focus();
+                        if (ilkSoru) { basariGoster(yanitGovdesi.mesaj); return; }
+                    }
+                    document.getElementById('resendBtn').style.display = yanitGovdesi.neden === 'EPOSTA_DOGRULANMADI' ? 'block' : 'none';
                     hataGoster(yanitGovdesi.mesaj || 'Kullanıcı adı veya şifre hatalı.');
                 }
             } catch (hata) {

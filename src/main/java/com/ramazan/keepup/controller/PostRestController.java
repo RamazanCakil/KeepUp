@@ -1,5 +1,7 @@
 package com.ramazan.keepup.controller;
 
+import jakarta.validation.Valid;
+import com.ramazan.keepup.data_transfer.GorunurlukIstegi;
 import com.ramazan.keepup.data_transfer.ApiYaniti;
 import com.ramazan.keepup.data_transfer.YorumOlusturmaIstegi;
 import com.ramazan.keepup.data_transfer.PostYaniti;
@@ -47,6 +49,13 @@ public class PostRestController {
     public ResponseEntity<Yorum> yorumEkle(@PathVariable Long id, @RequestBody YorumOlusturmaIstegi istek) {
         Kullanici ben = authService.kullaniciGerekli();
         return ResponseEntity.ok(postService.yorumEkle(id, istek.getIcerik(), ben));
+    }
+
+    /** Gönderiyi kimler görsün: PUBLIC, FOLLOWERS ya da PRIVATE */
+    @PutMapping("/{id}/visibility")
+    public ResponseEntity<ApiYaniti<Void>> gorunurlukDegistir(@PathVariable Long id, @Valid @RequestBody GorunurlukIstegi istek) {
+        postService.gorunurlukDegistir(id, istek.gorunurluk(), authService.kullaniciGerekli());
+        return ResponseEntity.ok(ApiYaniti.ok("Gönderinin görünürlüğü değişti: " + istek.gorunurluk().getGorunenAd() + ".", null));
     }
 
     @DeleteMapping("/{id}")
