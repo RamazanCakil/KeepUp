@@ -87,6 +87,10 @@ public class GuvenlikService {
                 acil.setKonumZamani(son.getZamanDamgasi());
             }
         }
+        if (acil.getIlkLat() == null) {
+            acil.setIlkLat(acil.getLat());
+            acil.setIlkLng(acil.getLng());
+        }
         acilDurumRepository.save(acil);
         if (yeni && bildirimGonderilsinMi(ben)) bildirimService.acilDurum(etkinlikId, ben.getId());
     }
@@ -135,7 +139,8 @@ public class GuvenlikService {
             List<Kullanici> g = gorenler.getOrDefault(a.getId(), List.of());
             return new GuvenlikYaniti.Acil(a.getId(), a.getKullanici().getId(), a.getKullanici().getAdSoyad(), a.getKullanici().getId().equals(ben.getId()),
                     a.getLat(), a.getLng(), yas(a.getKonumZamani()), yas(a.getZaman()), g.stream().anyMatch(k -> k.getId().equals(ben.getId())),
-                    g.stream().filter(k -> !gizliler.contains(k.getId())).map(Kullanici::getAdSoyad).toList());
+                    g.stream().filter(k -> !gizliler.contains(k.getId())).map(Kullanici::getAdSoyad).toList(),
+                    a.getIlkLat(), a.getIlkLng());
         }).toList();
     }
 

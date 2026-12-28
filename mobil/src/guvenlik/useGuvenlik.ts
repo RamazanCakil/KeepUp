@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { api } from '@/api/istemci';
-import type { EtkinlikDurumu, Guvenlik } from '@/api/tipler';
+import type { Acil, EtkinlikDurumu, Guvenlik } from '@/api/tipler';
 import { konumuOku } from '@/konum/konumIzleme';
 import { useAralik } from '@/ortak/kancalar';
-import { uyarilar } from './metinler';
+import { kapananlariBul, uyarilar } from './metinler';
 import { yerelUyar } from './yerelUyari';
 
 const YOKLAMA_MS = 4000;
@@ -17,6 +17,7 @@ export function useGuvenlik(etkinlikId: number, durum: EtkinlikDurumu, takipteMi
   const kok = `/api/events/${etkinlikId}`;
   const [guvenlik, setGuvenlik] = useState(BOS);
   const guncel = useRef(BOS);
+  const [kapananlar, setKapananlar] = useState<Acil[]>([]);
   const haberVerilen = useRef(new Set<string>());
   const sira = useRef(0);
   const sonYoklama = useRef(0);
@@ -24,6 +25,8 @@ export function useGuvenlik(etkinlikId: number, durum: EtkinlikDurumu, takipteMi
   const okundu = useRef(false);
 
   const uygula = useCallback((g: Guvenlik) => {
+    const eski = guncel.current.acilDurumlar;
+    setKapananlar((k) => kapananlariBul(eski, g.acilDurumlar, k));
     guncel.current = g;
     setGuvenlik(g);
     const hepsi = uyarilar(g);
@@ -67,5 +70,7 @@ export function useGuvenlik(etkinlikId: number, durum: EtkinlikDurumu, takipteMi
     if (AppState.currentState !== 'active' && Date.now() - sonYoklama.current > ARKA_PLAN_MS) yokla();
   };
 
-  return { guvenlik, guncel, iste, paylasimAyarla, arkaPlandaYokla };
+  const kapananiKaldir = (acilId: number) => setKapananlar((k) => k.filter((a) => a.id !== acilId));
+
+  return { guvenlik, guncel, kapananlar, kapananiKaldir, iste, paylasimAyarla, arkaPlandaYokla };
 }

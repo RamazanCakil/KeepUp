@@ -3154,7 +3154,7 @@ button {
 /* =====================================================================
    Canlı aktivite sayfası
    ===================================================================== */
-body.live-page { margin: 0; background: #0f172a; color: #fff; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+body.live-page { margin: 0; padding-bottom: env(safe-area-inset-bottom, 0); background: #0f172a; color: #fff; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 .live-page .live-topbar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #0f172a; border-bottom: 1px solid rgba(255,255,255,.08); z-index: 10; }
 .live-page .live-back { color: #fff; text-decoration: none; font-size: 20px; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(255,255,255,.08); }
 .live-page .live-badge { display: flex; align-items: center; gap: 6px; background: rgba(239,68,68,.15); padding: 5px 10px; border-radius: var(--radius-full); }
@@ -3169,13 +3169,15 @@ body.live-page { margin: 0; background: #0f172a; color: #fff; height: 100vh; dis
 .live-page .live-map-wrap { position: relative; flex: 1; min-height: 0; }
 .live-page #liveMap { position: absolute; inset: 0; }
 .live-page .btn-open-chat { position: absolute; right: 14px; top: 14px; z-index: 500; width: 46px; height: 46px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 22px; text-decoration: none; box-shadow: var(--shadow-lg); }
+.live-page .btn-recenter { position: absolute; left: 14px; bottom: 26px; z-index: 500; padding: 11px 14px; border: none; border-radius: var(--radius-full); background: #fff; color: var(--primary-dark); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: var(--shadow-lg); }
+.live-page .card-close { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border: none; border-radius: 50%; background: #f1f5f9; color: var(--text-main); font-size: 18px; cursor: pointer; }
 .live-page .live-progress { position: absolute; left: 14px; right: 74px; top: 14px; z-index: 500; background: rgba(15,23,42,.85); border-radius: var(--radius-md); padding: 9px 12px; }
 .live-page .live-progress-bar { height: 6px; background: rgba(255,255,255,.15); border-radius: 3px; overflow: hidden; }
 .live-page #progressFill { height: 100%; width: 0; background: var(--primary-gradient); transition: width .5s; }
 .live-page .live-progress-text { font-size: 12px; margin-top: 5px; color: #cbd5e1; }
 .live-page .live-overlay { position: absolute; inset: 0; z-index: 900; background: rgba(15,23,42,.7); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .live-page .live-overlay.hide { display: none; }
-.live-page .live-overlay-card { background: #fff; color: var(--text-main); border-radius: var(--radius-lg); padding: 24px; max-width: 420px; width: 100%; text-align: center; box-shadow: var(--shadow-lg); }
+.live-page .live-overlay-card { position: relative; background: #fff; color: var(--text-main); border-radius: var(--radius-lg); padding: 24px; max-width: 420px; width: 100%; text-align: center; box-shadow: var(--shadow-lg); }
 .live-page .live-overlay-card h2 { margin: 6px 0 8px; font-size: 20px; }
 .live-page .live-overlay-card p { color: var(--text-muted); font-size: 14px; margin: 6px 0; }
 .live-page .ov-icon { font-size: 42px; }
@@ -3202,7 +3204,7 @@ body.live-page { margin: 0; background: #0f172a; color: #fff; height: 100vh; dis
 .finish-flag { font-size: 24px; line-height: 1; }
 .live-page .finish-modal { position: fixed; inset: 0; z-index: 2000; background: rgba(15,23,42,.75); display: none; align-items: center; justify-content: center; padding: 16px; }
 .live-page .finish-modal.show { display: flex; }
-.live-page .finish-card { background: #fff; color: var(--text-main); border-radius: var(--radius-lg); padding: 26px 22px; width: 100%; max-width: 400px; text-align: center; }
+.live-page .finish-card { position: relative; background: #fff; color: var(--text-main); border-radius: var(--radius-lg); padding: 26px 22px; width: 100%; max-width: 400px; text-align: center; }
 .live-page .finish-icon { font-size: 48px; display: block; }
 .live-page .finish-title { font-size: 22px; font-weight: 800; margin-top: 6px; }
 .live-page .finish-sub { color: var(--text-muted); font-size: 14px; margin: 6px 0 16px; }
@@ -3375,14 +3377,29 @@ img.gold-frame, .profile-avatar-wrap img.gold-frame { border: 2px solid #fff; bo
 .sos-strip a { display: block; max-width: 1200px; margin: 0 auto; padding: 11px 16px; color: #fff; text-decoration: none; font-size: 14px; }
 .sos-strip a + a { border-top: 1px solid rgba(255,255,255,.3); }
 .live-page [hidden], .shared-loc-page [hidden] { display: none !important; }
-.live-page .safety-stack { flex-shrink: 0; max-height: 42vh; overflow-y: auto; }
-.live-page .safety-row { padding: 10px 14px; font-size: 13px; line-height: 1.45; border-top: 1px solid rgba(255,255,255,.2); }
+.live-page .safety-stack { flex-shrink: 0; max-height: 30vh; overflow-y: auto; }
+.live-page .safety-row { padding: 7px 12px; font-size: 13px; line-height: 1.45; border-top: 1px solid rgba(255,255,255,.2); }
 .live-page .safety-row strong { font-size: 14px; }
 .live-page .safety-row.is-sos { background: #b91c1c; color: #fff; }
-.live-page .safety-row.is-sos > div:first-child > span { display: block; }
+.live-page .safety-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.live-page .safety-head > span { flex: 1; min-width: 0; }
+.live-page .safety-head strong, .live-page .safety-head small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.live-page .safety-head small { font-size: 12px; }
+.live-page .safety-head i { font-style: normal; font-size: 12px; padding: 6px; }
+.live-page .safety-row p { margin: 4px 0 0; }
+.live-page .safety-row.is-ended { display: flex; align-items: center; gap: 10px; background: #334155; color: #fff; }
+.live-page .safety-row.is-ended > div { flex: 1; min-width: 0; }
+.live-page .safety-row.is-ended span { display: block; font-size: 12px; color: #cbd5e1; }
+.live-page .safety-close { flex-shrink: 0; width: 40px; height: 40px; border: none; border-radius: 50%; background: rgba(255,255,255,.15); color: #fff; font-size: 17px; cursor: pointer; }
+/* Uyarı açıkken telefonda haritaya yer açılır */
+@media (max-width: 640px) { .live-page.has-sos .metrics-row-2, .live-page.has-sos .btn-leave-live { display: none; } }
+.sos-first { position: relative; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 4px solid #b91c1c; background: #fff; box-shadow: 0 0 0 2px #fff; }
+.sos-first span { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); white-space: nowrap; background: #b91c1c; color: #fff; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; }
+.sos-first.is-ended { border-color: #475569; }
+.sos-first.is-ended span { background: #475569; }
 .live-page .safety-row.is-away { background: #fde68a; color: #451a03; }
-.live-page .safety-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.live-page .safety-btns > * { background: #fff; color: #991b1b; border: none; border-radius: var(--radius-full); padding: 9px 14px; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+.live-page .safety-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.live-page .safety-btns > * { background: #fff; color: #991b1b; border: none; border-radius: var(--radius-full); padding: 8px 14px; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
 .live-page .safety-actions { display: flex; gap: 8px; margin-top: 10px; }
 .live-page .safety-actions button { flex: 1; padding: 12px 8px; border: none; border-radius: var(--radius-full); font: inherit; font-weight: 700; font-size: 14px; color: #fff; cursor: pointer; }
 .live-page .btn-sos { background: #b91c1c; }

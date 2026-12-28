@@ -14,7 +14,7 @@ import { Avatar, Buton, Yazi, Yukleniyor } from '@/bilesenler/temel';
 import { AktiviteTakibi, rotaSimulasyonu, tempoMetni, type KonumOkumasi } from '@/konum/aktiviteTakibi';
 import { AcilPenceresi } from '@/guvenlik/AcilPenceresi';
 import { GuvenlikBandi } from '@/guvenlik/GuvenlikBandi';
-import { acilKonumu } from '@/guvenlik/metinler';
+import { acilKonumu, ilkNokta } from '@/guvenlik/metinler';
 import { PaylasimPenceresi } from '@/guvenlik/PaylasimPenceresi';
 import { useGuvenlik } from '@/guvenlik/useGuvenlik';
 import { yerelUyariIzni } from '@/guvenlik/yerelUyari';
@@ -110,18 +110,23 @@ function Canli({ etkinlik, ilkDurum }: { etkinlik: Etkinlik; ilkDurum: EtkinlikD
   };
 
   // Acil durum uyarıları, yakınla paylaşma ve gruptan uzaklaşma
-  const { guvenlik, guncel: guvenlikRef, iste, paylasimAyarla, arkaPlandaYokla } = useGuvenlik(id, durum, () => asamaRef.current === 'takipte', !!ayrildi);
+  const { guvenlik, guncel: guvenlikRef, kapananlar, kapananiKaldir, iste, paylasimAyarla, arkaPlandaYokla } = useGuvenlik(id, durum, () => asamaRef.current === 'takipte', !!ayrildi);
   const [pencere, setPencere] = useState<'acil' | 'paylas' | null>(null);
   const [haritaAcik, setHaritaAcik] = useState(false); // "Haritada Göster" bekleme katmanını kaldırır
   const konumum = asama === 'takipte' && t.iz.length ? t.iz[t.iz.length - 1] : null;
   const acilIsaretleri = () => ({
     tur: 'acil' as const,
     kisiler: guvenlikRef.current.acilDurumlar.flatMap((a) => { const k = a.benMi ? null : acilKonumu(a); return k ? [{ ad: ilkAd(a.adSoyad), konum: k }] : []; }),
+    ilkler: [...guvenlikRef.current.acilDurumlar, ...kapananlar].flatMap((a) => {
+      const k = ilkNokta(a);
+      const verildi = new Date(Date.now() - a.yasSn * 1000);
+      return k ? [{ yazi: `İlk uyarı: ${a.benMi ? 'Sen' : ilkAd(a.adSoyad)} ${String(verildi.getHours()).padStart(2, '0')}:${String(verildi.getMinutes()).padStart(2, '0')}`, konum: k, bitti: kapananlar.includes(a) }] : [];
+    }),
   });
-  useEffect(() => { harita.current?.komut(acilIsaretleri()); }, [guvenlik]);
+  useEffect(() => { harita.current?.komut(acilIsaretleri()); }, [guvenlik, kapananlar]);
   const gordum = async (a: Acil) => { try { await iste(`/emergency/${a.id}/seen`, 'POST'); } catch (e) { bildir(hataMetni(e), 'hata'); } };
   const uyarimiKapat = async () => {
-    if (!(await onayla('Uyarı kapatılsın mı?', 'Gruba, uyarını kapattığın bildirilir ve uyarıdaki konumun silinir.', 'Uyarıyı Kapat'))) return;
+    if (!(await onayla('Uyarı kapatılsın mı?', 'Gruba, uyarını kapattığın bildirilir ve konumun uyarıdan silinir. Ekranı açık olanlar ilk uyarı noktanı kendileri kapatana kadar görebilir.', 'Uyarıyı Kapat'))) return;
     try { await iste('/emergency', 'DELETE'); } catch (e) { bildir(hataMetni(e), 'hata'); }
   };
 
@@ -236,6 +241,12 @@ function Canli({ etkinlik, ilkDurum }: { etkinlik: Etkinlik; ilkDurum: EtkinlikD
   const simdiBaslat = async () => {
     try { await api(`/api/events/${id}/start`, { method: 'POST' }); setDurum('ACTIVE'); } catch (e) { bildir(hataMetni(e), 'hata'); }
   };
+  // Çarpı: bitiş ekranı kapanır, harita açık kalır ve ekran yeniden gelmez
+  const bitisiKapat = () => {
+    setOzet(null);
+    setHaritaAcik(true);
+    if (ayrildi) router.dismissTo(ayrildi.etkinlikSilindi ? '/rotalar' : { pathname: '/events/[id]', params: { id: String(id) } });
+  };
   const gecmiseGit = () => { setOzet(null); router.dismissTo({ pathname: '/profil', params: { sekme: 'activities' } }); };
 
   const sn = saniye();
@@ -256,7 +267,7 @@ function Canli({ etkinlik, ilkDurum }: { etkinlik: Etkinlik; ilkDurum: EtkinlikD
         <Buton kucuk tur="canli" yazi={asama === 'kaydedilemedi' ? 'Tekrar kaydet' : 'Bitir 🏁'} onPress={bitisiOnayla} pasif={asama !== 'takipte' && asama !== 'kaydedilemedi'} bekliyor={asama === 'kaydediliyor'} />
       </View>
 
-      <GuvenlikBandi guvenlik={guvenlik} konumum={konumum} gordum={gordum} uyarimiKapat={uyarimiKapat}
+      <GuvenlikBandi guvenlik={guvenlik} kapananlar={kapananlar} kaldir={kapananiKaldir} konumum={konumum} gordum={gordum} uyarimiKapat={uyarimiKapat}
         goster={(k) => { setHaritaAcik(true); harita.current?.komut({ tur: 'merkez', konum: k, yakinlik: 16 }); }} />
 
       <View style={{ flex: 1 }}>
@@ -273,6 +284,7 @@ function Canli({ etkinlik, ilkDurum }: { etkinlik: Etkinlik; ilkDurum: EtkinlikD
         {katman && (
           <ScrollView style={s.katman} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 20 }}>
             <View style={s.katmanKarti}>
+              {(katman === 'bitirdim' || katman === 'kapandi') && <Carpi kapat={bitisiKapat} koyu />}
               {katman === 'bekliyor' && (
                 <>
                   <Baslik ikon="⏳">Aktivite henüz başlamadı</Baslik>
@@ -302,9 +314,9 @@ function Canli({ etkinlik, ilkDurum }: { etkinlik: Etkinlik; ilkDurum: EtkinlikD
         <View style={s.satir}>
           <Olcu ad="KM" deger={t.mesafeKm.toFixed(2)} /><Olcu ad="SÜRE" deger={sureyiBicimlendir(sn)} /><Olcu ad="ANLIK KM/SA" deger={t.anlikKmSa.toFixed(1)} /><Olcu ad="ORT. KM/SA" deger={ortalama.toFixed(1)} />
         </View>
-        <View style={s.satir}>
+        {!guvenlik.acilDurumlar.length && <View style={s.satir}>
           <Olcu ad="TEMPO /KM" deger={tempoMetni(sn, t.mesafeKm)} renkli="#fbbf24" /><Olcu ad="MAKS KM/SA" deger={t.maksKmSa.toFixed(1)} renkli="#fb7185" /><Olcu ad="YÜKSELTİ M" deger={String(Math.round(t.yukseklikKazanci))} renkli="#a5b4fc" /><Olcu ad="GPS" deger={gps} renkli="#67e8f9" />
-        </View>
+        </View>}
         {(acilVar || paylasVar) && (
           <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 12 }}>
             {acilVar && <Buton tur="tehlike" yazi="🆘 Acil Durum" onPress={() => setPencere('acil')} style={{ flex: 1 }} />}
@@ -323,7 +335,7 @@ function Canli({ etkinlik, ilkDurum }: { etkinlik: Etkinlik; ilkDurum: EtkinlikD
             );
           })}
         </ScrollView>
-        <Buton kucuk tur="metinTehlike" yazi="Gruptan Ayrıl" onPress={ayril} pasif={asama === 'kaydediliyor' || !!ayrildi} style={{ alignSelf: 'center' }} />
+        {!guvenlik.acilDurumlar.length && <Buton kucuk tur="metinTehlike" yazi="Gruptan Ayrıl" onPress={ayril} pasif={asama === 'kaydediliyor' || !!ayrildi} style={{ alignSelf: 'center' }} />}
       </View>
 
       {pencere === 'acil' && (
@@ -333,10 +345,11 @@ function Canli({ etkinlik, ilkDurum }: { etkinlik: Etkinlik; ilkDurum: EtkinlikD
       )}
       {pencere === 'paylas' && <PaylasimPenceresi etkinlikId={id} yol={guvenlik.paylasimYolu} ayarla={paylasimAyarla} kapat={() => setPencere(null)} />}
 
-      <Modal visible={!!ozet} transparent animationType="fade" onRequestClose={gecmiseGit}>
+      <Modal visible={!!ozet} transparent animationType="fade" onRequestClose={bitisiKapat}>
         {ozet && (
           <View style={s.perde}>
             <View style={s.bitis}>
+              <Carpi kapat={bitisiKapat} />
               <Yazi boyut={52}>{ozet.bitiseUlasildi ? '🏆' : '🏁'}</Yazi>
               <Yazi kalinlik="cokKalin" boyut={22}>{ozet.bitiseUlasildi ? 'Rota tamamlandı!' : 'Aktivite kaydedildi'}</Yazi>
               <Yazi renkli={renk.soluk} style={{ textAlign: 'center' }}>Aktiviten otomatik olarak aktivite geçmişine kaydedildi.</Yazi>
@@ -355,6 +368,9 @@ function Canli({ etkinlik, ilkDurum }: { etkinlik: Etkinlik; ilkDurum: EtkinlikD
   );
 }
 
+const Carpi = ({ kapat, koyu }: { kapat: () => void; koyu?: boolean }) => (
+  <Pressable onPress={kapat} accessibilityRole="button" accessibilityLabel="Kapat, haritaya dön" style={[s.carpi, koyu && { backgroundColor: 'rgba(255,255,255,0.12)' }]}><Feather name="x" size={22} color={koyu ? '#fff' : renk.gece} /></Pressable>
+);
 const Baslik = ({ ikon, children }: { ikon: string; children: string }) => <><Yazi boyut={44}>{ikon}</Yazi><Yazi kalinlik="cokKalin" boyut={20} renkli="#fff" style={{ textAlign: 'center' }}>{children}</Yazi></>;
 const Metin = ({ children }: { children: React.ReactNode }) => <Yazi renkli="#cbd5e1" style={{ textAlign: 'center', lineHeight: 21 }}>{children}</Yazi>;
 const Olcu = ({ ad, deger, renkli = '#fff' }: { ad: string; deger: string; renkli?: string }) => (
@@ -370,6 +386,7 @@ const s = StyleSheet.create({
   cubuk: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.2)', overflow: 'hidden' },
   katman: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(15,23,42,0.75)' },
   katmanKarti: { backgroundColor: '#1e293b', borderRadius: 24, padding: 22, gap: 12, alignItems: 'center' },
+  carpi: { position: 'absolute', top: 10, right: 10, zIndex: 1, width: 44, height: 44, borderRadius: 22, backgroundColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
   satir: { flexDirection: 'row', paddingHorizontal: 8 },
   kisi: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 7 },
   perde: { flex: 1, backgroundColor: 'rgba(15,23,42,0.75)', justifyContent: 'center', padding: 20 },

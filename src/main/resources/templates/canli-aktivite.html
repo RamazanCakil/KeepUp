@@ -23,6 +23,8 @@
 
         <a class="btn-open-chat" th:href="@{'/chat/' + ${etkinlik.id}}" target="_blank" title="Grup sohbetini yeni sekmede aç">💬</a>
 
+        <button type="button" class="btn-recenter" id="konumaDonBtn" hidden>◎ Konumuma dön</button>
+
         <div class="live-progress" id="progressBox">
             <div class="live-progress-bar"><div id="progressFill"></div></div>
             <div class="live-progress-text"><span id="progressText">%0</span> • Bitişe <strong id="remainingText">-</strong></div>
@@ -48,12 +50,14 @@
                     <p class="ov-hint">Bitiş noktasına ulaştığında aktivite otomatik tamamlanır ve geçmişine kaydedilir.</p>
                 </div>
                 <div id="ovDone" style="display:none">
+                    <button type="button" class="card-close" aria-label="Kapat, haritaya dön" onclick="katmaniKapat()">✕</button>
                     <div class="ov-icon">✅</div>
                     <h2>Bu rotayı tamamladın</h2>
                     <p>Aktiviten geçmişine kaydedildi.</p>
                     <a class="ov-btn" th:href="@{/profile(sekme='activities')}">Aktivite geçmişime git</a>
                 </div>
                 <div id="ovClosed" style="display:none">
+                    <button type="button" class="card-close" aria-label="Kapat, haritaya dön" onclick="katmaniKapat()">✕</button>
                     <div class="ov-icon">🏁</div>
                     <h2>Etkinlik tamamlandı</h2>
                     <a class="ov-btn" th:href="@{'/events/' + ${etkinlik.id}}">Rota detayına dön</a>
@@ -87,6 +91,7 @@
     <!-- BİTİŞ MODALI -->
     <div class="finish-modal" id="finishModal">
         <div class="finish-card">
+            <button type="button" class="card-close" aria-label="Kapat, haritaya dön" onclick="katmaniKapat()">✕</button>
             <span class="finish-icon" id="finishIcon">🏁</span>
             <div class="finish-title" id="finishTitle">Rota tamamlandı!</div>
             <div class="finish-sub">Aktiviten otomatik olarak aktivite geçmişine kaydedildi.</div>
@@ -139,6 +144,15 @@
             harita.fitBounds(planlanan.getBounds(), { padding: [30, 30] });
         }
 
+        // ---- Haritanın kişiyi izlemesi: elle kaydırılınca durur, "Konumuma dön" ile sürer ----
+        let haritaIzliyor = true;
+        function izlemeyiAyarla(acik) {
+            haritaIzliyor = acik;
+            $('konumaDonBtn').hidden = acik || !takipte || !sonKonum;
+            if (acik && sonKonum) harita.panTo(sonKonum, { animate: true });
+        }
+        harita.on('dragstart', () => izlemeyiAyarla(false));
+
         const isaretciIkonu = (renk, etiket) => L.divIcon({
             className: '',
             html: `<div class="runner-dot" style="background:${renk}"></div><div class="runner-label">${KeepUp.htmlKacis(etiket)}</div>`,
@@ -157,7 +171,18 @@
         const $ = id => document.getElementById(id);
         const gecenSaniye = () => takipte ? ((Date.now() - baslangicMs) / 1000) * (simulasyon ? SIM_CARPANI : 1) : 0;
 
+        $('konumaDonBtn').addEventListener('click', () => izlemeyiAyarla(true));
+
+        // Bitiş ekranı çarpıyla kapatılınca harita kalır, ekran bir daha açılmaz
+        let katmanKapatildi = false;
+        function katmaniKapat() {
+            katmanKapatildi = true;
+            $('finishModal').classList.remove('show');
+            katmanGoster(null);
+        }
+
         function katmanGoster(hangisi) {
+            if (katmanKapatildi) hangisi = null;
             ['ovWaiting', 'ovReady', 'ovDone', 'ovClosed'].forEach(id => $(id).style.display = id === hangisi ? 'block' : 'none');
             $('overlay').style.display = hangisi ? 'flex' : 'none';
         }
@@ -201,7 +226,7 @@
             durum: () => durum,
             bitti: () => bitti,
             konumum: () => takipte ? sonKonum : null,
-            haritayiAc: () => { $('overlay').style.display = 'none'; }
+            haritadaGoster: konum => { $('overlay').style.display = 'none'; izlemeyiAyarla(false); harita.setView(konum, 16); }
         });
         setInterval(geriSayim, 1000); geriSayim();
         setInterval(durumuYokla, 5000);
@@ -318,7 +343,7 @@
                 benimIsaretcim.setLatLng(konum);
                 benimCizgim.setLatLngs(iz);
             }
-            harita.panTo(konum, { animate: true });
+            izlemeyiAyarla(haritaIzliyor);
 
             ilerlemeyiGuncelle(konum);
             metrikleriGoster();
@@ -464,6 +489,7 @@
                     }
                 });
                 bitti = true;
+                $('konumaDonBtn').hidden = true;
                 const a = yanit.veri;
                 $('finishIcon').textContent = bitiseUlasildi ? '🏆' : '🏁';
                 $('finishTitle').textContent = bitiseUlasildi ? 'Rota tamamlandı!' : 'Aktivite kaydedildi';

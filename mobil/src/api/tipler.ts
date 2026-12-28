@@ -79,6 +79,7 @@ export type CanliKonum = {
 export type Acil = {
   id: number; kullaniciId: number; adSoyad: string; benMi: boolean; lat: number | null; lng: number | null; konumYasiSn: number | null; yasSn: number;
   gordumMu: boolean; gorenler: string[];
+  ilkLat: number | null; ilkLng: number | null; // uyarının ilk verildiği nokta
 };
 /** Canlı takipteki güvenlik bilgileri. paylasimYolu: açık paylaşım bağlantısının site adresinden sonrası */
 export type Guvenlik = {

@@ -92,7 +92,10 @@ class AcilDurumVeKonumPaylasimiTests {
         acil(e, ben, "{}").andExpect(status().isOk());
         durum(e, dost).andExpect(jsonPath("$.acilDurumlar[0].lat").value(nullValue()));
         acil(e, ben, "{\"lat\":41.5,\"lng\":29.5}").andExpect(status().isOk());
-        durum(e, dost).andExpect(jsonPath("$.acilDurumlar", hasSize(1))).andExpect(jsonPath("$.acilDurumlar[0].lat").value(41.5));
+        durum(e, dost).andExpect(jsonPath("$.acilDurumlar", hasSize(1))).andExpect(jsonPath("$.acilDurumlar[0].lat").value(41.5))
+                .andExpect(jsonPath("$.acilDurumlar[0].ilkLat").value(41.5));
+        acil(e, ben, "{\"lat\":41.6,\"lng\":29.6}").andExpect(status().isOk());
+        durum(e, dost).andExpect(jsonPath("$.acilDurumlar[0].lat").value(41.6)).andExpect(jsonPath("$.acilDurumlar[0].ilkLat").value(41.5));
         bildirimServisi.kuyruguBekle();
         istek(get("/api/notifications"), dost).andExpect(jsonPath("$", hasSize(1)));
         acil(e, ben, "{\"lat\":999,\"lng\":29.5}").andExpect(status().isBadRequest());
@@ -109,7 +112,17 @@ class AcilDurumVeKonumPaylasimiTests {
         a.setKonumZamani(LocalDateTime.now().minusMinutes(1));
         acilDurumlar.save(a);
         konum(e, ben, 41.11);
-        durum(e, dost).andExpect(jsonPath("$.acilDurumlar[0].lat").value(41.11));
+        durum(e, dost).andExpect(jsonPath("$.acilDurumlar[0].lat").value(41.11))
+                .andExpect(jsonPath("$.acilDurumlar[0].ilkLat").value(41.10)); // ilk nokta yerinde kalır
+    }
+
+    @Test
+    void konumsuzUyarininIlkNoktasiCanliTakiptenGelir() throws Exception {
+        Kullanici ben = kullanici(), dost = kullanici();
+        GrupEtkinligi e = etkinlik(EtkinlikDurumu.ACTIVE, dost, ben);
+        acil(e, ben, "{}");
+        konum(e, ben, 41.12);
+        durum(e, dost).andExpect(jsonPath("$.acilDurumlar[0].ilkLat").value(41.12)).andExpect(jsonPath("$.acilDurumlar[0].ilkLng").value(29.0));
     }
 
     @Test

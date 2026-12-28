@@ -39,6 +39,10 @@ public class AcilDurum {
     @Column(name = "lng") private Double lng;
     @Column(name = "location_at") private LocalDateTime konumZamani;
 
+    /** Uyarının verildiği yer (konum sonradan bulunduysa bulunan ilk konum); kişi hareket etse de değişmez */
+    @Column(name = "first_lat") private Double ilkLat;
+    @Column(name = "first_lng") private Double ilkLng;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime zaman;
 }

@@ -7,6 +7,15 @@ export const mesafeMetni = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10
 export const yasMetni = (sn: number) => (sn < 60 ? 'az önce' : sn < 3600 ? `${Math.floor(sn / 60)} dk önce` : `${Math.floor(sn / 3600)} sa önce`);
 export const acilKonumu = (a: Acil): Nokta | null => (a.lat === null || a.lng === null ? null : [a.lat, a.lng]);
 
+export const ilkNokta = (a: Acil): Nokta | null => (a.ilkLat == null || a.ilkLng == null ? null : [a.ilkLat, a.ilkLng]);
+
+/** Ekran açıkken biten uyarılar çarpıya basılana kadar durur; aynı kişi yeniden uyarı verirse eskisi kalkar. */
+export function kapananlariBul(eski: Acil[], yeni: Acil[], kapananlar: Acil[]): Acil[] {
+  const bitenler = eski.filter((a) => !a.benMi && !yeni.some((y) => y.id === a.id));
+  if (!bitenler.length && !kapananlar.length) return kapananlar;
+  return [...kapananlar, ...bitenler].filter((k) => !yeni.some((y) => y.kullaniciId === k.kullaniciId));
+}
+
 /** Yakına yazılacak mesaj. Telefonun kendi mesaj uygulamasından gider, KeepUp göndermez. */
 export function yardimMesaji(konum: Nokta | null): string {
   if (!konum) return 'Acil durumdayım, bana ulaşmaya çalış.';

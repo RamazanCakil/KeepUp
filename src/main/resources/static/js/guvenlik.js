@@ -55,10 +55,13 @@
         } catch (e) { /* ses çalınamıyorsa bant yeter */ }
     }
 
-    /** s: { etkinlikId, harita, durum(), bitti(), konumum(), haritayiAc() } */
+    /** s: { etkinlikId, harita, durum(), bitti(), konumum(), haritadaGoster(konum) } */
     KeepUp.guvenlikBaslat = function (s) {
         const kok = `/api/events/${s.etkinlikId}`;
         const isaretler = {};          // uyarı id -> haritadaki kırmızı işaret
+        const ilkNoktalar = {};        // uyarı id -> uyarının ilk verildiği noktadaki işaret
+        const acikAyrintilar = new Set(); // ayrıntısı açılmış uyarılar
+        let kapananlar = [];           // bu ekran açıkken biten uyarılar; çarpıya basılana kadar durur
         const haberVerilen = new Set(); // sesle bir kez duyurulan uyarılar
         let guncel = { acilDurumlar: [], uzaklasanlar: [], uyariGorebilecekler: 0, paylasimYolu: null };
         let ilk = true, sira = 0, sonKonumYenileme = 0;
@@ -66,6 +69,8 @@
         const benim = () => guncel.acilDurumlar.find(a => a.benMi);
 
         function uygula(yeni) {
+            const bitenler = guncel.acilDurumlar.filter(a => !a.benMi && !yeni.acilDurumlar.some(y => y.id === a.id));
+            kapananlar = [...kapananlar, ...bitenler].filter(k => !yeni.acilDurumlar.some(y => y.kullaniciId === k.kullaniciId));
             guncel = yeni;
             const suren = s.durum() === 'ACTIVE';
             $('guvenlikDugmeleri').hidden = !(suren || benim());
@@ -75,6 +80,7 @@
             $('paylasBtn').classList.toggle('is-on', !!guncel.paylasimYolu);
             bandiCiz();
             isaretleriCiz();
+            ilkNoktalariCiz();
 
             const anahtarlar = [...guncel.acilDurumlar.filter(a => !a.benMi).map(a => 'a' + a.id), ...guncel.uzaklasanlar.map(u => 'u' + u.kullaniciId)];
             const yeniVar = anahtarlar.some(a => !haberVerilen.has(a));
@@ -83,25 +89,31 @@
             if (yeniVar) dikkatCek();
         }
 
+        /** Haritaya yer kalsın diye uyarı kısa durur; ayrıntısı oka basınca açılır. Açık uyarı kapatılamaz. */
         function acilSatiri(a) {
+            const acik = acikAyrintilar.has(a.id);
             const gorenler = a.gorenler.length ? `Gördü: ${a.gorenler.map(kacis).join(', ')}` : 'Henüz kimse "Gördüm" demedi';
-            if (a.benMi) {
-                return `<div class="safety-row is-sos"><div><strong>🆘 Acil durum uyarın açık</strong>
-                    <span>${gorenler}. ${a.lat === null ? 'Konumun alınamadı.' : `Gruba gösterilen konumun ${KeepUp.yasMetni(a.konumYasiSn)} yenilendi.`} KeepUp yardım çağırmaz.</span></div>
-                    <div class="safety-btns"><a href="tel:112">📞 112</a><button type="button" data-is="kapat">İyiyim, Uyarıyı Kapat</button></div></div>`;
-            }
             const ben = s.konumum();
-            const uzaklik = ben && a.lat !== null ? `, sana ${mesafeMetni(KeepUp.haversineKm(ben, [a.lat, a.lng]) * 1000)}` : '';
-            return `<div class="safety-row is-sos"><div><strong>🆘 ${kacis(a.adSoyad)} acil durum uyarısı verdi</strong> <span>${KeepUp.yasMetni(a.yasSn)}</span>
-                <span>${a.lat === null ? 'Konumu alınamadı.' : `Konumu: ${koordinatMetni(a.lat, a.lng)} (${KeepUp.yasMetni(a.konumYasiSn)}${uzaklik})`}</span>
-                <span>Ona ulaşmaya çalış. Hayati tehlike varsa 112'yi ara ve konumu söyle. ${gorenler}.</span></div>
-                <div class="safety-btns">${a.lat === null ? '' : `<button type="button" data-is="goster" data-id="${a.id}">Haritada Göster</button><button type="button" data-is="kopyala" data-id="${a.id}">Konumu Kopyala</button>`}
-                <a href="tel:112">📞 112</a>${a.gordumMu ? '' : `<button type="button" data-is="gordum" data-id="${a.id}">Gördüm</button>`}</div></div>`;
+            const uzaklik = ben && a.lat !== null ? ` • sana ${mesafeMetni(KeepUp.haversineKm(ben, [a.lat, a.lng]) * 1000)}` : '';
+            const baslik = a.benMi ? 'Acil durum uyarın açık' : `${kacis(a.adSoyad)}: acil durum`;
+            const ozet = a.benMi ? gorenler : `${KeepUp.yasMetni(a.yasSn)}${a.lat === null ? ' • konumu alınamadı' : uzaklik}`;
+            const ayrinti = a.benMi
+                ? `${a.lat === null ? 'Konumun alınamadı.' : `Gruba gösterilen konumun ${KeepUp.yasMetni(a.konumYasiSn)} yenilendi.`} KeepUp yardım çağırmaz, hayati tehlike varsa 112'yi ara.`
+                : `${a.lat === null ? '' : `Konumu: ${koordinatMetni(a.lat, a.lng)} (${KeepUp.yasMetni(a.konumYasiSn)}). `}Ona ulaşmaya çalış. Hayati tehlike varsa 112'yi ara ve konumu söyle. ${gorenler}.`;
+            const dugme = (is, yazi) => `<button type="button" data-is="${is}" data-id="${a.id}">${yazi}</button>`;
+            return `<div class="safety-row is-sos">
+                <button type="button" class="safety-head" data-is="ayrinti" data-id="${a.id}" aria-expanded="${acik}"><span><strong>🆘 ${baslik}</strong><small>${ozet}</small></span><i aria-hidden="true">${acik ? '▲' : '▼'}</i></button>
+                ${acik ? `<p>${ayrinti}</p>` : ''}
+                <div class="safety-btns"><a href="tel:112">📞 112</a>${a.lat === null || a.benMi ? '' : dugme('goster', 'Haritada')}${a.benMi || a.gordumMu ? '' : dugme('gordum', 'Gördüm')}${
+                    acik && !a.benMi && a.lat !== null ? dugme('kopyala', 'Konumu Kopyala') : ''}${a.benMi ? '<button type="button" data-is="kapat">İyiyim, Uyarıyı Kapat</button>' : ''}</div></div>`;
         }
 
         function bandiCiz() {
             const html = [
                 ...guncel.acilDurumlar.map(acilSatiri),
+                ...kapananlar.map(k => `<div class="safety-row is-ended"><div><strong>✅ ${kacis(k.adSoyad)}: acil durum uyarısı kapandı</strong>
+                    ${k.ilkLat == null ? '' : '<span>İlk uyarı noktası haritada duruyor.</span>'}</div>
+                    <button type="button" class="safety-close" data-is="kaldir" data-id="${k.id}" aria-label="Bildirimi ve haritadaki noktayı kaldır">✕</button></div>`),
                 ...guncel.uzaklasanlar.map(u => `<div class="safety-row is-away">${u.benMi
                     ? `<strong>⚠️ Gruptan ${mesafeMetni(u.mesafeM)} uzaklaştın</strong> <span>Gruptakiler de bunu görüyor.</span>`
                     : `<strong>⚠️ ${kacis(u.adSoyad)} gruptan ${mesafeMetni(u.mesafeM)} uzakta</strong>`}</div>`)
@@ -110,6 +122,7 @@
             if (bant.dataset.html === html) return; // değişmeyen bant ekran okuyucuda tekrar okunmasın
             bant.dataset.html = html;
             bant.innerHTML = html;
+            document.body.classList.toggle('has-sos', guncel.acilDurumlar.length > 0);
             s.harita.invalidateSize();
         }
 
@@ -124,6 +137,26 @@
             });
             Object.keys(isaretler).forEach(id => {
                 if (!acik.some(a => a.id === Number(id))) { s.harita.removeLayer(isaretler[id]); delete isaretler[id]; }
+            });
+        }
+
+        /** Uyarının ilk verildiği nokta: kişi hareket etse de yerinde kalır, uyarı bitince çarpıya basılana kadar gri durur */
+        function ilkNoktalariCiz() {
+            const hepsi = [...guncel.acilDurumlar, ...kapananlar].filter(a => a.ilkLat != null);
+            hepsi.forEach(a => {
+                const bitti = kapananlar.includes(a);
+                let i = ilkNoktalar[a.id];
+                if (!i) {
+                    const saat = new Date(Date.now() - a.yasSn * 1000).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+                    i = ilkNoktalar[a.id] = L.marker([a.ilkLat, a.ilkLng], {
+                        zIndexOffset: 1500,
+                        icon: L.divIcon({ className: '', html: `<div class="sos-first"><span>İlk uyarı: ${kacis(a.benMi ? 'Sen' : a.adSoyad.split(' ')[0])} ${saat}</span></div>`, iconSize: [22, 22], iconAnchor: [11, 11] })
+                    }).addTo(s.harita);
+                }
+                i.getElement().firstChild.classList.toggle('is-ended', bitti);
+            });
+            Object.keys(ilkNoktalar).forEach(id => {
+                if (!hepsi.some(a => a.id === Number(id))) { s.harita.removeLayer(ilkNoktalar[id]); delete ilkNoktalar[id]; }
             });
         }
 
@@ -199,7 +232,7 @@
         }
 
         async function uyariyiKapat() {
-            if (!confirm('Gruba, uyarını kapattığın bildirilir ve uyarıdaki konumun silinir. Uyarı kapatılsın mı?')) return;
+            if (!confirm('Gruba, uyarını kapattığın bildirilir ve konumun uyarıdan silinir. Ekranı açık olanlar ilk uyarı noktanı kendileri kapatana kadar görebilir. Uyarı kapatılsın mı?')) return;
             try { await iste('/emergency', { method: 'DELETE' }); } catch (e) { KeepUp.bildirim(e.message, 'error'); }
         }
 
@@ -251,10 +284,17 @@
         $('guvenlikBandi').addEventListener('click', e => {
             const d = e.target.closest('[data-is]');
             if (!d) return;
-            const a = guncel.acilDurumlar.find(x => x.id === Number(d.dataset.id));
+            const id = Number(d.dataset.id);
+            const a = guncel.acilDurumlar.find(x => x.id === id);
             if (d.dataset.is === 'kapat') uyariyiKapat();
+            else if (d.dataset.is === 'kaldir') { kapananlar = kapananlar.filter(k => k.id !== id); bandiCiz(); ilkNoktalariCiz(); }
             else if (!a) return;
-            else if (d.dataset.is === 'goster') { s.haritayiAc(); s.harita.setView([a.lat, a.lng], 16); }
+            else if (d.dataset.is === 'goster') s.haritadaGoster([a.lat, a.lng]);
+            else if (d.dataset.is === 'ayrinti') {
+                if (!acikAyrintilar.delete(id)) acikAyrintilar.add(id);
+                bandiCiz();
+                $('guvenlikBandi').querySelector(`[data-is="ayrinti"][data-id="${id}"]`).focus();
+            }
             else if (d.dataset.is === 'kopyala') kopyala(koordinatMetni(a.lat, a.lng), 'Konum kopyalandı.');
             else if (d.dataset.is === 'gordum') iste(`/emergency/${a.id}/seen`, { method: 'POST' }).catch(h => KeepUp.bildirim(h.message, 'error'));
         });

@@ -30,7 +30,8 @@ public interface AcilDurumRepository extends JpaRepository<AcilDurum, Long> {
     /** Uyarısı açık olanın konumunu yeniler; açık uyarısı yoksa ya da az önce yenilendiyse hiçbir şey yapmaz. */
     @Transactional
     @Modifying
-    @Query("UPDATE AcilDurum a SET a.lat = :lat, a.lng = :lng, a.konumZamani = :simdi WHERE a.etkinlik.id = :etkinlikId AND a.kullanici.id = :kullaniciId"
+    @Query("UPDATE AcilDurum a SET a.lat = :lat, a.lng = :lng, a.konumZamani = :simdi,"
+            + " a.ilkLat = COALESCE(a.ilkLat, :lat), a.ilkLng = COALESCE(a.ilkLng, :lng) WHERE a.etkinlik.id = :etkinlikId AND a.kullanici.id = :kullaniciId"
             + " AND (a.konumZamani IS NULL OR a.konumZamani < :sinir)")
     void konumuTazele(@Param("etkinlikId") Long etkinlikId, @Param("kullaniciId") Long kullaniciId, @Param("lat") Double lat, @Param("lng") Double lng,
                       @Param("simdi") LocalDateTime simdi, @Param("sinir") LocalDateTime sinir);
