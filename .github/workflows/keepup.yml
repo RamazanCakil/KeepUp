@@ -1,22 +1,15 @@
-# KeepUp: her gönderimde derler ve test eder. AWS'ye yükleme yalnızca elle başlatılır:
-# GitHub > Actions > KeepUp > Run workflow > "AWS'ye yükle" kutusunu işaretle (main dalında).
+# KeepUp: her gönderimde derler ve test eder. main dalına gönderilen kod, testler geçerse sunucuya da yüklenir.
+# Elle yeniden yüklemek için: GitHub > Actions > KeepUp > Run workflow (main dalında).
 #
-# Yükleme için GitHub > Settings > Secrets and variables > Actions altında şunlar gerekir:
-#   AWS_SUNUCU            sunucunun sabit IP adresi
-#   AWS_KULLANICI         SSH kullanıcısı (Ubuntu sunucuda: ubuntu)
-#   AWS_SSH_ANAHTARI      sunucunun özel SSH anahtarı
-#   AWS_SUNUCU_KIMLIGI    sunucunun known_hosts satırı
+# Sunucuya bağlanmak için GitHub > Settings > Secrets and variables > Actions altında KEEPUP_SUNUCU gerekir.
+# İçinde sunucunun adresi, kimliği ve yalnızca yükleme komutunu çalıştırabilen bir anahtar vardır (base64).
+# Yükleme, yedek ve eski sürüme dönüş sunucudaki /usr/local/sbin/keepup-yukle komutundadır.
 # Uygulamanın şifreleri buraya yazılmaz; sunucudaki /opt/keepup/gizli.properties dosyasında durur.
 name: KeepUp
 
 on:
   push:
   workflow_dispatch:
-    inputs:
-      yukle:
-        description: AWS'ye yükle
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -63,58 +56,37 @@ jobs:
       - run: npm test
 
   yukle:
-    name: AWS'ye yükle
+    name: Sunucuya yükle
     needs: [sunucu, mobil]
-    if: github.event_name == 'workflow_dispatch' && inputs.yukle && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     concurrency:
-      group: aws-yukleme
+      group: sunucuya-yukleme
       cancel-in-progress: false
-    env:
-      SUNUCU: ${{ secrets.AWS_SUNUCU }}
-      KULLANICI: ${{ secrets.AWS_KULLANICI }}
     steps:
       - uses: actions/download-artifact@v8
         with:
           name: keepup-jar
-      - name: SSH bağlantısını hazırla
-        env:
-          ANAHTAR: ${{ secrets.AWS_SSH_ANAHTARI }}
-          KIMLIK: ${{ secrets.AWS_SUNUCU_KIMLIGI }}
-        run: |
-          for ad in SUNUCU KULLANICI ANAHTAR KIMLIK; do
-            if [ -z "${!ad}" ]; then echo "::error::GitHub'da eksik gizli ayar var ($ad). Listesi bu dosyanın başında."; exit 1; fi
-          done
-          install -d -m 700 ~/.ssh
-          (umask 077; printf '%s\n' "$ANAHTAR" > ~/.ssh/aws)
-          printf '%s\n' "$KIMLIK" > ~/.ssh/known_hosts
       - name: Yükle, yeniden başlat, açılmazsa eski sürüme dön
+        env:
+          BAGLANTI: ${{ secrets.KEEPUP_SUNUCU }}
         run: |
-          scp -i ~/.ssh/aws keepup.jar "$KULLANICI@$SUNUCU:/tmp/keepup-yeni.jar"
-          ssh -i ~/.ssh/aws "$KULLANICI@$SUNUCU" 'sudo bash -s' <<'BETIK'
-          set -euo pipefail
-          cd /opt/keepup
-          acildi_mi() {
-            for _ in $(seq 1 45); do
-              if curl -fsS -m 5 -o /dev/null http://127.0.0.1:8080/ 2>/dev/null; then return 0; fi
-              sleep 2
-            done
-            return 1
-          }
-          rm -f keepup-onceki.jar
-          if [ -f keepup.jar ]; then cp -p keepup.jar keepup-onceki.jar; fi
-          install -o keepup -g keepup -m 640 /tmp/keepup-yeni.jar keepup.jar
-          rm -f /tmp/keepup-yeni.jar
-          systemctl restart keepup || true
-          if acildi_mi; then echo "KeepUp yeni sürümle açıldı."; exit 0; fi
-          echo "Yeni sürüm açılmadı. Ayrıntı için sunucuda: sudo journalctl -u keepup -n 60"
-          if [ -f keepup-onceki.jar ]; then
-            mv keepup-onceki.jar keepup.jar
-            systemctl restart keepup || true
-            if acildi_mi; then echo "Eski sürüme dönüldü."; else echo "Eski sürüm de açılmadı."; fi
-          else
-            systemctl stop keepup || true
+          if [ -z "$BAGLANTI" ]; then
+            echo "::warning::Testler geçti ama sunucuya yüklenmedi: KEEPUP_SUNUCU gizli ayarı yok."
+            exit 0
           fi
-          exit 1
-          BETIK
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s' "$BAGLANTI" | tr -d '[:space:]' | base64 -d > ~/.ssh/baglanti
+          sunucu=$(sed -n 1p ~/.ssh/baglanti)
+          echo "::add-mask::$sunucu"
+          echo "$sunucu $(sed -n 2p ~/.ssh/baglanti)" > ~/.ssh/known_hosts
+          sed 1,2d ~/.ssh/baglanti > ~/.ssh/anahtar
+          kod=0
+          ssh -T -i ~/.ssh/anahtar -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 \
+            "ubuntu@$sunucu" < keepup.jar || kod=$?
+          if [ "$kod" = 255 ]; then
+            echo "::error::Sunucuya bağlanılamadı. Sunucu açık mı, IP adresi değişti mi, güvenlik grubunda 22 numaralı port GitHub'a açık mı?"
+          fi
+          exit "$kod"
