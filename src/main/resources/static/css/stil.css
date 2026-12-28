@@ -1387,35 +1387,20 @@ button {
     transform: scale(1.08);
 }
 
+/* Ölçüler ve ipucu haritanın üstünde değil, altında durur: haritayı ve düğmelerini kapatmasın */
 .map-live-metrics {
-    position: absolute;
-    top: 15px;
-    left: 15px;
-    z-index: 20;
-    background: rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(6px);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-full);
-    padding: 0.4rem 1rem;
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-    font-size: 0.85rem;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 0.7rem 0.5rem;
+    border-top: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color);
 }
 
 .map-help-hint {
-    position: absolute;
-    bottom: 12px;
-    left: 15px;
-    right: 15px;
-    z-index: 20;
-    background: rgba(15, 23, 42, 0.85);
-    backdrop-filter: blur(4px);
-    color: white;
-    font-size: 0.78rem;
-    padding: 0.5rem 0.85rem;
-    border-radius: var(--radius-md);
+    padding: 0.85rem 1.5rem 0;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    line-height: 1.5;
 }
 
 .route-bottom-sheet {
@@ -3100,13 +3085,13 @@ button {
 .form-error:empty, .error-msg:empty, .success-msg:empty { display: none; }
 .form-hint { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
 .date-time-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.snap-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); cursor: pointer; user-select: none; }
+.snap-toggle { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 6px 0; font-size: 14px; font-weight: 600; color: var(--text-main); cursor: pointer; user-select: none; }
 
 /* ---- Rota oluşturma metrikleri ---- */
-.metric-item { display: flex; flex-direction: column; align-items: center; padding: 0 12px; }
-.metric-divider { width: 1px; align-self: stretch; background: var(--border-color); }
-.m-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .4px; }
-.m-val { font-size: 18px; font-weight: 800; color: var(--text-main); }
+.metric-item { display: flex; flex-direction: column; align-items: center; padding: 0 6px; }
+.metric-item + .metric-item { border-left: 1px solid var(--border-color); }
+.m-label { font-size: 11px; white-space: nowrap; color: var(--text-muted); text-transform: uppercase; letter-spacing: .4px; }
+.m-val { font-size: 18px; white-space: nowrap; font-weight: 800; color: var(--text-main); }
 .m-sub { font-size: 12px; color: var(--text-muted); }
 
 /* ---- Aktivite geçmişi ---- */
