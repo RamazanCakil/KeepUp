@@ -51,6 +51,11 @@ public interface BildirimRepository extends JpaRepository<Bildirim, Long> {
     @Query("DELETE FROM Bildirim b WHERE b.zaman < :sinir")
     int eskileriSil(@Param("sinir") LocalDateTime sinir);
 
+    /** Acil durum kaydını silenin bildirimleri; aliciId null ise herkesinki */
+    @Modifying
+    @Query("DELETE FROM Bildirim b WHERE b.etkinlik.id = :etkinlikId AND b.yapan.id = :yapanId AND b.tur IN :turler AND (:aliciId IS NULL OR b.alici.id = :aliciId)")
+    void yapaninkileriSil(@Param("etkinlikId") Long etkinlikId, @Param("yapanId") Long yapanId, @Param("turler") Collection<String> turler, @Param("aliciId") Long aliciId);
+
     // Hesap silme (HesapSilmeService): siparişi olan üyenin satırı kaldığı için ayrıca silinir
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM Bildirim b WHERE b.alici.id = :kullaniciId OR b.yapan.id = :kullaniciId")

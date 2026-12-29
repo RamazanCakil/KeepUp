@@ -49,6 +49,7 @@
                     <button th:if="${simulasyonAcik}" class="ov-btn ov-btn-ghost" onclick="takibiBaslat(true)">🧪 Test: Rota üzerinde simülasyon (10× hızlı)</button>
                     <p class="ov-hint">Bitiş noktasına ulaştığında aktivite otomatik tamamlanır ve geçmişine kaydedilir.</p>
                 </div>
+                <p class="ov-hint" id="numaraHatirlat" hidden>🆘 Acil durum numaran kayıtlı değil. <button type="button" class="ov-link">Numara ekle</button></p>
                 <div id="ovDone" style="display:none">
                     <button type="button" class="card-close" aria-label="Kapat, haritaya dön" onclick="katmaniKapat()">✕</button>
                     <div class="ov-icon">✅</div>

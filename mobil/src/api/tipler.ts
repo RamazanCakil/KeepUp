@@ -81,13 +81,19 @@ export type Acil = {
   id: number; kullaniciId: number; adSoyad: string; benMi: boolean; lat: number | null; lng: number | null; konumYasiSn: number | null; yasSn: number;
   gordumMu: boolean; gorenler: string[];
   ilkLat: number | null; ilkLng: number | null; // uyarının ilk verildiği nokta
+  gizledimMi: boolean; // kendi ekranından kaldırdı
 };
 /** Canlı takipteki güvenlik bilgileri. paylasimYolu: açık paylaşım bağlantısının site adresinden sonrası */
 export type Guvenlik = {
   acilDurumlar: Acil[]; uzaklasanlar: { kullaniciId: number; adSoyad: string; benMi: boolean; mesafeM: number }[];
   uyariGorebilecekler: number; paylasimYolu: string | null;
 };
-export type AcilOzet = { etkinlikId: number; etkinlikBasligi: string; adSoyad: string; benMi: boolean };
+/** Acil durum düğmesine basılan yer. guncel: uyarı hâlâ açıksa canlı konumuyla uyarı */
+export type AcilKaydi = { id: number; adSoyad: string; benMi: boolean; lat: number | null; lng: number | null; zaman: string; guncel: Acil | null };
+export type AcilGecmisi = { etkinlikId: number; etkinlikBasligi: string; silinebilir: boolean; kayitlar: AcilKaydi[] };
+/** Acil durumda mesaj yazılacak yakın */
+export type AcilKisi = { ad: string; telefon: string };
+export type AcilOzet = { acilId: number; etkinlikId: number; etkinlikBasligi: string; adSoyad: string; benMi: boolean };
 
 export type PremiumDurum = {
   fiyat: number; sureGun: number; odemeAcik: boolean; testModu: boolean; premiumMu: boolean; bitis: string | null; aktifTema: ProfilTemasi | null;

@@ -124,6 +124,11 @@ public class BildirimService {
         uyariyiVerenden(etkinlikId, uyariVerenId, BildirimTuru.ACIL_BITTI);
     }
 
+    /** Acil durum kaydı silinince bildirimleri de silinir. aliciId: yalnızca onunkiler; null ise herkesinki */
+    public void acilBildirimleriniSil(Long etkinlikId, Long uyariVerenId, Long aliciId) {
+        kaydedilince(() -> bildirimRepository.yapaninkileriSil(etkinlikId, uyariVerenId, List.of(BildirimTuru.ACIL.name(), BildirimTuru.ACIL_BITTI.name()), aliciId));
+    }
+
     private void uyariyiVerenden(Long etkinlikId, Long uyariVerenId, BildirimTuru tur) {
         etkinlikIcin(etkinlikId, e -> {
             Kullanici veren = kullaniciRepository.findById(uyariVerenId).orElseThrow();
@@ -273,8 +278,8 @@ public class BildirimService {
             case BASLADI -> "Aktivite başladı. Canlı takibe katılabilirsin.";
             case DEGISIKLIK -> "Etkinlik bilgileri değişti.";
             case IPTAL -> "Etkinlik iptal edildi.";
-            case ACIL -> ad + " acil durum uyarısı verdi! Konumunu gör, ona ulaşmaya çalış. Hayati tehlike varsa 112'yi ara.";
-            case ACIL_BITTI -> ad + " acil durum uyarısını kapattı.";
+            case ACIL -> ad + " acil durum uyarısı verdi! Nerede bastığını ve konumunu gör, ona ulaşmaya çalış. Hayati tehlike varsa 112'yi ara.";
+            case ACIL_BITTI -> ad + " acil durum uyarısını kapattı. Düğmeye bastığı yeri buradan görebilirsin.";
             case ORGANIZATOR -> "Önceki organizatör ayrıldı, etkinliğin yeni organizatörü sensin.";
         };
     }
@@ -282,8 +287,8 @@ public class BildirimService {
     private static String link(BildirimTuru tur, GrupEtkinligi e) {
         return switch (tur) {
             case MESAJ, GRUP_TAMAM -> "/chat/";
-            case BASLADI, ACIL -> "/live/";
+            case BASLADI -> "/live/";
             default -> "/events/";
-        } + e.getId();
+        } + e.getId() + (tur == BildirimTuru.ACIL || tur == BildirimTuru.ACIL_BITTI ? "/emergencies" : "");
     }
 }

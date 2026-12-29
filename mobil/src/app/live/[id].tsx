@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, ApiHatasi, hataMetni } from '@/api/istemci';
-import type { Acil, Aktivite, ApiYaniti, CanliKonum, Etkinlik, EtkinlikDurumYaniti } from '@/api/tipler';
+import type { Acil, AcilKisi, Aktivite, ApiYaniti, CanliKonum, Etkinlik, EtkinlikDurumYaniti } from '@/api/tipler';
 import { useBildirim } from '@/bilesenler/Bildirim';
 import { Harita } from '@/bilesenler/Harita';
 import type { HaritaRef } from '@/bilesenler/haritaKuyrugu';
@@ -14,7 +14,8 @@ import { Avatar, Buton, Yazi, Yukleniyor } from '@/bilesenler/temel';
 import { AktiviteTakibi, rotaSimulasyonu, tempoMetni, type KonumOkumasi } from '@/konum/aktiviteTakibi';
 import { AcilPenceresi } from '@/guvenlik/AcilPenceresi';
 import { GuvenlikBandi } from '@/guvenlik/GuvenlikBandi';
-import { acilKonumu, ilkNokta } from '@/guvenlik/metinler';
+import { acilKonumu, ilkNokta, UYARI_KALDIRMA_SORUSU } from '@/guvenlik/metinler';
+import { paylasimAdresi } from '@/guvenlik/paylasimAdresi';
 import { PaylasimPenceresi } from '@/guvenlik/PaylasimPenceresi';
 import { useGuvenlik } from '@/guvenlik/useGuvenlik';
 import { yerelUyariIzni } from '@/guvenlik/yerelUyari';
@@ -111,7 +112,9 @@ function Canli({ etkinlik, ilkDurum }: { etkinlik: Etkinlik; ilkDurum: EtkinlikD
 
   // Acil durum uyarıları, yakınla paylaşma ve gruptan uzaklaşma
   const { guvenlik, guncel: guvenlikRef, kapananlar, kapananiKaldir, iste, paylasimAyarla, arkaPlandaYokla } = useGuvenlik(id, durum, () => asamaRef.current === 'takipte', !!ayrildi);
-  const [pencere, setPencere] = useState<'acil' | 'paylas' | null>(null);
+  const [pencere, setPencere] = useState<'acil' | 'mesaj' | 'paylas' | null>(null);
+  // Acil durum numaraları; internet kesilse de elde olsun diye baştan okunur, numara ekranından dönünce yenilenir
+  const kisiler = useVeri(() => api<AcilKisi[]>('/api/users/me/emergency-contacts'), 'numaralar').veri;
   const [haritaAcik, setHaritaAcik] = useState(false); // "Haritada Göster" bekleme katmanını kaldırır
   const konumum = asama === 'takipte' && t.iz.length ? t.iz[t.iz.length - 1] : null;
   const acilIsaretleri = () => ({
@@ -125,8 +128,12 @@ function Canli({ etkinlik, ilkDurum }: { etkinlik: Etkinlik; ilkDurum: EtkinlikD
   });
   useEffect(() => { harita.current?.komut(acilIsaretleri()); }, [guvenlik, kapananlar]);
   const gordum = async (a: Acil) => { try { await iste(`/emergency/${a.id}/seen`, 'POST'); } catch (e) { bildir(hataMetni(e), 'hata'); } };
+  const gizle = async (a: Acil) => {
+    if (!(await onayla('Uyarı kaldırılsın mı?', UYARI_KALDIRMA_SORUSU, 'Kaldır'))) return;
+    try { await iste(`/emergency/${a.id}/dismiss`, 'POST'); } catch (e) { bildir(hataMetni(e), 'hata'); }
+  };
   const uyarimiKapat = async () => {
-    if (!(await onayla('Uyarı kapatılsın mı?', 'Gruba, uyarını kapattığın bildirilir ve konumun uyarıdan silinir. Ekranı açık olanlar ilk uyarı noktanı kendileri kapatana kadar görebilir.', 'Uyarıyı Kapat'))) return;
+    if (!(await onayla('Uyarı kapatılsın mı?', 'Gruba, uyarını kapattığın bildirilir ve uyarıdaki canlı konumun silinir. Düğmeye bastığın yer gruptakilere bildirimde görünmeye devam eder; aktivite bitince oradan silebilirsin.', 'Uyarıyı Kapat'))) return;
     try { await iste('/emergency', 'DELETE'); } catch (e) { bildir(hataMetni(e), 'hata'); }
   };
 
@@ -267,7 +274,7 @@ function Canli({ etkinlik, ilkDurum }: { etkinlik: Etkinlik; ilkDurum: EtkinlikD
         <Buton kucuk tur="canli" yazi={asama === 'kaydedilemedi' ? 'Tekrar kaydet' : 'Bitir 🏁'} onPress={bitisiOnayla} pasif={asama !== 'takipte' && asama !== 'kaydedilemedi'} bekliyor={asama === 'kaydediliyor'} />
       </View>
 
-      <GuvenlikBandi guvenlik={guvenlik} kapananlar={kapananlar} kaldir={kapananiKaldir} konumum={konumum} gordum={gordum} uyarimiKapat={uyarimiKapat}
+      <GuvenlikBandi guvenlik={guvenlik} kapananlar={kapananlar} kaldir={kapananiKaldir} konumum={konumum} gordum={gordum} gizle={gizle} mesaj={() => setPencere('mesaj')} uyarimiKapat={uyarimiKapat}
         goster={(k) => { setHaritaAcik(true); harita.current?.komut({ tur: 'merkez', konum: k, yakinlik: 16 }); }} />
 
       <View style={{ flex: 1 }}>
@@ -302,6 +309,9 @@ function Canli({ etkinlik, ilkDurum }: { etkinlik: Etkinlik; ilkDurum: EtkinlikD
                   {ilkDurum.simulasyonAcik && <Buton tur="saydam" yazi="🧪 Test: Rota üzerinde simülasyon (10× hızlı)" onPress={() => baslat(true)} style={{ alignSelf: 'stretch' }} />}
                   <Metin>Bitiş noktasına ulaştığında aktivite otomatik tamamlanır ve geçmişine kaydedilir.</Metin>
                 </>
+              )}
+              {(katman === 'bekliyor' || katman === 'hazir') && kisiler?.length === 0 && (
+                <Buton tur="saydam" yazi="🆘 Acil durum numarası ekle" onPress={() => router.push('/acil-numaralar')} style={{ alignSelf: 'stretch' }} />
               )}
               {katman === 'bitirdim' && <><Baslik ikon="✅">Bu rotayı tamamladın</Baslik><Metin>Aktiviten geçmişine kaydedildi.</Metin><Buton yazi="Aktivite geçmişime git" onPress={gecmiseGit} /></>}
               {katman === 'kapandi' && <><Baslik ikon="🏁">Etkinlik tamamlandı</Baslik><Buton yazi="Rota detayına dön" onPress={() => router.dismissTo({ pathname: '/events/[id]', params: { id: String(id) } })} /></>}
@@ -338,10 +348,9 @@ function Canli({ etkinlik, ilkDurum }: { etkinlik: Etkinlik; ilkDurum: EtkinlikD
         {!guvenlik.acilDurumlar.length && <Buton kucuk tur="metinTehlike" yazi="Gruptan Ayrıl" onPress={ayril} pasif={asama === 'kaydediliyor' || !!ayrildi} style={{ alignSelf: 'center' }} />}
       </View>
 
-      {pencere === 'acil' && (
-        <AcilPenceresi kapat={() => setPencere(null)} konum={konumum} gorebilecekler={guvenlik.uyariGorebilecekler} paylasimAcik={!!guvenlik.paylasimYolu}
-          gonder={(k) => iste('/emergency', 'POST', k ? { lat: k[0], lng: k[1] } : {})}
-          gonderildi={() => { setPencere(null); bildir('Uyarın gruba gönderildi.'); }} />
+      {(pencere === 'acil' || pencere === 'mesaj') && (
+        <AcilPenceresi yalnizMesaj={pencere === 'mesaj'} kisiler={kisiler ?? []} baglanti={() => paylasimAdresi(guvenlikRef.current.paylasimYolu)} kapat={() => setPencere(null)} konum={konumum} gorebilecekler={guvenlik.uyariGorebilecekler} paylasimAcik={!!guvenlik.paylasimYolu}
+          gonder={(k) => iste('/emergency', 'POST', k ? { lat: k[0], lng: k[1] } : {})} />
       )}
       {pencere === 'paylas' && <PaylasimPenceresi etkinlikId={id} yol={guvenlik.paylasimYolu} ayarla={paylasimAyarla} kapat={() => setPencere(null)} />}
 

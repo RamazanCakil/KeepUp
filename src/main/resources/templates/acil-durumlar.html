@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: bas('Acil durum', true)}"></head>
+<body class="sos-history-page">
+
+    <header th:replace="~{fragments/layout :: ust('bildirimler')}"></header>
+
+    <main class="feed-main-clean">
+        <h1 class="notif-heading">🆘 Acil durum</h1>
+        <p class="sos-history-event"><a th:href="@{'/events/' + ${etkinlik.id}}" th:text="${etkinlik.baslik}">Etkinlik</a></p>
+        <div id="harita" hidden></div>
+        <ul class="sos-history" id="kayitlar" aria-live="polite"></ul>
+        <div class="empty-state" id="bos" hidden>
+            <h3>Gösterilecek uyarı yok</h3>
+            <p>Bu aktivitede acil durum uyarısı verilmemiş ya da kayıt silinmiş.</p>
+        </div>
+        <p class="shared-loc-note" id="not" hidden></p>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: altBilgi}"></footer>
+    <nav th:replace="~{fragments/layout :: altMenu('')}"></nav>
+
+    <script th:inline="javascript">
+        // Acil durum düğmesine basılan yerler. Uyarı açıkken kişinin canlı konumu da görünür ve tazelenir.
+        (function () {
+            const KOK = '/api/events/' + /*[[${etkinlik.id}]]*/ 0, YOKLAMA_MS = 5000;
+            const $ = id => document.getElementById(id), kacis = KeepUp.htmlKacis;
+            const koordinat = (lat, lng) => `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+            const saat = z => new Date(z).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+            const yas = sn => sn < 60 ? 'az önce' : sn < 3600 ? `${Math.floor(sn / 60)} dk önce` : `${Math.floor(sn / 3600)} sa önce`;
+            let veri = null, harita = null, katman = null, sigdirildi = false, sira = 0;
+
+            /** Uyarı açıksa ve canlı konum varsa o, yoksa düğmeye basılan yer */
+            const yeri = k => k.guncel && k.guncel.lat !== null ? [k.guncel.lat, k.guncel.lng] : k.lat !== null ? [k.lat, k.lng] : null;
+
+            function satir(k) {
+                const d = (is, yazi, sinif = 'btn-secondary-outline') => `<button type="button" class="${sinif} btn-sm" data-is="${is}" data-id="${k.id}">${yazi}</button>`;
+                const canli = k.guncel && k.guncel.lat !== null;
+                return `<li class="${k.guncel ? 'is-open' : ''}">
+                    <strong>${k.benMi ? 'Senin uyarın' : kacis(k.adSoyad)} <em>${k.guncel ? 'Açık' : 'Kapandı'}</em></strong>
+                    <span>${saat(k.zaman)} • ${k.lat === null ? 'Düğmeye bastığı yer alınamadı' : `Düğmeye basılan yer: ${koordinat(k.lat, k.lng)}`}</span>
+                    ${canli ? `<span>Canlı konum: ${koordinat(k.guncel.lat, k.guncel.lng)} (${yas(k.guncel.konumYasiSn)})</span>` : ''}
+                    <div class="sos-history-btns">
+                        ${k.guncel ? '<a class="btn-danger btn-sm" href="tel:112">📞 112</a>' : ''}
+                        ${yeri(k) ? d('goster', 'Haritada') + d('kopyala', 'Konumu Kopyala') : ''}
+                        ${k.guncel && k.benMi ? `<a class="btn-secondary-outline btn-sm" href="/live/${veri.etkinlikId}">Uyarına git</a>` : ''}
+                        ${k.guncel && !k.benMi && !k.guncel.gordumMu ? d('gordum', 'Gördüm') : ''}
+                        ${k.guncel && !k.benMi && k.guncel.gordumMu && !k.guncel.gizledimMi ? d('gizle', 'Ekranımdan Kaldır') : ''}
+                        ${veri.silinebilir && !(k.guncel && k.benMi) ? d('sil', '🗑️ Sil') : ''}
+                    </div></li>`;
+            }
+
+            function ciz() {
+                const html = veri.kayitlar.map(satir).join('');
+                if ($('kayitlar').dataset.html !== html) { $('kayitlar').dataset.html = html; $('kayitlar').innerHTML = html; }
+                $('bos').hidden = veri.kayitlar.length > 0;
+                $('not').hidden = !veri.kayitlar.length;
+                $('not').textContent = veri.silinebilir
+                    ? 'Kendi kaydını silersen herkesten silinir. Başkasının kaydını silersen yalnızca senden kalkar. Silinmeyen kayıtlar 90 gün sonra kendiliğinden silinir.'
+                    : 'Kayıtlar aktivite bittikten sonra silinebilir.';
+                const konumlu = veri.kayitlar.filter(yeri);
+                $('harita').hidden = !konumlu.length;
+                if (!konumlu.length) return;
+                if (!harita) {
+                    harita = L.map('harita');
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(harita);
+                    katman = L.layerGroup().addTo(harita);
+                }
+                katman.clearLayers();
+                const noktalar = [];
+                konumlu.forEach(k => {
+                    const ad = k.benMi ? 'Sen' : kacis(k.adSoyad.split(' ')[0]);
+                    if (k.lat !== null) {
+                        noktalar.push([k.lat, k.lng]);
+                        const kisaSaat = new Date(k.zaman).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+                        L.marker([k.lat, k.lng], { icon: L.divIcon({ className: '', html: `<div class="sos-first${k.guncel ? '' : ' is-ended'}"><span>${ad} bastı ${kisaSaat}</span></div>`, iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(katman);
+                    }
+                    if (k.guncel && k.guncel.lat !== null) {
+                        noktalar.push([k.guncel.lat, k.guncel.lng]);
+                        L.marker([k.guncel.lat, k.guncel.lng], { zIndexOffset: 1000, icon: L.divIcon({ className: '', html: `<div class="sos-dot">🆘</div><div class="runner-label">${ad}</div>`, iconSize: [34, 34], iconAnchor: [17, 17] }) }).addTo(katman);
+                    }
+                });
+                if (!sigdirildi) { sigdirildi = true; harita.invalidateSize(); harita.fitBounds(noktalar, { padding: [50, 50], maxZoom: 16 }); }
+            }
+
+            /** Bu sırada yola çıkmış eski bir yanıt yenisini ezmez */
+            async function oku() {
+                const benim = ++sira;
+                const yeni = await KeepUp.api(KOK + '/emergencies');
+                if (benim === sira) { veri = yeni; ciz(); }
+            }
+
+            const isler = {
+                goster: k => { harita.setView(yeri(k), 16); $('harita').scrollIntoView({ behavior: 'smooth', block: 'center' }); },
+                kopyala: k => {
+                    const metin = koordinat(...yeri(k));
+                    if (navigator.clipboard) return navigator.clipboard.writeText(metin).then(() => KeepUp.bildirim('Konum kopyalandı.'));
+                    window.prompt('Kopyala:', metin);
+                },
+                gordum: k => KeepUp.api(`${KOK}/emergency/${k.guncel.id}/seen`, { method: 'POST' }).then(oku),
+                gizle: k => confirm(KeepUp.UYARI_KALDIRMA_SORUSU)
+                    && KeepUp.api(`${KOK}/emergency/${k.guncel.id}/dismiss`, { method: 'POST' }).then(() => { KeepUp.bildirimSayisiniOku(); return oku(); }),
+                sil: k => confirm(k.benMi ? 'Kayıt ve bildirimi gruptaki herkesten silinsin mi? Geri alınamaz.' : 'Kayıt ve bildirimi yalnızca senden silinsin mi? Geri alınamaz.')
+                    && KeepUp.api(`${KOK}/emergencies/${k.id}`, { method: 'DELETE' }).then(yeni => { sira++; veri = yeni; ciz(); KeepUp.bildirimSayisiniOku(); })
+            };
+            $('kayitlar').addEventListener('click', async e => {
+                const d = e.target.closest('[data-is]');
+                const k = d && veri.kayitlar.find(x => x.id === Number(d.dataset.id));
+                if (!k) return;
+                try { await isler[d.dataset.is](k); } catch (h) { KeepUp.bildirim(h.message, 'error'); }
+            });
+            oku().catch(h => KeepUp.bildirim(h.message, 'error'));
+            // Aktivite sürerken yeni uyarı da gelebilir; bittiyse ve açık uyarı yoksa yoklama gerekmez
+            setInterval(() => { if (!veri || !veri.silinebilir || veri.kayitlar.some(k => k.guncel)) oku().catch(() => {}); }, YOKLAMA_MS);
+        })();
+    </script>
+</body>
+</html>

@@ -7,6 +7,7 @@ import com.ramazan.keepup.exception.HataliIstekException;
 import com.ramazan.keepup.exception.ErisimEngellendiException;
 import com.ramazan.keepup.exception.KaynakBulunamadiException;
 import com.ramazan.keepup.model.*;
+import com.ramazan.keepup.repository.AcilDurumRepository;
 import com.ramazan.keepup.repository.AktiviteRepository;
 import com.ramazan.keepup.repository.GrupEtkinligiRepository;
 import com.ramazan.keepup.repository.KonumPaylasimiRepository;
@@ -35,6 +36,7 @@ public class AktiviteService {
     private final CanliKonumService canliKonumService;
     private final DosyaDepolamaService dosyaDepolamaService;
     private final KonumPaylasimiRepository konumPaylasimiRepository;
+    private final AcilDurumRepository acilDurumRepository;
 
     /**
      * Canlı takip bittiğinde (bitiş noktasına ulaşıldığında veya "Bitir"e basıldığında) çağrılır.
@@ -117,7 +119,10 @@ public class AktiviteService {
 
         if (etkinlik != null) {
             canliKonumService.kullaniciKonumunuKaldir(etkinlik.getId(), kullanici.getId());
-            konumPaylasimiRepository.durdur(etkinlik.getId(), kullanici.getId());
+            // Acil durum uyarısı açıksa yakını konumunu görmeye devam eder; bağlantı uyarı kapanınca biter
+            if (acilDurumRepository.findByEtkinlikIdAndKullaniciId(etkinlik.getId(), kullanici.getId()).isEmpty()) {
+                konumPaylasimiRepository.durdur(etkinlik.getId(), kullanici.getId());
+            }
             grupEtkinligiService.durumuGuncelle(etkinlik);
         }
         return ozeteDonustur(kaydedilen);

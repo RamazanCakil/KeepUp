@@ -3066,7 +3066,6 @@ button {
 .badge-joined, .badge-ok { background: var(--primary-light); color: var(--primary-dark); }
 .badge-link { background: #eef2ff; color: #4338ca; text-decoration: none; }
 .badge-dist, .badge-time { background: #f1f5f9; color: var(--text-main); }
-.is-completed { opacity: .72; }
 
 /* ---- Akış ---- */
 .feed-main { max-width: 680px; margin: 0 auto; padding: 0 16px 100px; }
@@ -3398,8 +3397,10 @@ img.gold-frame, .profile-avatar-wrap img.gold-frame { border: 2px solid #fff; bo
 
 /* ===== Güvenlik: acil durum, yakınla konum paylaşma, gruptan uzaklaşma ===== */
 .sos-strip { background: #b91c1c; }
-.sos-strip a { display: block; max-width: 1200px; margin: 0 auto; padding: 11px 16px; color: #fff; text-decoration: none; font-size: 14px; }
-.sos-strip a + a { border-top: 1px solid rgba(255,255,255,.3); }
+.sos-strip > div { display: flex; align-items: center; max-width: 1200px; margin: 0 auto; padding-right: 8px; }
+.sos-strip a { flex: 1; padding: 11px 8px 11px 16px; color: #fff; text-decoration: none; font-size: 14px; }
+.sos-strip button { flex-shrink: 0; width: 40px; height: 40px; border: none; border-radius: 50%; background: rgba(255,255,255,.15); color: #fff; font-size: 16px; cursor: pointer; }
+.sos-strip > div + div { border-top: 1px solid rgba(255,255,255,.3); }
 .live-page [hidden], .shared-loc-page [hidden] { display: none !important; }
 .live-page .safety-stack { flex-shrink: 0; max-height: 30vh; overflow-y: auto; }
 .live-page .safety-row { padding: 7px 12px; font-size: 13px; line-height: 1.45; border-top: 1px solid rgba(255,255,255,.2); }
@@ -3445,6 +3446,26 @@ img.gold-frame, .profile-avatar-wrap img.gold-frame { border: 2px solid #fff; bo
 .shared-loc-info p.is-old { color: #92400e; font-weight: 600; }
 .shared-loc-sos { background: #fef2f2; border: 1px solid #fecaca; color: #7f1d1d; border-radius: var(--radius-md); padding: 14px; margin-bottom: 12px; font-size: 14px; display: flex; flex-direction: column; gap: 10px; }
 .shared-loc-page #harita { height: 60vh; min-height: 300px; border-radius: var(--radius-md); }
+.shared-loc-ok { color: #166534 !important; font-weight: 600; }
+.contact-row { display: grid; grid-template-columns: 1fr 42px; gap: 6px 8px; margin-bottom: 14px; }
+.contact-row button { grid-area: 1 / 2 / 3 / 3; }
+.contact-row input { grid-column: 1; min-width: 0; padding: 10px; border: 1px solid var(--border-color, #e2e8f0); border-radius: var(--radius-sm); font: inherit; font-size: 16px; }
+.contact-row button { border: none; border-radius: var(--radius-sm); background: #f1f5f9; cursor: pointer; }
+.contact-list { list-style: none; margin: 0; padding: 0; }
+.contact-list li { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.contact-list strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.contact-list a { padding: 9px 16px; border-radius: var(--radius-full); background: #f1f5f9; color: var(--text-main); font-weight: 700; text-decoration: none; }
+.modal-form textarea[readonly] { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid var(--border-color, #e2e8f0); border-radius: var(--radius-sm); font: inherit; font-size: 13px; }
+.live-page .ov-link { border: none; background: none; padding: 6px; color: var(--primary-dark); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.sos-history-page [hidden] { display: none !important; }
+.sos-history-event { margin: 0 0 12px; }
+.sos-history-page #harita { height: 45vh; min-height: 260px; border-radius: var(--radius-md); margin-bottom: 14px; z-index: 0; }
+.sos-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.sos-history li { background: #fff; border: 1px solid #e2e8f0; border-left: 4px solid #475569; border-radius: var(--radius-md); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.sos-history li.is-open { border-left-color: #b91c1c; }
+.sos-history em { font-style: normal; font-size: 12px; margin-left: 6px; padding: 2px 8px; border-radius: var(--radius-full); background: #e2e8f0; color: #334155; }
+.sos-history li.is-open em { background: #b91c1c; color: #fff; }
+.sos-history-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .shared-loc-note { font-size: 13px; color: var(--text-muted); }
 
 /* ===== Kişi sayısı şartı ===== */

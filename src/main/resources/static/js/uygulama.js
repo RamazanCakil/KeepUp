@@ -229,7 +229,9 @@
         sonBildirimSayisi = okunmamis;
     };
 
-    /** Gruplarından birinde acil durum uyarısı açıksa her sayfanın üstünde durur. Canlı takip ekranının kendi bandı vardır. */
+    KeepUp.UYARI_KALDIRMA_SORUSU = 'Uyarı hâlâ açık, kişi iyi olduğunu henüz bildirmedi. Yalnızca senin ekranından kalkar; Bildirimler sayfasından yeniden açabilirsin. Kaldırılsın mı?';
+
+    /** Gruplarından birinde acil durum uyarısı açıksa her sayfanın üstünde durur; çarpı yalnızca bu üyeden kaldırır. Canlı takip ekranının kendi bandı vardır. */
     function acilSeridiniGoster(uyarilar) {
         let serit = document.getElementById('acilSeridi');
         if (!uyarilar.length) { if (serit) serit.remove(); return; }
@@ -240,9 +242,17 @@
             serit.setAttribute('role', 'alert');
             document.querySelector('.app-header').after(serit);
         }
-        const html = uyarilar.map(u => `<a href="/live/${u.etkinlikId}">🆘 ${u.benMi ? 'Acil durum uyarın hâlâ açık' : `<strong>${KeepUp.htmlKacis(u.adSoyad)}</strong> acil durum uyarısı verdi`}
-            (${KeepUp.htmlKacis(u.etkinlikBasligi)}). <u>${u.benMi ? 'Uyarına git' : 'Konumunu gör'}</u></a>`).join('');
+        const html = uyarilar.map(u => `<div><a href="${u.benMi ? '/live/' + u.etkinlikId : `/events/${u.etkinlikId}/emergencies`}">🆘 ${u.benMi ? 'Acil durum uyarın hâlâ açık' : `<strong>${KeepUp.htmlKacis(u.adSoyad)}</strong> acil durum uyarısı verdi`}
+            (${KeepUp.htmlKacis(u.etkinlikBasligi)}). <u>${u.benMi ? 'Uyarına git' : 'Konumunu gör'}</u></a>${u.benMi ? '' : `<button type="button" data-kaldir="${u.acilId}" data-etkinlik="${u.etkinlikId}" aria-label="Bu uyarıyı ekranımdan kaldır">✕</button>`}</div>`).join('');
         if (serit.dataset.html !== html) { serit.dataset.html = html; serit.innerHTML = html; }
+        serit.onclick = async e => {
+            const d = e.target.closest('[data-kaldir]');
+            if (!d || !confirm(KeepUp.UYARI_KALDIRMA_SORUSU)) return;
+            try {
+                await KeepUp.api(`/api/events/${d.dataset.etkinlik}/emergency/${d.dataset.kaldir}/dismiss`, { method: 'POST' });
+                await KeepUp.bildirimSayisiniOku();
+            } catch (h) { KeepUp.bildirim(h.message, 'error'); }
+        };
     }
 
     /** Sohbet ekrandayken o grubun "yeni mesaj" bildirimi okunmuş sayılır. */
@@ -394,8 +404,8 @@
             const benimYerim = [coords.latitude, coords.longitude];
             kartlar.map(kart => {
                 const nokta = KeepUp.koordinatlariAyristir(kart.dataset.coords).at(uc === 'bitis' ? -1 : 0);
-                return { kart, bitti: kart.classList.contains('is-completed'), km: nokta ? KeepUp.haversineKm(benimYerim, nokta) : Infinity };
-            }).sort((a, b) => a.bitti - b.bitti || (a.km === b.km ? 0 : a.km - b.km)).forEach(({ kart, km }) => {
+                return { kart, km: nokta ? KeepUp.haversineKm(benimYerim, nokta) : Infinity };
+            }).sort((a, b) => a.km === b.km ? 0 : a.km - b.km).forEach(({ kart, km }) => {
                 liste.appendChild(kart);
                 if (km === Infinity) return;
                 const satir = kart.querySelector('.distance-line');

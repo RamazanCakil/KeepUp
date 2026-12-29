@@ -41,14 +41,13 @@
             <th:block th:if="${#lists.isEmpty(paylasilanRotalar) && filtre.seciliMi()}"><div th:replace="~{fragments/layout :: filtreBos('/routes')}"></div></th:block>
             <div class="empty-state" th:if="${#lists.isEmpty(paylasilanRotalar) && !filtre.seciliMi()}">
                 <div class="empty-icon">🗺️</div>
-                <h3>Henüz paylaşılan bir rota yok</h3>
-                <p>Kayıtlı rotalarından birini seçip ilk grup etkinliğini sen başlat!</p>
+                <h3>Şu an katılabileceğin bir rota yok</h3>
+                <p>Kayıtlı rotalarından birini seçip yeni bir grup etkinliği başlat!</p>
                 <button class="btn-primary" onclick="rotaSecimPenceresiniAc()">Rotamı Paylaş</button>
             </div>
 
             <div class="posts-stream" id="postsStream">
-                <article class="post-card shared-route-card-clean" th:attr="data-coords=${ev.rota.rotaKoordinatlariJson}" th:each="ev : ${paylasilanRotalar}"
-                         th:classappend="${ev.durum.name() == 'COMPLETED'} ? 'is-completed'">
+                <article class="post-card shared-route-card-clean" th:attr="data-coords=${ev.rota.rotaKoordinatlariJson}" th:each="ev : ${paylasilanRotalar}">
                     <p class="distance-line" hidden></p>
 
                     <div class="post-header">

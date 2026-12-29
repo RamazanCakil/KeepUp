@@ -124,6 +124,7 @@ export function ProfilSayfasi({ kullaniciId, sekme, sekmeDegis }: { kullaniciId:
               {benMi ? (
                 <>
                   <Buton kucuk tur="beyaz" yazi="✏️ Profili Düzenle" onPress={() => router.push('/profil-duzenle')} />
+                  <Buton kucuk tur="beyaz" yazi="🆘 Acil Durum Numaralarım" onPress={() => router.push('/acil-numaralar')} />
                   <Buton kucuk tur="saydam" yazi="🚪 Çıkış Yap" onPress={cik} />
                 </>
               ) : p.engelledimMi ? <Buton kucuk tur="beyaz" yazi="Engeli Kaldır" onPress={engeliKaldir} bekliyor={takipBekliyor} /> : (

@@ -109,7 +109,7 @@ Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir ke
 
 ### S7. Paylaşılan rotalar: `GET /routes` (opsiyonel `?tur=...&il=34&arkadaslar=true&kisi=3&sirala=yeni`)
 - **Controller:** `RotaController.rotalarSayfasi(filtre, model)`
-- **Service:** `GrupEtkinligiService.getTumEtkinlikler(filtre, ben)`: paylaşılan rotalar; tamamlananlar en sonda. İl S1'deki gibi süzülür. "Arkadaşlarım" organizatöre bakar. `kisi=3..6` o kişi sayısı şartını, `kisi=yok` şartı olmayanları getirir.
+- **Service:** `GrupEtkinligiService.getTumEtkinlikler(filtre, ben)`: yalnızca vakti gelmemiş etkinlikler; başlayan, saati geçen, tamamlanan ve iptal edilenler listelenmez (katılanlar sohbetinden ve profilinden ulaşır). İl S1'deki gibi süzülür. "Arkadaşlarım" organizatöre bakar. `kisi=3..6` o kişi sayısı şartını, `kisi=yok` şartı olmayanları getirir.
   - **Repository:** `GrupEtkinligiRepository.findAllByOrderByEtkinlikTarihiAscEtkinlikSaatiAsc()` → `group_events`
 - **Service:** `RotaService.getKullaniciRotalari(ben)`: "Rotamı Paylaş" penceresindeki kayıtlı rotalarım.
   - **Repository:** `RotaRepository.findByKullaniciIdOrderByOlusturulmaZamaniDesc` → `routes`
@@ -523,17 +523,27 @@ Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir ke
 
 Sayfa her 4 saniyede `GET /api/events/{id}/safety` çağırır: `GuvenlikRestController.getDurum` → `GuvenlikService.getDurum`. Açık acil durum uyarıları, gruptan uzaklaşanlar ve açık paylaşım bağlantısı tek yanıtta gelir.
 
-**"🆘 Acil Durum"**: pencereyi açar, sunucuya gitmez. "112'yi Ara" ve "Bir Yakınına Mesaj Yaz" telefonun kendi uygulamalarını açar.
+**"🆘 Acil Durum"**: pencereyi açar, sunucuya gitmez. "112'yi Ara" telefonun kendi uygulamasını açar. Acil durum numaraları sayfa açılırken `GET /api/users/me/emergency-contacts` ile okunmuştur.
 
-**"🆘 Gruba Uyarı Gönder"**: `POST /api/events/{id}/emergency`
+**"🆘 Gruba ve Yakınlarına Haber Ver"** (numara kayıtlı değilse "Gruba Uyarı Gönder"): `POST /api/events/{id}/emergency`
 - **Service:** `GuvenlikService.acilDurumBildir(etkinlikId, ben, konum)`
   - **Repository:** `AcilDurumRepository.save` → `emergency_alerts` (kişi başına bir açık uyarı; ikinci istek konumu yeniler)
+  - **Repository:** `AcilNoktaRepository.save` → `emergency_points` (düğmeye basılan yer; uyarı kapansa da 90 gün durur)
+  - Canlı konum bağlantısını açar → `location_shares`; yanıttaki `paylasimYolu`
   - **Service:** `BildirimService.acilDurum` → gruptakilere `notifications`
+- **Sonuç:** telefonun mesaj uygulaması, kayıtlı numaralar ve canlı konum bağlantısıyla açılır (`sms:` adresi). Mesajı üye gönderir; sunucu SMS göndermez.
 - Diğer sayfalardaki kırmızı şerit `GET /api/notifications/count` yanıtındaki `acilDurumlar` listesinden çizilir.
 
 **"Gördüm"**: `POST /api/events/{id}/emergency/{acilId}/seen` → `AcilDurumGorenRepository.save` → `emergency_alert_views`
 
-**"İyiyim, Uyarıyı Kapat"**: `DELETE /api/events/{id}/emergency` → `AcilDurumRepository.kapat` (satır konumuyla silinir)
+**"Kaldır"** (kapatılmamış uyarıyı yalnızca kendi ekranından): `POST /api/events/{id}/emergency/{acilId}/dismiss` → `GuvenlikService.gizle` → `emergency_alert_views.hidden_at`. Diğer sayfalardaki şeridin çarpısı da bunu çağırır.
+
+**"İyiyim, Uyarıyı Kapat"**: `DELETE /api/events/{id}/emergency` → `AcilDurumRepository.kapat` (satır konumuyla silinir, basılan yer durur)
+
+**Acil durum bildirimi**: `GET /events/{id}/emergencies` (`acil-durumlar.html`). Sayfa `GET /api/events/{id}/emergencies` ile basılan yerleri okur, uyarı açıkken 5 saniyede bir tazeler.
+- **"🗑️ Sil"** (aktivite bittikten sonra): `DELETE /api/events/{id}/emergencies/{noktaId}` → `GuvenlikService.acilKaydiniSil`. Uyarıyı veren silerse herkesten, başkası silerse yalnızca ondan (`emergency_point_hides`) kalkar; ilgili bildirimler de silinir.
+
+**Profilde "🆘 Acil Durum Numaralarım" → "Kaydet"**: `PUT /api/users/me/emergency-contacts` → `AcilKisiRestController` → `AcilKisiService` → `emergency_contacts` (en çok 5 numara)
 
 **"📡 Yakınımla Paylaş" → "Bağlantı Oluştur" / "Durdur"**: `POST` / `DELETE /api/events/{id}/location-share`
 - **Service:** `GuvenlikService.paylasimBaslat` / `paylasimDurdur` → `KonumPaylasimiRepository` → `location_shares`
@@ -728,7 +738,7 @@ API (`@RestController`) hatalarını `GenelHataYoneticisi` (`@RestControllerAdvi
 - **Repository:** `GrupEtkinligiRepository.findByDurumIn(PLANNED, ACTIVE)` → `group_events`
 - Her biri için **Service:** `GrupEtkinligiService.durumuGuncelle(etkinlik)`: saati gelen etkinliği ACTIVE yapar, süresi dolanı COMPLETED yapar (`save` + sohbete sistem mesajı).
 
-**`GuvenlikTemizleyici.bitenleriSil()`**: 15 dakikada bir, 24 saati dolan acil durum uyarılarını ve biten konum paylaşımlarını siler.
+**`GuvenlikTemizleyici.bitenleriSil()`**: 15 dakikada bir, 24 saati dolan acil durum uyarılarını, 90 günü dolan basılan yerleri ve biten konum paylaşımlarını siler.
 
 ---
 

@@ -14,6 +14,7 @@
                 <span>Önce ona ulaşmaya çalış. Hayati tehlike olabileceğini düşünüyorsan 112'yi ara ve aşağıdaki konumu söyle. KeepUp yardım çağırmaz.</span>
                 <a class="sos-call" href="tel:112">📞 112'yi Ara</a>
             </div>
+            <p class="shared-loc-ok" id="acilBitti" hidden></p>
             <p id="koordinat" hidden>Konum: <strong></strong></p>
         </section>
         <div id="harita" hidden></div>
@@ -25,7 +26,7 @@
         (function () {
             const YOKLAMA_MS = 10000, ESKI_SN = 180;
             const $ = id => document.getElementById(id);
-            let harita = null, isaretci = null, zamanlayici = null, okundu = false;
+            let harita = null, isaretci = null, zamanlayici = null, okundu = false, acildi = false;
 
             const yas = sn => sn < 60 ? `${sn} saniye` : sn < 3600 ? `${Math.floor(sn / 60)} dakika` : `${Math.floor(sn / 3600)} saat`;
 
@@ -33,7 +34,7 @@
                 clearInterval(zamanlayici);
                 $('baslik').textContent = okundu ? 'Paylaşım sona erdi' : 'Bu bağlantı açılamadı';
                 $('durum').textContent = mesaj;
-                ['harita', 'acil', 'koordinat'].forEach(id => { $(id).hidden = true; });
+                ['harita', 'acil', 'acilBitti', 'koordinat'].forEach(id => { $(id).hidden = true; });
                 if (harita) { harita.remove(); harita = null; }
             }
 
@@ -42,6 +43,10 @@
                 $('baslik').textContent = `${k.ad} canlı konumunu seninle paylaşıyor`;
                 $('acil').hidden = !k.acil;
                 if (k.acil) $('acilMetni').textContent = `🆘 ${k.ad} ${yas(k.acilYasiSn)} önce acil durum uyarısı verdi.`;
+                // Uyarıyı gördüyse, kapandığını da görsün
+                $('acilBitti').hidden = k.acil || !(acildi || $('acilBitti').textContent);
+                if (acildi && !k.acil) $('acilBitti').textContent = `✅ ${k.ad} acil durum uyarısını kapattı. Emin olmak için onu ara.`;
+                acildi = k.acil;
                 const konumVar = k.lat !== null;
                 $('koordinat').hidden = !konumVar;
                 $('harita').hidden = !konumVar;
@@ -68,7 +73,7 @@
                 try {
                     goster(await KeepUp.api('/api/shared-location', { method: 'POST', body: { anahtar: location.hash.slice(1) } }));
                 } catch (e) {
-                    if (e.durum === 404 || e.durum === 400) return bitti(okundu ? 'Konum artık gösterilmiyor. Bu, aktivitenin bittiği ya da paylaşımın durdurulduğu anlamına gelir. Merak ediyorsan onu ara.' : e.message);
+                    if (e.durum === 404 || e.durum === 400) return bitti(okundu ? (acildi ? 'Acil durum uyarısı açıkken paylaşım sona erdi. Kişi uyarısını kapatmış, gruptan ayrılmış ya da süresi dolmuş olabilir. İyi olduğundan emin olmak için onu ara.' : 'Konum artık gösterilmiyor. Bu, aktivitenin bittiği ya da paylaşımın durdurulduğu anlamına gelir. Merak ediyorsan onu ara.') : e.message);
                     $('durum').textContent = 'Bağlantı kurulamadı, tekrar deneniyor. Gösterilen konum eski olabilir.';
                     $('durum').classList.add('is-old');
                     if (!okundu) $('baslik').textContent = 'Konum okunamadı';

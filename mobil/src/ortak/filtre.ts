@@ -23,8 +23,8 @@ export function filtreSorgusu(f: Filtre): string {
 
 export type Uzakliklar = Map<number, number>;
 
-/** Rotanın seçilen ucu en yakın olandan uzağa dizer; bitmiş etkinlikler sonda kalır. Sıralama yakına göre değilse liste aynen döner. */
-export function yakinaGore<T extends { id: number }>(liste: T[], sirala: Siralama, konum: Nokta | null, rota: (o: T) => string | null, bitti: (o: T) => boolean = () => false): { liste: T[]; uzakliklar: Uzakliklar } {
+/** Rotanın seçilen ucu en yakın olandan uzağa dizer. Sıralama yakına göre değilse liste aynen döner. */
+export function yakinaGore<T extends { id: number }>(liste: T[], sirala: Siralama, konum: Nokta | null, rota: (o: T) => string | null): { liste: T[]; uzakliklar: Uzakliklar } {
   const uzakliklar: Uzakliklar = new Map();
   if (!konum || (sirala !== 'baslangic' && sirala !== 'bitis')) return { liste, uzakliklar };
   for (const o of liste) {
@@ -32,7 +32,7 @@ export function yakinaGore<T extends { id: number }>(liste: T[], sirala: Siralam
     if (nokta) uzakliklar.set(o.id, haversineKm(konum, nokta));
   }
   const km = (o: T) => uzakliklar.get(o.id) ?? Number.MAX_VALUE;
-  return { liste: [...liste].sort((a, b) => Number(bitti(a)) - Number(bitti(b)) || km(a) - km(b)), uzakliklar };
+  return { liste: [...liste].sort((a, b) => km(a) - km(b)), uzakliklar };
 }
 
 export function uzaklikMetni(km: number | undefined, sirala: Siralama): string | null {

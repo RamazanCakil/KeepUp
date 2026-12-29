@@ -1,4 +1,4 @@
-import type { Acil, Guvenlik } from '../api/tipler.ts';
+import type { Acil, AcilKaydi, Guvenlik } from '../api/tipler.ts';
 import type { Nokta } from '../ortak/harita.ts';
 
 /** Güvenlik ekranlarının metinleri; sitedeki guvenlik.js ile aynı. */
@@ -9,18 +9,26 @@ export const acilKonumu = (a: Acil): Nokta | null => (a.lat === null || a.lng ==
 
 export const ilkNokta = (a: Acil): Nokta | null => (a.ilkLat == null || a.ilkLng == null ? null : [a.ilkLat, a.ilkLng]);
 
-/** Ekran açıkken biten uyarılar çarpıya basılana kadar durur; aynı kişi yeniden uyarı verirse eskisi kalkar. */
+/** Uyarı açıksa ve canlı konum varsa o, yoksa düğmeye basılan yer */
+export const kaydinYeri = (k: AcilKaydi): Nokta | null => (k.guncel && acilKonumu(k.guncel)) ?? (k.lat === null || k.lng === null ? null : [k.lat, k.lng]);
+
+export const UYARI_KALDIRMA_SORUSU = 'Uyarı hâlâ açık, kişi iyi olduğunu henüz bildirmedi. Yalnızca senin ekranından kalkar; Bildirimler ekranından yeniden açabilirsin.';
+
+/**
+ * Ekran açıkken biten uyarılar çarpıya basılana kadar durur; aynı kişi yeniden uyarı verirse eskisi kalkar.
+ * yeni: sunucudan gelen liste; üyenin kendi ekranından kaldırdıkları (gizledimMi) içindedir ki "kapandı" sayılmasın
+ */
 export function kapananlariBul(eski: Acil[], yeni: Acil[], kapananlar: Acil[]): Acil[] {
   const bitenler = eski.filter((a) => !a.benMi && !yeni.some((y) => y.id === a.id));
   if (!bitenler.length && !kapananlar.length) return kapananlar;
   return [...kapananlar, ...bitenler].filter((k) => !yeni.some((y) => y.kullaniciId === k.kullaniciId));
 }
 
-/** Yakına yazılacak mesaj. Telefonun kendi mesaj uygulamasından gider, KeepUp göndermez. */
-export function yardimMesaji(konum: Nokta | null): string {
-  if (!konum) return 'Acil durumdayım, bana ulaşmaya çalış.';
-  const [lat, lng] = konum.map((x) => x.toFixed(5));
-  return `Acil durumdayım, bana ulaşmaya çalış. Konumum: ${lat}, ${lng} https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=17/${lat}/${lng}`;
+/** Yakına yazılacak mesaj: canlı konum bağlantısı ve bağlantı açılmazsa diye şu anki yer. Telefonun mesaj uygulamasından gider, KeepUp göndermez. */
+export function yardimMesaji(konum: Nokta | null, baglanti: string | null): string {
+  const [lat, lng] = konum?.map((x) => x.toFixed(5)) ?? [];
+  return ['Acil durumdayım, bana ulaşmaya çalış.', baglanti && `Canlı konumum: ${baglanti}`,
+    konum && `Şu anki yerim: ${lat}, ${lng} https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}`].filter(Boolean).join(' ');
 }
 
 export type Uyari = { anahtar: string; baslik: string; metin: string };

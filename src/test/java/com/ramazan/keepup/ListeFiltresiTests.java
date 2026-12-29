@@ -82,6 +82,31 @@ class ListeFiltresiTests {
     }
 
     @Test
+    void rotalardaYalnizcaVaktiGelmemisEtkinliklerVar() throws Exception {
+        int yaklasan = etkinlik(ben, BURSA, null, 1), saatiGecen = etkinlik(ben, BURSA, 4, -1);
+        int suren = etkinlik(ben, BURSA, null, 1), biten = etkinlik(ben, BURSA, null, 1);
+        durum(suren, EtkinlikDurumu.ACTIVE); // organizatör erken başlattı
+        durum(biten, EtkinlikDurumu.COMPLETED);
+        for (Kullanici k : new Kullanici[]{ben, yabanci, null}) {
+            for (String adres : new String[]{"/api/events", "/api/events?sirala=yeni"}) {
+                idler(adres, k, hasItem(yaklasan), not(hasItem(saatiGecen)), not(hasItem(suren)), not(hasItem(biten)));
+            }
+            istek("/routes", k).andExpect(content().string(allOf(containsString("/events/" + yaklasan + "\""), not(containsString("/events/" + suren + "\"")),
+                    not(containsString("/events/" + biten + "\"")), not(containsString("/events/" + saatiGecen + "\"")))));
+        }
+        // Katılan kişi hepsine profilinden ve sohbetinden ulaşır (uygulamadaki sohbet listesi de bu adresi okur)
+        idler("/api/users/" + ben.getId() + "/events", ben, hasItems(yaklasan, saatiGecen, suren, biten));
+        istek("/profile?sekme=events", ben).andExpect(content().string(allOf(containsString("/events/" + suren + "\""), containsString("/events/" + biten + "\""))));
+        istek("/chat/" + suren, ben).andExpect(status().isOk()).andExpect(content().string(allOf(containsString("/chat/" + biten), containsString("/chat/" + saatiGecen))));
+    }
+
+    private void durum(int id, EtkinlikDurumu durum) {
+        GrupEtkinligi e = etkinlikler.findById((long) id).orElseThrow();
+        e.setDurum(durum);
+        etkinlikler.save(e);
+    }
+
+    @Test
     void sayfalarSeciliFiltreyiGosterirVeTurDegisinceKorur() throws Exception {
         etkinlik(yabanci, BURSA, 4, 2);
         istek("/routes?il=16&kisi=4&sirala=bitis", ben).andExpect(status().isOk())

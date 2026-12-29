@@ -42,6 +42,9 @@ public class HesapSilmeService {
     private final TelefonCihaziRepository telefonCihaziRepository;
     private final AcilDurumRepository acilDurumRepository;
     private final AcilDurumGorenRepository acilDurumGorenRepository;
+    private final AcilNoktaRepository acilNoktaRepository;
+    private final AcilNoktaGizleyenRepository acilNoktaGizleyenRepository;
+    private final AcilKisiRepository acilKisiRepository;
     private final KonumPaylasimiRepository konumPaylasimiRepository;
     private final BildirimService bildirimService;
     private final DosyaDepolamaService dosyaDepolamaService;
@@ -110,6 +113,9 @@ public class HesapSilmeService {
         telefonCihaziRepository.kullaniciylaSil(id);
         acilDurumGorenRepository.kullaniciylaSil(id);
         acilDurumRepository.kullaniciylaSil(id);
+        acilNoktaGizleyenRepository.kullaniciylaSil(id);
+        acilNoktaRepository.kullaniciylaSil(id);
+        acilKisiRepository.kullaniciylaSil(id);
         konumPaylasimiRepository.kullaniciylaSil(id);
 
         premiumOdemeRepository.deleteByKullaniciIdAndDurum(id, OdemeDurumu.BASARISIZ);

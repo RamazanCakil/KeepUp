@@ -46,6 +46,28 @@ public class GuvenlikRestController {
         return ResponseEntity.ok(guvenlikService.getDurum(etkinlikId, ben));
     }
 
+    /** Uyarıyı veren kapatmasa da üye onu kendi ekranından kaldırır */
+    @PostMapping("/api/events/{etkinlikId}/emergency/{acilId}/dismiss")
+    public ResponseEntity<GuvenlikYaniti> acilDurumuGizle(@PathVariable Long etkinlikId, @PathVariable Long acilId) {
+        Kullanici ben = authService.kullaniciGerekli();
+        guvenlikService.acilDurumuGizle(etkinlikId, acilId, ben);
+        return ResponseEntity.ok(guvenlikService.getDurum(etkinlikId, ben));
+    }
+
+    /** Etkinlikte acil durum düğmesine basılan yerler; aktivite sürerken de bittikten sonra da okunur */
+    @GetMapping("/api/events/{etkinlikId}/emergencies")
+    public ResponseEntity<AcilGecmisiYaniti> getAcilGecmisi(@PathVariable Long etkinlikId) {
+        return ResponseEntity.ok(guvenlikService.getAcilGecmisi(etkinlikId, authService.kullaniciGerekli()));
+    }
+
+    /** Aktivite bittikten sonra: uyarıyı veren silerse herkesten, başkası silerse yalnızca kendi listesinden silinir */
+    @DeleteMapping("/api/events/{etkinlikId}/emergencies/{noktaId}")
+    public ResponseEntity<AcilGecmisiYaniti> acilKaydiniSil(@PathVariable Long etkinlikId, @PathVariable Long noktaId) {
+        Kullanici ben = authService.kullaniciGerekli();
+        guvenlikService.acilKaydiniSil(etkinlikId, noktaId, ben);
+        return ResponseEntity.ok(guvenlikService.getAcilGecmisi(etkinlikId, ben));
+    }
+
     /** Canlı konumu gösteren bağlantıyı aç. paylasimYolu sitenin adresinin sonuna eklenir */
     @PostMapping("/api/events/{etkinlikId}/location-share")
     public ResponseEntity<Map<String, String>> paylasimBaslat(@PathVariable Long etkinlikId) {

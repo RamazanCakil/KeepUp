@@ -23,7 +23,7 @@ export default function Rotalar() {
   const [secimAcik, setSecimAcik] = useState(false);
   const sorgu = filtreSorgusu(f.filtre);
   const etkinlikler = useVeri(() => api<Etkinlik[]>(`/api/events${sorgu}`), `${sorgu}-${ben?.id}`);
-  const { liste, uzakliklar } = yakinaGore(etkinlikler.veri ?? [], f.filtre.sirala, f.konum, (e) => e.rota.rotaKoordinatlariJson, (e) => e.durum === 'COMPLETED');
+  const { liste, uzakliklar } = yakinaGore(etkinlikler.veri ?? [], f.filtre.sirala, f.konum, (e) => e.rota.rotaKoordinatlariJson);
   const paylas = () => { if (girisGerekli()) setSecimAcik(true); };
 
   return (
@@ -47,7 +47,7 @@ export default function Rotalar() {
         ListEmptyComponent={etkinlikler.veri && seciliMi(f.filtre)
           ? <BosDurum ikon="🔍" baslik="Bu filtrelere uyan sonuç yok" alt={f.filtre.arkadaslar ? 'Arkadaşlarım, takip ettiğin kişileri gösterir.' : undefined} buton="Filtreleri Temizle" onPress={f.temizle} />
           : etkinlikler.veri
-          ? <BosDurum ikon="🗺️" baslik="Henüz paylaşılan bir rota yok" alt="Kayıtlı rotalarından birini seçip ilk grup etkinliğini sen başlat!" buton="Rotamı Paylaş" onPress={paylas} />
+          ? <BosDurum ikon="🗺️" baslik="Şu an katılabileceğin bir rota yok" alt="Kayıtlı rotalarından birini seçip yeni bir grup etkinliği başlat!" buton="Rotamı Paylaş" onPress={paylas} />
           : <Yukleniyor hata={etkinlikler.hata} tekrar={etkinlikler.oku} />}
       />
       <Modal visible={secimAcik && !!ben} animationType="slide" transparent onRequestClose={() => setSecimAcik(false)}>

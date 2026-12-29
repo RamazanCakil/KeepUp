@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Platform, Share, View } from 'react-native';
-import { SITE } from '@/api/adres';
+import { Share, View } from 'react-native';
 import { api, hataMetni } from '@/api/istemci';
 import { Buton, FormHatasi, Yazi } from '@/bilesenler/temel';
 import { renk } from '@/tema';
+import { paylasimAdresi } from './paylasimAdresi';
 import { Pencere } from './Pencere';
 
 /** Canlı konumu, üye olmayan bir yakına bağlantıyla gösterme. Bağlantıyı kime göndereceğini üye kendisi seçer. */
@@ -12,7 +12,7 @@ export function PaylasimPenceresi({ etkinlikId, yol, ayarla, kapat }: {
 }) {
   const [bekliyor, setBekliyor] = useState(false);
   const [hata, setHata] = useState('');
-  const adres = yol && (Platform.OS === 'web' ? window.location.origin : SITE) + yol;
+  const adres = paylasimAdresi(yol);
 
   const calistir = async (is: () => Promise<void>) => {
     setBekliyor(true);

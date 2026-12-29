@@ -88,7 +88,7 @@ Canlı takip sürerken telefon kilitliyse, gruptaki acil durum uyarıları ve gr
 - `src/bilesenler`: ortak parçalar (düğme, kart, harita, profil).
 - `src/api`: sunucuyla konuşan kod ve veri tipleri.
 - `src/bildirim`: zildeki sayı ve telefon bildirimleri.
-- `src/guvenlik`: acil durum uyarısı, yakınla konum paylaşma, gruptan uzaklaşma.
+- `src/guvenlik`: acil durum uyarısı, yakına mesaj (`expo-sms`; mesajı telefonun kendi uygulaması gönderir), yakınla konum paylaşma, gruptan uzaklaşma.
 - `src/konum`: GPS izleme ve mesafe/hız/ilerleme hesapları.
 - `src/oturum`: giriş bilgisi (telefonun güvenli deposunda saklanır).
 - `src/ortak`: tarih, tür adları, harita hesapları.

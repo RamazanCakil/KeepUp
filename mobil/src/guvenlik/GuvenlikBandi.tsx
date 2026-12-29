@@ -9,10 +9,10 @@ import { acilKonumu, ilkNokta, koordinatMetni, mesafeMetni, yasMetni } from './m
 
 /**
  * Canlı takip ekranının üstünde duran acil durum ve gruptan uzaklaşma uyarıları. Haritaya yer kalsın diye kısa durur,
- * ayrıntısı dokununca açılır. Açık uyarı kapatılamaz; biten uyarı çarpıyla kaldırılır.
+ * ayrıntısı dokununca açılır. "Kaldır" açık uyarıyı yalnızca bu üyenin ekranından alır; biten uyarı çarpıyla kaldırılır.
  */
-export function GuvenlikBandi({ guvenlik, kapananlar, konumum, goster, gordum, uyarimiKapat, kaldir }: {
-  guvenlik: Guvenlik; kapananlar: Acil[]; konumum: Nokta | null; goster: (k: Nokta) => void; gordum: (a: Acil) => void; uyarimiKapat: () => void; kaldir: (acilId: number) => void;
+export function GuvenlikBandi({ guvenlik, kapananlar, konumum, goster, gordum, gizle, mesaj, uyarimiKapat, kaldir }: {
+  guvenlik: Guvenlik; kapananlar: Acil[]; konumum: Nokta | null; goster: (k: Nokta) => void; gordum: (a: Acil) => void; gizle: (a: Acil) => void; mesaj: () => void; uyarimiKapat: () => void; kaldir: (acilId: number) => void;
 }) {
   const [acikId, setAcikId] = useState<number | null>(null);
   if (!guvenlik.acilDurumlar.length && !guvenlik.uzaklasanlar.length && !kapananlar.length) return null;
@@ -39,6 +39,8 @@ export function GuvenlikBandi({ guvenlik, kapananlar, konumum, goster, gordum, u
               <Buton kucuk tur="beyaz" yazi="📞 112" onPress={yuzOnIkiyiAra} />
               {!a.benMi && konum && <Buton kucuk tur="beyaz" yazi="Haritada" onPress={() => goster(konum)} />}
               {!a.benMi && !a.gordumMu && <Buton kucuk tur="beyaz" yazi="Gördüm" onPress={() => gordum(a)} />}
+              {!a.benMi && (a.gordumMu || acik) && <Buton kucuk tur="beyaz" yazi="Kaldır" onPress={() => gizle(a)} />}
+              {a.benMi && <Buton kucuk tur="beyaz" yazi="💬 Yakınına Mesaj" onPress={mesaj} />}
               {a.benMi && <Buton kucuk tur="beyaz" yazi="İyiyim, Uyarıyı Kapat" onPress={uyarimiKapat} />}
             </View>
           </View>

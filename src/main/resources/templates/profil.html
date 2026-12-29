@@ -2,6 +2,7 @@
 <html lang="tr" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: bas(${profilKullanicisi.adSoyad}, true)}"></head>
 <body class="profile-page">
+    <script th:if="${benMi}" th:src="@{/js/guvenlik.js}" src="/js/guvenlik.js"></script>
 
     <header th:replace="~{fragments/layout :: ust(${benMi} ? 'profile' : '')}"></header>
 
@@ -23,6 +24,7 @@
                 <div class="profile-hero-actions">
                     <th:block th:if="${benMi}">
                         <button class="btn-hero" onclick="duzenlemePenceresiniAc()">✏️ Profili Düzenle</button>
+                        <button class="btn-hero" onclick="KeepUp.acilNumaralar()">🆘 Acil Durum Numaralarım</button>
                         <button class="btn-logout" data-logout>🚪 Çıkış Yap</button>
                     </th:block>
                     <th:block th:if="${!benMi}">

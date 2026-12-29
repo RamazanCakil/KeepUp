@@ -56,12 +56,14 @@ function Ekranlar() {
         <Stack.Protected guard={!!ben}>
           <Stack.Screen name="bildirimler" options={{ title: 'Bildirimler' }} />
           <Stack.Screen name="events/[id]/edit" options={{ title: 'Etkinliği Düzenle' }} />
+          <Stack.Screen name="events/[id]/emergencies" options={{ title: 'Acil Durum' }} />
           <Stack.Screen name="chat/[id]" options={{ title: 'Grup Sohbeti' }} />
           <Stack.Screen name="live/[id]" options={{ headerShown: false }} />
           <Stack.Screen name="routes/create" options={{ title: 'Rota Oluştur' }} />
           <Stack.Screen name="routes/[id]/share" options={{ title: 'Rotayı Paylaş' }} />
           <Stack.Screen name="activities/[id]/share" options={{ title: 'Aktiviteni Paylaş' }} />
           <Stack.Screen name="profil-duzenle" options={{ title: 'Profili Düzenle' }} />
+          <Stack.Screen name="acil-numaralar" options={{ title: 'Acil Durum Numaralarım' }} />
           <Stack.Screen name="premium-al" options={{ title: 'Premium Satın Al' }} />
           <Stack.Screen name="sikayet" options={{ title: '', presentation: 'modal' }} />
           <Stack.Screen name="engellenenler" options={{ title: 'Engellediğim Kişiler' }} />

@@ -24,9 +24,10 @@ export function useGuvenlik(etkinlikId: number, durum: EtkinlikDurumu, takipteMi
   const sonKonum = useRef(0);
   const okundu = useRef(false);
 
-  const uygula = useCallback((g: Guvenlik) => {
+  const uygula = useCallback((yanit: Guvenlik) => {
+    const g = { ...yanit, acilDurumlar: yanit.acilDurumlar.filter((a) => !a.gizledimMi) }; // kendi ekranından kaldırdıkları hiç yokmuş gibi
     const eski = guncel.current.acilDurumlar;
-    setKapananlar((k) => kapananlariBul(eski, g.acilDurumlar, k));
+    setKapananlar((k) => kapananlariBul(eski, yanit.acilDurumlar, k));
     guncel.current = g;
     setGuvenlik(g);
     const hepsi = uyarilar(g);

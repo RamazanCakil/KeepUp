@@ -87,7 +87,6 @@ class RotaSilmeTests {
         Rota r = rota(ben);
         GrupEtkinligi e = etkinlik(r, EtkinlikDurumu.COMPLETED, ben, dost);
         Aktivite a = aktiviteler.save(Aktivite.builder().kullanici(dost).rota(r).grupEtkinligi(e).baslik("Bitti").aktiviteTuru(AktiviteTuru.CYCLING).build());
-        istek(get("/api/events"), dost).andExpect(jsonPath("$[*].id", hasItem(e.getId().intValue())));
         sil(r, ben).andExpect(status().isOk());
 
         istek(get("/api/events"), dost).andExpect(status().isOk()).andExpect(jsonPath("$[*].id", not(hasItem(e.getId().intValue()))));

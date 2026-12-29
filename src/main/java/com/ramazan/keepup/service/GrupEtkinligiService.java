@@ -8,6 +8,7 @@ import com.ramazan.keepup.exception.ErisimEngellendiException;
 import com.ramazan.keepup.exception.KaynakBulunamadiException;
 import com.ramazan.keepup.model.*;
 import com.ramazan.keepup.repository.AcilDurumRepository;
+import com.ramazan.keepup.repository.AcilNoktaRepository;
 import com.ramazan.keepup.repository.AktiviteRepository;
 import com.ramazan.keepup.repository.ChatMesajiRepository;
 import com.ramazan.keepup.repository.GrupEtkinligiRepository;
@@ -62,31 +63,38 @@ public class GrupEtkinligiService {
     private final BildirimService bildirimService;
     private final EntityManager entityManager;
     private final AcilDurumRepository acilDurumRepository;
+    private final AcilNoktaRepository acilNoktaRepository;
     private final KonumPaylasimiRepository konumPaylasimiRepository;
     private final TakipRepository takipRepository;
     private final IlService ilService;
     private final RotaRepository rotaRepository;
 
-    /** Yaklaşan/aktif etkinlikler önce, tamamlananlar en sonda. İptal edilenler listelenmez, katılanlar sohbetinde ve profilinde görür. */
+    /**
+     * Rotalar sayfası: yalnızca vakti gelmemiş etkinlikler, tarihi en yakın olan önce. Başlayan, saati geçen, tamamlanan ve
+     * iptal edilenler listelenmez; katılanlar onlara sohbetinden ve profilinden ulaşır.
+     */
     public List<GrupEtkinligi> getTumEtkinlikler(ListeFiltresi filtre, Kullanici bakan) {
         Set<Long> gizliler = engellemeService.gizliIdler(bakan);
         // Arkadaş: takip ettiğim kişi. Yalnızca organizatöre bakılır, katılanlar kişi sayısı tamamlanana kadar gizlidir
         Set<Long> arkadaslar = filtre.arkadaslar() && bakan != null
                 ? new HashSet<>(takipRepository.findTakipEdilenKullaniciIdleri(bakan.getId())) : Set.of();
-        Comparator<GrupEtkinligi> sira = Comparator.comparing(e -> e.getDurum() == EtkinlikDurumu.COMPLETED);
-        if (ListeFiltresi.YENI.equals(filtre.sirala())) {
-            sira = sira.thenComparing(GrupEtkinligi::getOlusturulmaZamani, Comparator.nullsLast(Comparator.reverseOrder()));
-        }
-        return grupEtkinligiRepository.findAllByOrderByEtkinlikTarihiAscEtkinlikSaatiAsc().stream()
-                .filter(e -> e.getDurum() != EtkinlikDurumu.CANCELLED)
+        LocalDateTime simdi = LocalDateTime.now();
+        List<GrupEtkinligi> liste = grupEtkinligiRepository.findAllByOrderByEtkinlikTarihiAscEtkinlikSaatiAsc().stream()
+                .filter(e -> vaktiGelmediMi(e, simdi))
                 .filter(e -> e.getRota().getSilinmeZamani() == null || !rotaSahibininMi(e)) // sahibi rotayı sildi; organizatörlüğü devredilen kalır
                 .filter(e -> filtre.tur() == null || e.getAktiviteTuru() == filtre.tur())
                 .filter(e -> filtre.kisi() == null || filtre.kisi().equals(e.getKisiSarti() == null ? ListeFiltresi.KISI_YOK : e.getKisiSarti().toString()))
                 .filter(e -> !filtre.arkadaslar() || e.getOrganizator() != null && arkadaslar.contains(e.getOrganizator().getId()))
                 .filter(e -> gorunurMu(e, bakan, gizliler))
                 .filter(e -> filtre.il() == null || ilService.ildeMi(e.getRota().getRotaKoordinatlariJson(), filtre.il()))
-                .sorted(sira)
                 .toList();
+        if (!ListeFiltresi.YENI.equals(filtre.sirala())) return liste;
+        return liste.stream().sorted(Comparator.comparing(GrupEtkinligi::getOlusturulmaZamani, Comparator.nullsLast(Comparator.reverseOrder()))).toList();
+    }
+
+    /** Durum, zamanlayıcı çalışana kadar eski kalabildiği için saate de bakılır. */
+    private static boolean vaktiGelmediMi(GrupEtkinligi e, LocalDateTime simdi) {
+        return e.getDurum() == EtkinlikDurumu.PLANNED && (e.getBaslangicZamani() == null || e.getBaslangicZamani().isAfter(simdi));
     }
 
     public List<GrupEtkinligi> getKullaniciEtkinlikleri(Kullanici kullanici) {
@@ -273,6 +281,7 @@ public class GrupEtkinligiService {
         // Konumunu gösteren her şey de biter: yakınına verdiği bağlantı ve açık acil durum uyarısı
         konumPaylasimiRepository.durdur(etkinlikId, kullanici.getId());
         if (acilDurumRepository.kapat(etkinlikId, kullanici.getId()) > 0) bildirimService.acilDurumBitti(etkinlikId, kullanici.getId());
+        acilNoktaRepository.ayrilaninkiniSil(etkinlikId, kullanici.getId());
 
         Optional<Kullanici> siradaki = siradakiKatilimci(etkinlik);
         if (siradaki.isEmpty()) {

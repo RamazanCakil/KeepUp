@@ -11,15 +11,15 @@ test('sorgu yalnızca seçilenleri taşır, konum ve yakınlık sırası sunucuy
   assert.equal(seciliMi({ ...BOS_FILTRE, sirala: 'bitis' }), true);
 });
 
-test('başlangıcı ya da bitişi en yakın olan önce, konumu bilinmeyen ve bitmiş olan sonda', () => {
+test('başlangıcı ya da bitişi en yakın olan önce, konumu bilinmeyen sonda', () => {
   const l = [
-    { id: 1, r: '[[39.9,32.8],[41.0,29.0]]', bitti: false }, { id: 2, r: '[[41.01,29.0],[39.9,32.8]]', bitti: false },
-    { id: 3, r: '[]', bitti: false }, { id: 4, r: '[[41.0,29.0],[41.0,29.0]]', bitti: true },
+    { id: 1, r: '[[39.9,32.8],[41.0,29.0]]' }, { id: 2, r: '[[41.01,29.0],[39.9,32.8]]' },
+    { id: 3, r: '[]' },
   ];
-  const sirala = (s: 'baslangic' | 'bitis' | 'varsayilan') => yakinaGore(l, s, [41, 29], (o) => o.r, (o) => o.bitti).liste.map((o) => o.id);
-  assert.deepEqual(sirala('baslangic'), [2, 1, 3, 4]);
-  assert.deepEqual(sirala('bitis'), [1, 2, 3, 4]);
-  assert.deepEqual(sirala('varsayilan'), [1, 2, 3, 4]);
+  const sirala = (s: 'baslangic' | 'bitis' | 'varsayilan') => yakinaGore(l, s, [41, 29], (o) => o.r).liste.map((o) => o.id);
+  assert.deepEqual(sirala('baslangic'), [2, 1, 3]);
+  assert.deepEqual(sirala('bitis'), [1, 2, 3]);
+  assert.deepEqual(sirala('varsayilan'), [1, 2, 3]);
 });
 
 test('uzaklık yazısı', () => {

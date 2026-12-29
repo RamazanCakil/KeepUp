@@ -101,6 +101,17 @@ public class RotaController {
         return "canli-aktivite";
     }
 
+    /** Acil durum bildiriminden açılır: düğmeye basılan yerler. Etkinlik bitmiş ya da iptal edilmiş olsa da çalışır */
+    @GetMapping("/events/{etkinlikId}/emergencies")
+    public String acilDurumlar(@PathVariable Long etkinlikId, Model model) {
+        Kullanici ben = authService.kullaniciGerekli();
+        GrupEtkinligi etkinlik = grupEtkinligiService.getEtkinlikById(etkinlikId);
+        if (!etkinlik.katilimciMi(ben)) return "redirect:/events/" + etkinlikId;
+        model.addAttribute("etkinlik", etkinlik);
+        model.addAttribute("aktifMenu", "routes");
+        return "acil-durumlar";
+    }
+
     @GetMapping("/live")
     public String canliAnasayfa() {
         return "redirect:/chat";

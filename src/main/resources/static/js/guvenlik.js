@@ -1,6 +1,7 @@
 /**
  * KeepUp - Canlı takip ekranındaki güvenlik özellikleri (canli-aktivite.html)
  *  - Gruba acil durum uyarısı verme, uyarıları gösterme
+ *  - Acil durum numaraları (profil sayfası da kullanır) ve yakınlara mesaj
  *  - Canlı konumu üye olmayan bir yakına bağlantıyla gösterme
  *  - Gruptan uzaklaşma uyarısı
  * KeepUp yardım çağırmaz; bu yüzden her pencerede önce 112 yazar.
@@ -55,6 +56,68 @@
         } catch (e) { /* ses çalınamıyorsa bant yeter */ }
     }
 
+    // ---------------- Acil durum numaraları ----------------
+
+    const NUMARALAR = '/api/users/me/emergency-contacts', EN_COK_NUMARA = 5;
+
+    /** Profildeki düğme ve canlı takipteki hatırlatma açar. kaydedildi(liste): kaydettikten sonra çağrılır */
+    KeepUp.acilNumaralar = async function (kaydedildi) {
+        let kisiler;
+        try { kisiler = await KeepUp.api(NUMARALAR); } catch (e) { KeepUp.bildirim(e.message, 'error'); return; }
+        const { pencere, kapat } = KeepUp.pencereAc('Acil Durum Numaralarım', `<form class="modal-form">
+            <p>Acil durum düğmesine bastığında bu kişilere yazılacak mesaj, konumunla birlikte hazır açılır. Göndermek için mesaj uygulamasında <strong>Gönder</strong>'e sen basarsın; KeepUp kendisi mesaj göndermez.</p>
+            <div data-satirlar></div>
+            <button type="button" class="btn-secondary-outline btn-sm" data-ekle>+ Numara Ekle</button>
+            <p class="modal-sub">Numaraları yalnızca sen görürsün. Yakınına, numarasını buraya yazdığını söyle.</p>
+            <div class="form-error" role="alert"></div>
+            <div class="modal-footer"><button type="button" class="btn-secondary" data-kapat>Vazgeç</button><button type="submit" class="btn-primary">Kaydet</button></div>
+        </form>`);
+        const form = pencere.querySelector('form'), satirlar = pencere.querySelector('[data-satirlar]'), ekle = pencere.querySelector('[data-ekle]');
+        const say = () => { ekle.hidden = satirlar.children.length >= EN_COK_NUMARA; };
+        const satirEkle = (k = { ad: '', telefon: '' }) => {
+            const s = document.createElement('div');
+            s.className = 'contact-row';
+            s.innerHTML = `<input type="text" name="ad" maxlength="60" placeholder="Adı (ör. Annem)" aria-label="Adı" autocomplete="off" value="${kacis(k.ad)}">
+                <input type="tel" name="telefon" maxlength="24" placeholder="0532 123 45 67" aria-label="Telefon numarası" autocomplete="off" value="${kacis(k.telefon)}">
+                <button type="button" aria-label="Bu numarayı çıkar">✕</button>`;
+            s.querySelector('button').addEventListener('click', () => { s.remove(); say(); });
+            satirlar.appendChild(s);
+            say();
+            return s;
+        };
+        kisiler.forEach(satirEkle);
+        if (!kisiler.length) satirEkle();
+        satirlar.querySelector('input').focus();
+        ekle.addEventListener('click', () => satirEkle().querySelector('input').focus());
+        form.addEventListener('submit', async e => {
+            e.preventDefault();
+            const dugme = form.querySelector('[type=submit]');
+            dugme.disabled = true;
+            const liste = [...satirlar.children].map(s => ({ ad: s.querySelector('[name=ad]').value.trim(), telefon: s.querySelector('[name=telefon]').value.trim() }))
+                .filter(k => k.ad || k.telefon); // boş bırakılan satır sayılmaz
+            try {
+                const yeni = await KeepUp.api(NUMARALAR, { method: 'PUT', body: liste });
+                kapat();
+                KeepUp.bildirim(yeni.length ? 'Acil durum numaraların kaydedildi.' : 'Acil durum numaraların silindi.');
+                if (kaydedildi) kaydedildi(yeni);
+            } catch (h) { form.querySelector('.form-error').textContent = h.message; dugme.disabled = false; }
+        });
+    };
+
+    /** Yakına yazılacak mesaj: canlı konum bağlantısı ve bağlantı açılmazsa diye şu anki yer */
+    function yardimMesaji(konum, baglanti) {
+        return ['Acil durumdayım, bana ulaşmaya çalış.',
+            baglanti ? `Canlı konumum: ${baglanti}` : '',
+            konum ? `Şu anki yerim: ${koordinatMetni(konum[0], konum[1])} https://www.openstreetmap.org/?mlat=${konum[0].toFixed(5)}&mlon=${konum[1].toFixed(5)}` : ''].filter(Boolean).join(' ');
+    }
+
+    const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent), TELEFON = IOS || /Android/.test(navigator.userAgent);
+    /** Mesaj uygulamasını alıcılar ve metin hazır açan adres; iki işletim sistemi farklı yazım ister */
+    function smsAdresi(telefonlar, metin) {
+        const govde = 'body=' + encodeURIComponent(metin);
+        return IOS ? `sms:/open?addresses=${telefonlar.join(',')}&${govde}` : `sms:${telefonlar.join(',')}?${govde}`;
+    }
+
     /** s: { etkinlikId, harita, durum(), bitti(), konumum(), haritadaGoster(konum) } */
     KeepUp.guvenlikBaslat = function (s) {
         const kok = `/api/events/${s.etkinlikId}`;
@@ -65,11 +128,16 @@
         const haberVerilen = new Set(); // sesle bir kez duyurulan uyarılar
         let guncel = { acilDurumlar: [], uzaklasanlar: [], uyariGorebilecekler: 0, paylasimYolu: null };
         let ilk = true, sira = 0, sonKonumYenileme = 0;
+        let kisiler = [];              // acil durum numaraları; internet kesilse de elde olsun diye baştan okunur
+        let sonBilinenKonum = null;    // takip kapalıyken acil durum için okunan konum
 
         const benim = () => guncel.acilDurumlar.find(a => a.benMi);
 
-        function uygula(yeni) {
-            const bitenler = guncel.acilDurumlar.filter(a => !a.benMi && !yeni.acilDurumlar.some(y => y.id === a.id));
+        function uygula(yanit) {
+            // Kendi ekranından kaldırdığı uyarılar hiç yokmuş gibi çizilir, ama "kapandı" da denmez
+            const gizlenenler = yanit.acilDurumlar.filter(a => a.gizledimMi).map(a => a.id);
+            const yeni = { ...yanit, acilDurumlar: yanit.acilDurumlar.filter(a => !a.gizledimMi) };
+            const bitenler = guncel.acilDurumlar.filter(a => !a.benMi && !gizlenenler.includes(a.id) && !yeni.acilDurumlar.some(y => y.id === a.id));
             kapananlar = [...kapananlar, ...bitenler].filter(k => !yeni.acilDurumlar.some(y => y.kullaniciId === k.kullaniciId));
             guncel = yeni;
             const suren = s.durum() === 'ACTIVE';
@@ -89,7 +157,7 @@
             if (yeniVar) dikkatCek();
         }
 
-        /** Haritaya yer kalsın diye uyarı kısa durur; ayrıntısı oka basınca açılır. Açık uyarı kapatılamaz. */
+        /** Haritaya yer kalsın diye uyarı kısa durur; ayrıntısı oka basınca açılır. "Kaldır" uyarıyı yalnızca bu üyenin ekranından alır. */
         function acilSatiri(a) {
             const acik = acikAyrintilar.has(a.id);
             const gorenler = a.gorenler.length ? `Gördü: ${a.gorenler.map(kacis).join(', ')}` : 'Henüz kimse "Gördüm" demedi';
@@ -105,7 +173,7 @@
                 <button type="button" class="safety-head" data-is="ayrinti" data-id="${a.id}" aria-expanded="${acik}"><span><strong>🆘 ${baslik}</strong><small>${ozet}</small></span><i aria-hidden="true">${acik ? '▲' : '▼'}</i></button>
                 ${acik ? `<p>${ayrinti}</p>` : ''}
                 <div class="safety-btns"><a href="tel:112">📞 112</a>${a.lat === null || a.benMi ? '' : dugme('goster', 'Haritada')}${a.benMi || a.gordumMu ? '' : dugme('gordum', 'Gördüm')}${
-                    acik && !a.benMi && a.lat !== null ? dugme('kopyala', 'Konumu Kopyala') : ''}${a.benMi ? '<button type="button" data-is="kapat">İyiyim, Uyarıyı Kapat</button>' : ''}</div></div>`;
+                    acik && !a.benMi && a.lat !== null ? dugme('kopyala', 'Konumu Kopyala') : ''}${a.benMi ? '<button type="button" data-is="mesaj">💬 Yakınına Mesaj</button><button type="button" data-is="kapat">İyiyim, Uyarıyı Kapat</button>' : a.gordumMu || acik ? dugme('gizle', 'Kaldır') : ''}</div></div>`;
         }
 
         function bandiCiz() {
@@ -180,6 +248,7 @@
                 if (benim() && !s.konumum() && Date.now() - sonKonumYenileme > KONUM_YENILEME_MS) {
                     sonKonumYenileme = Date.now();
                     const k = await konumuOku();
+                    sonBilinenKonum = k || sonBilinenKonum;
                     if (k && benim()) await iste('/emergency', { method: 'POST', body: { lat: k[0], lng: k[1] } });
                 }
             } catch (e) { /* tekrar denenecek */ }
@@ -194,9 +263,10 @@
                 <p class="sos-note"><strong>KeepUp yardım çağırmaz.</strong> Hayati tehlike varsa önce 112'yi ara.</p>
                 <a class="sos-call" href="tel:112">📞 112'yi Ara</a>
                 <p class="sos-coords">Konumun: <strong data-konum>aranıyor...</strong> <button type="button" data-kopyala hidden>Kopyala</button></p>
-                <button type="button" class="btn-danger" data-gonder>🆘 Gruba Uyarı Gönder</button>
+                <button type="button" class="btn-danger" data-gonder>${kisiler.length ? '🆘 Gruba ve Yakınlarına Haber Ver' : '🆘 Gruba Uyarı Gönder'}</button>
                 <p class="modal-sub">${kime}${guncel.paylasimYolu ? ' Paylaştığın bağlantıyı açan yakının da görür.' : ''}</p>
-                <button type="button" class="btn-secondary" data-mesaj>💬 Bir Yakınına Mesaj Yaz</button>
+                <p class="modal-sub">${kisiler.length ? `Ardından <strong>${kisiler.map(k => kacis(k.ad)).join(', ')}</strong> için canlı konum bağlantılı mesajın açılır, Gönder'e sen basarsın.`
+                    : 'Kayıtlı acil durum numaran yok. Uyarıdan sonra mesajını kime yazacağını kendin seçersin.'}</p>
                 <div class="form-error" role="alert"></div>
             </div>`);
             let konum = s.konumum();
@@ -209,30 +279,62 @@
             if (konum) goster();
 
             pencere.querySelector('[data-kopyala]').addEventListener('click', () => kopyala(koordinatMetni(konum[0], konum[1]), 'Konumun kopyalandı.'));
-            pencere.querySelector('[data-mesaj]').addEventListener('click', () => {
-                const metin = 'Acil durumdayım, bana ulaşmaya çalış.' + (konum
-                    ? ` Konumum: ${koordinatMetni(konum[0], konum[1])} https://www.openstreetmap.org/?mlat=${konum[0].toFixed(5)}&mlon=${konum[1].toFixed(5)}#map=17/${konum[0].toFixed(5)}/${konum[1].toFixed(5)}` : '');
-                gonder({ text: metin }, () => { window.location.href = 'sms:?&body=' + encodeURIComponent(metin); });
-            });
             pencere.querySelector('[data-gonder]').addEventListener('click', async e => {
                 const dugme = e.currentTarget;
                 dugme.disabled = true;
                 try {
                     // Konum beklenmez: uyarı hemen gider, konum sonra bulunursa eklenir
                     await iste('/emergency', { method: 'POST', body: konum ? { lat: konum[0], lng: konum[1] } : {} });
-                    kapat();
-                    KeepUp.bildirim('Uyarın gruba gönderildi.');
                     if (!konum) okunan.then(k => { if (k && benim()) iste('/emergency', { method: 'POST', body: { lat: k[0], lng: k[1] } }).catch(() => {}); });
+                    kapat();
+                    mesajPenceresi(true, konum, okunan);
                 } catch (hata) {
                     pencere.querySelector('.form-error').textContent =
-                        `Uyarı gönderilemedi: ${hata.durum ? hata.message : 'internet bağlantısı yok.'} 112'yi internet olmadan da arayabilirsin.`;
+                        `Uyarı gönderilemedi: ${hata.durum ? hata.message : 'internet bağlantısı yok.'} 112'yi ve mesajı internet olmadan da kullanabilirsin.`;
                     dugme.disabled = false;
+                    dugme.textContent = '🆘 Tekrar Dene';
+                    if (!pencere.querySelector('[data-mesaj]')) {
+                        const m = document.createElement('button');
+                        m.type = 'button'; m.className = 'btn-secondary-outline'; m.dataset.mesaj = ''; m.textContent = '💬 Yakınına Mesaj Yaz';
+                        m.addEventListener('click', () => { kapat(); mesajPenceresi(false, konum, okunan); });
+                        dugme.after(m);
+                    }
                 }
             });
         }
 
+        /** Yakınlara mesaj. Telefonda, uyarı gider gitmez mesaj uygulaması kendiliğinden de açılır. */
+        function mesajPenceresi(yeniUyari, konum, okunan) {
+            konum = s.konumum() || konum || sonBilinenKonum;
+            const { pencere } = KeepUp.pencereAc(yeniUyari ? 'Uyarın Gruba Gönderildi' : 'Yakınına Mesaj', `<div class="modal-form">
+                <p class="sos-note"><strong>Mesaj kendiliğinden gitmez:</strong> mesaj uygulaması açılınca Gönder'e bas.</p>
+                ${kisiler.length ? `<a class="sos-call" data-hepsi>💬 Mesajı Aç: ${kisiler.map(k => kacis(k.ad)).join(', ')}</a>
+                <ul class="contact-list">${kisiler.map((k, i) => `<li><strong>${kacis(k.ad)}</strong><a data-kisi="${i}">Mesaj</a><a href="tel:${kacis(k.telefon)}">Ara</a></li>`).join('')}</ul>`
+                : '<p>Kayıtlı acil durum numaran yok, mesajı kime yazacağını kendin seç.</p>'}
+                <button type="button" class="btn-secondary-outline" data-baska>${kisiler.length ? 'Başka Uygulamayla Gönder' : '💬 Mesajı Gönder'}</button>
+                <p class="modal-sub">${guncel.paylasimYolu ? 'Mesajda canlı konum bağlantın var. Bağlantıyı açan, KeepUp üyesi olmasa da seni haritada izler; aktiviten bitince ya da uyarını kapatınca, hangisi sonraysa, bağlantı kapanır.'
+                    : 'Canlı konum bağlantın açık değil, mesajda yalnızca şu anki yerin yazar.'}</p>
+                <textarea readonly rows="6" aria-label="Gönderilecek mesaj"></textarea>
+                <a class="btn-secondary-outline" href="tel:112">📞 112'yi Ara</a>
+            </div>`);
+            const metin = () => yardimMesaji(konum, guncel.paylasimYolu ? adres() : null);
+            const yaz = () => {
+                pencere.querySelector('textarea').value = metin();
+                const hepsi = pencere.querySelector('[data-hepsi]');
+                if (hepsi) hepsi.href = smsAdresi(kisiler.map(k => k.telefon), metin());
+                pencere.querySelectorAll('[data-kisi]').forEach(a => { a.href = smsAdresi([kisiler[a.dataset.kisi].telefon], metin()); });
+            };
+            yaz();
+            if (okunan && !konum) okunan.then(k => { konum = k; yaz(); });
+            pencere.querySelector('[data-baska]').addEventListener('click', () => gonder({ text: metin() }, () => {
+                if (TELEFON) window.location.href = smsAdresi([], metin());
+                else kopyala(metin(), 'Mesaj kopyalandı. İstediğin uygulamadan yakınına gönder.');
+            }));
+            if (yeniUyari && TELEFON && kisiler.length) window.location.href = pencere.querySelector('[data-hepsi]').href;
+        }
+
         async function uyariyiKapat() {
-            if (!confirm('Gruba, uyarını kapattığın bildirilir ve konumun uyarıdan silinir. Ekranı açık olanlar ilk uyarı noktanı kendileri kapatana kadar görebilir. Uyarı kapatılsın mı?')) return;
+            if (!confirm('Gruba, uyarını kapattığın bildirilir ve uyarıdaki canlı konumun silinir. Düğmeye bastığın yer gruptakilere bildirimde görünmeye devam eder; aktivite bitince oradan silebilirsin. Uyarı kapatılsın mı?')) return;
             try { await iste('/emergency', { method: 'DELETE' }); } catch (e) { KeepUp.bildirim(e.message, 'error'); }
         }
 
@@ -287,6 +389,7 @@
             const id = Number(d.dataset.id);
             const a = guncel.acilDurumlar.find(x => x.id === id);
             if (d.dataset.is === 'kapat') uyariyiKapat();
+            else if (d.dataset.is === 'mesaj') mesajPenceresi(false, null, konumuOku());
             else if (d.dataset.is === 'kaldir') { kapananlar = kapananlar.filter(k => k.id !== id); bandiCiz(); ilkNoktalariCiz(); }
             else if (!a) return;
             else if (d.dataset.is === 'goster') s.haritadaGoster([a.lat, a.lng]);
@@ -296,8 +399,15 @@
                 $('guvenlikBandi').querySelector(`[data-is="ayrinti"][data-id="${id}"]`).focus();
             }
             else if (d.dataset.is === 'kopyala') kopyala(koordinatMetni(a.lat, a.lng), 'Konum kopyalandı.');
+            else if (d.dataset.is === 'gizle') {
+                if (confirm(KeepUp.UYARI_KALDIRMA_SORUSU)) iste(`/emergency/${a.id}/dismiss`, { method: 'POST' }).catch(h => KeepUp.bildirim(h.message, 'error'));
+            }
             else if (d.dataset.is === 'gordum') iste(`/emergency/${a.id}/seen`, { method: 'POST' }).catch(h => KeepUp.bildirim(h.message, 'error'));
         });
+        const numaralar = document.getElementById('numaraHatirlat');
+        const kisileriAl = liste => { kisiler = liste; numaralar.hidden = liste.length > 0; };
+        numaralar.querySelector('button').addEventListener('click', () => KeepUp.acilNumaralar(kisileriAl));
+        KeepUp.api(NUMARALAR).then(kisileriAl).catch(() => {});
         yokla();
         setInterval(yokla, YOKLAMA_MS);
     };

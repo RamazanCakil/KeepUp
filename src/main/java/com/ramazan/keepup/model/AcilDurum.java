@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 
 /**
  * Bir katılımcının açık acil durum uyarısı. Konumu yalnızca uyarı açıkken saklanır: kişi uyarıyı kapatınca,
- * gruptan ayrılınca ya da 24 saat dolunca satır silinir.
+ * gruptan ayrılınca ya da 24 saat dolunca satır silinir. Düğmeye basılan yer AcilNokta'da kalır.
  */
 @Entity
 @Table(name = "emergency_alerts", uniqueConstraints = @UniqueConstraint(name = "uk_emergency_event_user", columnNames = {"event_id", "user_id"}))
