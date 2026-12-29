@@ -86,7 +86,7 @@ public class RotaController {
     public String canliAktivite(@PathVariable Long etkinlikId, Model model) {
         Kullanici ben = authService.kullaniciGerekli();
         GrupEtkinligi etkinlik = grupEtkinligiService.durumuGuncelle(grupEtkinligiService.getEtkinlikById(etkinlikId));
-        if (!etkinlik.katilimciMi(ben) || etkinlik.getDurum() == EtkinlikDurumu.CANCELLED) {
+        if (!etkinlik.katilimciMi(ben) || etkinlik.getDurum() == EtkinlikDurumu.CANCELLED || etkinlik.kisiBekleniyorMu()) {
             return "redirect:/events/" + etkinlikId;
         }
         model.addAttribute("simulasyonAcik", simulasyonAcik);

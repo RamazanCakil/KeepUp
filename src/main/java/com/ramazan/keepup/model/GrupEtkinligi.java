@@ -64,6 +64,15 @@ public class GrupEtkinligi {
      */
     @Column(name = "cancelled_at") private LocalDateTime iptalZamani;
 
+    /**
+     * Organizatörün paylaşırken seçtiği kişi sayısı (organizatör dahil); null ise sınırsız, yani şart yok.
+     * Bu sayıya ulaşılana kadar sohbet ve aktivite başlamaz, katılanların profilleri gizli kalır.
+     */
+    @Column(name = "min_participants") private Integer kisiSarti;
+
+    /** Kişi sayısına ilk ulaşıldığı an. Sonradan ayrılan olsa da grup açık kalır: üyeler birbirini görmüş, konuşmuştur. */
+    @Column(name = "group_ready_at") private LocalDateTime grupTamamlanmaZamani;
+
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "organizer_id")
     private Kullanici organizator;
@@ -105,6 +114,11 @@ public class GrupEtkinligi {
     /** Tamamlandı ya da iptal edildi: artık katılım alınmaz, organizatörü değişmez. */
     public boolean kapandiMi() {
         return getDurum() == EtkinlikDurumu.COMPLETED || getDurum() == EtkinlikDurumu.CANCELLED;
+    }
+
+    /** Şart konan kişi sayısına henüz ulaşılmadı: sohbet ve aktivite kapalı, profiller gizli. */
+    public boolean kisiBekleniyorMu() {
+        return kisiSarti != null && grupTamamlanmaZamani == null;
     }
 
     public String getOrganizatorAdSoyad() {

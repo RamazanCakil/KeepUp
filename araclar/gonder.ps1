@@ -3,6 +3,8 @@
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Mesaj)
 
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
+# Uzun listede git "(END)" yazıp tuş beklemesin
+$env:GIT_PAGER = 'cat'
 Set-Location -LiteralPath (Split-Path $PSScriptRoot -Parent)
 
 function Dur($metin) { Write-Host "DURDU: $metin" -ForegroundColor Red; exit 1 }

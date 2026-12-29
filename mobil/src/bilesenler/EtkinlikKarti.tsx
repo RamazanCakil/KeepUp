@@ -46,13 +46,13 @@ export function EtkinlikKarti({ etkinlik: e, benimId }: { etkinlik: Etkinlik; be
                 <View key={k.kullaniciId ?? `y${i}`} style={{ marginLeft: i ? -10 : 0, borderRadius: 17, borderWidth: 2, borderColor: '#fff' }}><Avatar url={k.avatarUrl} boyut={30} /></View>
               ))}
             </View>
-            <Yazi kalinlik="orta" boyut={13} renkli={renk.soluk}>{e.katilimciSayisi} katılımcı</Yazi>
+            <Yazi kalinlik="orta" boyut={13} renkli={renk.soluk}>{e.kisiBekleniyor && e.durum === 'PLANNED' ? `${e.katilimciSayisi}/${e.kisiSarti} kişi • ${e.kisiSarti} kişi olunca başlar` : `${e.katilimciSayisi} katılımcı`}</Yazi>
           </View>
         </View>
 
         <View style={s.detay}>
           <View style={{ flex: 1 }}>
-            <Yazi kalinlik="kalin" boyut={13} renkli={renk.anaKoyu}>{katildim ? '💬 Detaylar & grup sohbeti' : '🗺️ Detayları incele & gruba katıl'}</Yazi>
+            <Yazi kalinlik="kalin" boyut={13} renkli={renk.anaKoyu}>{katildim ? (e.kisiBekleniyor ? '👥 Detayları gör' : '💬 Detaylar & grup sohbeti') : '🗺️ Detayları incele & gruba katıl'}</Yazi>
             <Yazi boyut={12} renkli={renk.soluk}>{e.girisGerekli ? 'Buluşma yeri ve katılımcılar üyelere açık' : 'Rota haritası, açıklama ve katılımcılar'}</Yazi>
           </View>
           <Feather name="chevron-right" size={20} color={renk.anaKoyu} />

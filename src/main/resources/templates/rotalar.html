@@ -105,13 +105,13 @@
                                  th:src="${p.avatarUrl != null and !#strings.isEmpty(p.avatarUrl)} ? ${p.avatarUrl} : @{/images/avatar.svg}"
                                  class="co-avatar" alt="" th:title="${p.adSoyad}" onerror="this.onerror=null;this.src='/images/avatar.svg';">
                         </div>
-                        <span class="participants-count-text" th:text="${ev.katilimciSayisi + ' katılımcı'}">4 katılımcı</span>
+                        <span class="participants-count-text" th:text="${ev.kisiBekleniyor && ev.durum.name() == 'PLANNED' ? ev.katilimciSayisi + '/' + ev.kisiSarti + ' kişi • ' + ev.kisiSarti + ' kişi olunca başlar' : ev.katilimciSayisi + ' katılımcı'}">4 katılımcı</span>
                     </div>
 
                     <div class="post-detail-prompt">
                         <a th:href="@{'/events/' + ${ev.id}}" class="btn-clean-detail-link">
                             <div class="prompt-text">
-                                <span class="prompt-main" th:text="${ev.katilimciMi} ? '💬 Detaylar & grup sohbeti' : '🗺️ Detayları incele & gruba katıl'">Detaylar</span>
+                                <span class="prompt-main" th:text="${ev.katilimciMi} ? (${ev.kisiBekleniyor} ? '👥 Detayları gör' : '💬 Detaylar & grup sohbeti') : '🗺️ Detayları incele & gruba katıl'">Detaylar</span>
                                 <span class="prompt-sub" th:text="${ev.girisGerekli} ? 'Buluşma yeri ve katılımcılar üyelere açık' : 'Rota haritası, açıklama ve katılımcılar'">Rota haritası, açıklama ve katılımcılar</span>
                             </div>
                             <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg>

@@ -298,7 +298,7 @@ public class VeritabaniYedekService {
             for (GrupEtkinligi e : etkinlikler) {
                 Long rotaId = e.getRota() != null ? e.getRota().getId() : 1L;
                 Long organizatorId = e.getOrganizator() != null ? e.getOrganizator().getId() : 1L;
-                sb.append("INSERT INTO `group_events` (`id`, `route_id`, `organizer_id`, `title`, `event_date`, `event_time`, `meeting_point`, `long_description`, `activity_type`, `difficulty`, `organizer_full_name`, `organizer_handle`, `organizer_avatar_url`, `created_at`) VALUES (")
+                sb.append("INSERT INTO `group_events` (`id`, `route_id`, `organizer_id`, `title`, `event_date`, `event_time`, `meeting_point`, `long_description`, `activity_type`, `difficulty`, `organizer_full_name`, `organizer_handle`, `organizer_avatar_url`, `min_participants`, `group_ready_at`, `created_at`) VALUES (")
                         .append(e.getId()).append(", ")
                         .append(rotaId).append(", ")
                         .append(organizatorId).append(", ")
@@ -312,6 +312,8 @@ public class VeritabaniYedekService {
                         .append(sqlMetni(e.getOrganizatorAdSoyad())).append(", ")
                         .append(sqlMetni(e.getOrganizatorEtiket())).append(", ")
                         .append(sqlMetni(e.getOrganizatorAvatarUrl())).append(", ")
+                        .append(e.getKisiSarti() != null ? e.getKisiSarti() : "NULL").append(", ")
+                        .append(e.getGrupTamamlanmaZamani() != null ? "'" + e.getGrupTamamlanmaZamani().format(TARIH_SAAT_BICIMI) + "'" : "NULL").append(", ")
                         .append(e.getOlusturulmaZamani() != null ? "'" + e.getOlusturulmaZamani().format(TARIH_SAAT_BICIMI) + "'" : "NOW()")
                         .append(") ON DUPLICATE KEY UPDATE `title`=VALUES(`title`);\n");
 
@@ -633,6 +635,8 @@ public class VeritabaniYedekService {
                 .append("  `organizer_full_name` VARCHAR(150) DEFAULT 'Ramazan',\n")
                 .append("  `organizer_handle` VARCHAR(100) DEFAULT '@ramazan',\n")
                 .append("  `organizer_avatar_url` VARCHAR(500) DEFAULT NULL,\n")
+                .append("  `min_participants` INT DEFAULT NULL,\n")
+                .append("  `group_ready_at` DATETIME DEFAULT NULL,\n")
                 .append("  `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,\n")
                 .append("  PRIMARY KEY (`id`),\n")
                 .append("  KEY `fk_event_route` (`route_id`),\n")

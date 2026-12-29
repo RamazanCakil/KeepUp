@@ -32,7 +32,7 @@ export default function Sohbet() {
           <Text style={{ fontSize: 26 }}>{TURLER[e.aktiviteTuru].emoji}</Text>
           <View style={{ flex: 1, gap: 2 }}>
             <Yazi kalinlik="kalin" boyut={15} numberOfLines={1}>{e.baslik}</Yazi>
-            <Yazi boyut={12} renkli={renk.soluk}>{gunAy(e.etkinlikTarihi)} {saat(e.etkinlikSaati)} • {e.katilimciSayisi} kişi • {DURUM_ADI[e.durum]}</Yazi>
+            <Yazi boyut={12} renkli={renk.soluk}>{gunAy(e.etkinlikTarihi)} {saat(e.etkinlikSaati)} • {e.kisiBekleniyor && e.durum === 'PLANNED' ? `🔒 ${e.katilimciSayisi}/${e.kisiSarti}` : e.katilimciSayisi} kişi • {DURUM_ADI[e.durum]}</Yazi>
           </View>
           {e.durum === 'ACTIVE' && <Etiket yazi="● canlı" zemin={renk.kirmiziAcik} renkli={renk.kirmiziKoyu} />}
           <Feather name="chevron-right" size={20} color={renk.acikMetin} />

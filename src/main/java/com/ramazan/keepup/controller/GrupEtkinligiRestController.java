@@ -46,7 +46,7 @@ public class GrupEtkinligiRestController {
         return ResponseEntity.ok(grupEtkinligiService.yanitaDonustur(grupEtkinligiService.etkinlikOlustur(istek, ben), ben));
     }
 
-    /** Gruba katıl → otomatik olarak grup sohbetine eklenir */
+    /** Gruba katıl → otomatik olarak grup sohbetine eklenir; kişi sayısı tamamlanmadıysa sohbet yerine etkinlik sayfası açılır */
     @PostMapping("/{id}/join")
     public ResponseEntity<Map<String, Object>> etkinligeKatil(@PathVariable Long id) {
         GrupEtkinligi etkinlik = grupEtkinligiService.etkinligeKatil(id, authService.kullaniciGerekli());
@@ -54,7 +54,8 @@ public class GrupEtkinligiRestController {
                 "basarili", true,
                 "etkinlikId", id,
                 "katilimciSayisi", etkinlik.getKatilimciSayisi(),
-                "chatUrl", "/chat/" + id
+                "kisiBekleniyor", etkinlik.kisiBekleniyorMu(),
+                "chatUrl", (etkinlik.kisiBekleniyorMu() ? "/events/" : "/chat/") + id
         ));
     }
 
@@ -89,6 +90,8 @@ public class GrupEtkinligiRestController {
         govde.put("durum", etkinlik.getDurum().name());
         govde.put("baslangicZamani", etkinlik.getBaslangicZamani() != null ? etkinlik.getBaslangicZamani().toString() : null);
         govde.put("katilimciSayisi", etkinlik.getKatilimciSayisi());
+        govde.put("kisiSarti", etkinlik.getKisiSarti());
+        govde.put("kisiBekleniyor", etkinlik.kisiBekleniyorMu());
         govde.put("katilimciMi", etkinlik.katilimciMi(ben));
         govde.put("bitirdiMi", grupEtkinligiService.bitirdiMi(etkinlik, ben));
         govde.put("simulasyonAcik", simulasyonAcik);

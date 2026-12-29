@@ -20,6 +20,7 @@ import java.util.regex.Pattern;
 
 /**
  * Grup sohbeti ve canlı konum yayınlarını yalnızca o etkinliğin katılımcıları dinleyebilir.
+ * Kişi sayısı şartı tamamlanmadan sohbet kapalı olduğu için dinlenemez.
  * Tarayıcıdan WebSocket ile mesaj gönderilmez (gönderme işi REST üzerindendir), o yüzden SEND kapalıdır.
  */
 @Component
@@ -53,6 +54,6 @@ public class WebSocketYetkilendirici implements ChannelInterceptor {
         return m.matches()
                 && SimpMessageHeaderAccessor.getUser(mesaj.getHeaders()) instanceof Authentication auth
                 && auth.getPrincipal() instanceof Kullanici kullanici
-                && grupEtkinligiRepository.findById(Long.valueOf(m.group(1))).filter(e -> e.katilimciMi(kullanici) && !engelliUyeVarMi(e, kullanici)).isPresent();
+                && grupEtkinligiRepository.findById(Long.valueOf(m.group(1))).filter(e -> e.katilimciMi(kullanici) && !e.kisiBekleniyorMu() && !engelliUyeVarMi(e, kullanici)).isPresent();
     }
 }

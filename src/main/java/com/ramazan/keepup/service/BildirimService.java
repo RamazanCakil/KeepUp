@@ -75,6 +75,29 @@ public class BildirimService {
         });
     }
 
+    /** Kişi sayısı tamamlanmadan katılan için: organizatöre kimin katıldığı değil, grubun kaç kişi olduğu yazılır. */
+    public void adsizKatildi(Long etkinlikId, Long katilanId, int kisi, int gereken) {
+        etkinlikIcin(etkinlikId, e -> {
+            Kullanici katilan = kullaniciRepository.findById(katilanId).orElseThrow();
+            if (e.getOrganizator() == null) return;
+            Long organizatorId = e.getOrganizator().getId();
+            String detay = "Gruba yeni biri katıldı: " + kisi + "/" + gereken + " kişi.";
+            if (!alicilar(e, katilan).contains(organizatorId) || bildirimRepository
+                    .existsByAliciIdAndEtkinlikIdAndTurAndDetayAndOkunmaZamaniIsNull(organizatorId, etkinlikId, BildirimTuru.KATILIM.name(), detay)) return;
+            yaz(Set.of(organizatorId), BildirimTuru.KATILIM, e, null, detay);
+        });
+    }
+
+    /** Kişi sayısını tamamlayan dışındaki herkese: sohbet açıldı */
+    public void grupTamamlandi(Long etkinlikId, Long sonKatilanId) {
+        gruba(etkinlikId, sonKatilanId, BildirimTuru.GRUP_TAMAM, null);
+    }
+
+    /** Yeterli kişi toplanmadığı için etkinliği sistem iptal etti */
+    public void kisiToplanamadi(Long etkinlikId, String neden) {
+        gruba(etkinlikId, null, BildirimTuru.IPTAL, neden);
+    }
+
     /** baslatanId: elle başlatan organizatör (ona bildirim gitmez); saati gelince başladıysa null */
     public void basladi(Long etkinlikId, Long baslatanId) {
         gruba(etkinlikId, baslatanId, BildirimTuru.BASLADI, null);
@@ -246,6 +269,7 @@ public class BildirimService {
         return switch (tur) {
             case MESAJ -> b.getAdet() == 1 ? ad + " mesaj yazdı." : b.getAdet() + " yeni mesaj. Son yazan: " + ad;
             case KATILIM -> ad + " gruba katıldı.";
+            case GRUP_TAMAM -> "Kişi sayısı tamamlandı! Grup sohbeti açıldı, katılanları görebilirsin.";
             case BASLADI -> "Aktivite başladı. Canlı takibe katılabilirsin.";
             case DEGISIKLIK -> "Etkinlik bilgileri değişti.";
             case IPTAL -> "Etkinlik iptal edildi.";
@@ -257,7 +281,7 @@ public class BildirimService {
 
     private static String link(BildirimTuru tur, GrupEtkinligi e) {
         return switch (tur) {
-            case MESAJ -> "/chat/";
+            case MESAJ, GRUP_TAMAM -> "/chat/";
             case BASLADI, ACIL -> "/live/";
             default -> "/events/";
         } + e.getId();

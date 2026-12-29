@@ -50,6 +50,7 @@ public class AktiviteService {
             if (!etkinlik.katilimciMi(kullanici)) {
                 throw new ErisimEngellendiException("Bu etkinliğin katılımcısı değilsiniz.");
             }
+            if (etkinlik.kisiBekleniyorMu()) throw new HataliIstekException("Bu etkinlik henüz başlamadı.");
             var varolan = aktiviteRepository.findFirstByGrupEtkinligiIdAndKullaniciId(etkinlik.getId(), kullanici.getId());
             if (varolan.isPresent()) {
                 return ozeteDonustur(varolan.get());

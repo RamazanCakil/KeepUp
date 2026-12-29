@@ -21,7 +21,7 @@ export function useAyrilinca(id: number, f: (sonuc: AyrilmaSonucu) => void) {
 
 /** Onay alıp gruptan çıkar; vazgeçilirse null döner. Sunucu hatası fırlatılır. */
 export async function gruptanAyril(e: Etkinlik, benId: number | undefined, durum: EtkinlikDurumu = e.durum): Promise<AyrilmaSonucu | null> {
-  const mesaj = ayrilmaMetni(durum, e.organizator?.id === benId, e.katilimciSayisi);
+  const mesaj = ayrilmaMetni(durum, e.organizator?.id === benId, e.katilimciSayisi, e.kisiBekleniyor);
   if (!(await onayla('Gruptan ayrıl', mesaj, 'Ayrıl', true))) return null;
   const sonuc = await api<AyrilmaSonucu>(`/api/events/${e.id}/leave`, { method: 'POST' });
   dinleyenler.forEach((f) => f(e.id, sonuc));

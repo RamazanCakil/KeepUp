@@ -11,6 +11,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 
+import java.util.Comparator;
 import java.util.List;
 
 @Controller
@@ -29,7 +30,8 @@ public class ChatController {
         if (!etkinliklerim.isEmpty()) {
             GrupEtkinligi ilk = etkinliklerim.stream()
                     .filter(e -> !e.kapandiMi())
-                    .findFirst().orElse(etkinliklerim.get(0));
+                    .min(Comparator.comparing(GrupEtkinligi::kisiBekleniyorMu)) // sohbeti açılmış olanlar önce
+                    .orElse(etkinliklerim.get(0));
             return "redirect:/chat/" + ilk.getId();
         }
         model.addAttribute("etkinliklerim", etkinliklerim);
@@ -48,7 +50,7 @@ public class ChatController {
         etkinlik = grupEtkinligiService.durumuGuncelle(etkinlik);
         model.addAttribute("etkinlik", etkinlik);
         model.addAttribute("organizatorMu", etkinlik.organizatorMu(ben));
-        model.addAttribute("mesajlar", chatService.getMesajlar(etkinlikId, ben));
+        model.addAttribute("mesajlar", etkinlik.kisiBekleniyorMu() ? List.of() : chatService.getMesajlar(etkinlikId, ben));
         model.addAttribute("etkinliklerim", grupEtkinligiService.getKullaniciEtkinlikleri(ben));
         model.addAttribute("aktifMenu", "chat");
         return "chat";

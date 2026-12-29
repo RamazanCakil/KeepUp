@@ -18,7 +18,7 @@
             <h1 class="banner-title" th:text="${etkinlik.baslik}">Rota</h1>
             <p class="banner-subtitle">
                 <span class="status-badge" th:classappend="${'status-' + etkinlik.durum.name().toLowerCase()}" th:text="${etkinlik.durum.gorunenAd}">Planlandı</span>
-                <span th:if="${etkinlik.durum.name() == 'PLANNED'}" id="countdown" th:attr="data-start=${etkinlik.baslangicZamani}"></span>
+                <span th:if="${etkinlik.durum.name() == 'PLANNED'}" id="countdown" th:attr="data-start=${etkinlik.baslangicZamani}, data-kisi-bekleniyor=${etkinlik.kisiBekleniyor}"></span>
             </p>
         </div>
 
@@ -76,10 +76,17 @@
                     <p class="desc-text" th:text="${etkinlik.uzunAciklama}">Açıklama</p>
                 </div>
 
+                <div class="person-wait-box" th:if="${etkinlik.kisiBekleniyor && etkinlik.durum.name() == 'PLANNED'}" id="kisiBekleme"
+                     th:attr="data-etkinlik-id=${etkinlik.id}, data-kisi=${etkinlik.katilimciSayisi}">
+                    <strong th:text="${'👥 ' + etkinlik.katilimciSayisi + '/' + etkinlik.kisiSarti + ' kişi'}">👥 2/3 kişi</strong>
+                    <div class="person-wait-bar"><span th:style="${'width:' + (etkinlik.katilimciSayisi * 100 / etkinlik.kisiSarti) + '%'}"></span></div>
+                    <p th:text="${'Grup sohbeti ve aktivite ' + etkinlik.kisiSarti + ' kişi olunca başlar. O zamana kadar katılanların profilleri gizli.'}">Açıklama</p>
+                </div>
+
                 <div class="event-participants-block">
                     <div class="part-header">
                         <h4>Katılımcılar (<span th:text="${etkinlik.katilimciSayisi}">4</span>)</h4>
-                        <span class="chat-ready-pill">💬 Katılanlar grup sohbetinde</span>
+                        <span class="chat-ready-pill" th:text="${etkinlik.kisiBekleniyor} ? '🔒 Profiller gizli' : '💬 Katılanlar grup sohbetinde'">💬 Katılanlar grup sohbetinde</span>
                     </div>
                     <div class="participants-avatar-list">
                         <a class="part-item" th:each="p : ${etkinlik.katilimcilar}" th:href="@{'/users/' + ${#strings.replace(p.kullaniciAdi, '@', '')}}">
@@ -89,6 +96,12 @@
                                 <span class="p-handle" th:text="${etkinlik.organizator != null && p.kullaniciId == etkinlik.organizator.id} ? 'Organizatör' : ${p.etiket}">@kullanici</span>
                             </div>
                         </a>
+                        <div class="part-item" th:if="${etkinlik.kisiBekleniyor && !etkinlik.girisGerekli}"
+                             th:with="gizli=${etkinlik.katilimciSayisi - #lists.size(etkinlik.katilimcilar)}">
+                            <div class="part-details" th:if="${gizli > 0}">
+                                <span class="p-name" th:text="${'🔒 ' + gizli + ' gizli katılımcı'}">🔒 1 gizli katılımcı</span>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -101,8 +114,8 @@
                     </th:block>
 
                     <th:block th:if="${etkinlik.durum.name() == 'CANCELLED'}">
-                        <div class="cta-info cta-cancelled">❌ Organizatör bu etkinliği iptal etti.</div>
-                        <a th:if="${katilimciMi}" th:href="@{'/chat/' + ${etkinlik.id}}" class="btn-go-to-chat">💬 Grup Sohbeti</a>
+                        <div class="cta-info cta-cancelled" th:text="${etkinlik.kisiBekleniyor} ? '❌ Bu etkinlik kişi sayısı tamamlanmadan iptal edildi.' : '❌ Organizatör bu etkinliği iptal etti.'">❌ Organizatör bu etkinliği iptal etti.</div>
+                        <a th:if="${katilimciMi && !etkinlik.kisiBekleniyor}" th:href="@{'/chat/' + ${etkinlik.id}}" class="btn-go-to-chat">💬 Grup Sohbeti</a>
                     </th:block>
 
                     <th:block th:if="${etkinlik.durum.name() == 'PLANNED' || etkinlik.durum.name() == 'ACTIVE'}">
@@ -122,27 +135,29 @@
                                 🔴 Canlı Takibe Katıl
                             </a>
                             <div class="cta-info" th:if="${bitirdiMi}">✅ Bu rotayı tamamladın, aktivite geçmişine kaydedildi.</div>
-                            <a th:href="@{'/chat/' + ${etkinlik.id}}" class="btn-go-to-chat">💬 Grup Sohbetine Git</a>
-                            <button th:if="${organizatorMu && etkinlik.durum.name() == 'PLANNED'}" class="btn-secondary-outline"
+                            <a th:unless="${etkinlik.kisiBekleniyor}" th:href="@{'/chat/' + ${etkinlik.id}}" class="btn-go-to-chat">💬 Grup Sohbetine Git</a>
+                            <button th:if="${organizatorMu && etkinlik.durum.name() == 'PLANNED' && !etkinlik.kisiBekleniyor}" class="btn-secondary-outline"
                                     th:onclick="|simdiBaslat(${etkinlik.id})|">▶️ Şimdi Başlat (organizatör)</button>
                             <div class="organizer-actions" th:if="${organizatorMu && etkinlik.durum.name() == 'PLANNED'}">
                                 <a th:href="@{'/events/' + ${etkinlik.id} + '/edit'}" class="btn-secondary-outline">✏️ Etkinliği Düzenle</a>
-                                <button type="button" class="btn-secondary-outline btn-cancel-event" id="iptalBtn" th:attr="data-etkinlik-id=${etkinlik.id}, data-kisi=${etkinlik.katilimciSayisi}">❌ Etkinliği İptal Et</button>
+                                <button type="button" class="btn-secondary-outline btn-cancel-event" id="iptalBtn" th:attr="data-etkinlik-id=${etkinlik.id}, data-kisi=${etkinlik.katilimciSayisi}, data-kisi-bekleniyor=${etkinlik.kisiBekleniyor}">❌ Etkinliği İptal Et</button>
                             </div>
                         </th:block>
 
                         <p class="join-hint" th:if="${etkinlik.durum.name() == 'PLANNED' && !katilimciMi}">
-                            Katıldığında grup sohbetine eklenirsin. Etkinlik saati gelince canlı takip otomatik başlar.
+                            <th:block th:unless="${etkinlik.kisiBekleniyor}">Katıldığında grup sohbetine eklenirsin. Etkinlik saati gelince canlı takip otomatik başlar.</th:block>
+                            <th:block th:if="${etkinlik.kisiBekleniyor}">Katıldığını kimse adınla görmez. Kişi sayısı tamamlanınca grup sohbetine eklenirsin ve katılanlar birbirinin profilini görür.</th:block>
                         </p>
                         <p class="join-hint" th:if="${!katilimciMi}">
                             Etkinliği KeepUp değil, paylaşan üye düzenler. Sağlığının ve hava durumunun uygun olduğundan emin ol. <a th:href="@{/kullanim-kosullari}" target="_blank">Kullanım Koşulları</a>
                         </p>
                         <p class="join-hint" th:if="${etkinlik.durum.name() == 'PLANNED' && katilimciMi}">
-                            Gruptasın. Etkinlik saati gelince canlı takip otomatik başlar.
+                            <th:block th:unless="${etkinlik.kisiBekleniyor}">Gruptasın. Etkinlik saati gelince canlı takip otomatik başlar.</th:block>
+                            <th:block th:if="${etkinlik.kisiBekleniyor}">Gruptasın. Kişi sayısı tamamlanınca sana bildirim gelir. Başlangıç saatinden 2 saat sonra da tamamlanmazsa etkinlik iptal olur.</th:block>
                         </p>
                     </th:block>
 
-                    <button type="button" id="ayrilBtn" class="btn-leave-event-secondary" th:if="${katilimciMi}" th:attr="data-etkinlik-id=${etkinlik.id}, data-durum=${etkinlik.durum.name()}, data-organizator=${organizatorMu}, data-kisi=${etkinlik.katilimciSayisi}">Gruptan Ayrıl</button>
+                    <button type="button" id="ayrilBtn" class="btn-leave-event-secondary" th:if="${katilimciMi}" th:attr="data-etkinlik-id=${etkinlik.id}, data-durum=${etkinlik.durum.name()}, data-organizator=${organizatorMu}, data-kisi=${etkinlik.katilimciSayisi}, data-kisi-bekleniyor=${etkinlik.kisiBekleniyor}">Gruptan Ayrıl</button>
                 </div>
             </div>
         </div>
@@ -167,6 +182,7 @@
             }
         }
 
+        KeepUp.kisiBekle();
         KeepUp.ayrilDugmesi(adres => { window.location.href = adres; });
 
         async function simdiBaslat(etkinlikId) {
@@ -183,7 +199,7 @@
             const dugme = e.currentTarget, digerleri = Number(dugme.dataset.kisi) - 1;
             if (!confirm('Etkinlik iptal edilsin mi? Bu geri alınamaz.\n\n'
                 + (digerleri > 0 ? `Diğer ${digerleri} katılımcıya bildirim gider. ` : '')
-                + 'Grup sohbeti açık kalır, nedenini oradan yazabilirsin.')) return;
+                + (dugme.dataset.kisiBekleniyor === 'true' ? '' : 'Grup sohbeti açık kalır, nedenini oradan yazabilirsin.'))) return;
             dugme.disabled = true;
             try {
                 await KeepUp.api(`/api/events/${dugme.dataset.etkinlikId}/cancel`, { method: 'POST' });
@@ -201,6 +217,7 @@
             const baslangic = new Date(oge.dataset.start);
             const saniyeSay = () => {
                 const kalanSn = Math.floor((baslangic - Date.now()) / 1000);
+                if (kalanSn <= 0 && oge.dataset.kisiBekleniyor === 'true') { oge.textContent = ' • Kişi sayısı tamamlanınca başlar'; return; }
                 if (kalanSn <= 0) { oge.textContent = ' • Başlıyor...'; setTimeout(() => location.reload(), 4000); return; }
                 const d = Math.floor(kalanSn / 86400), h = Math.floor((kalanSn % 86400) / 3600), m = Math.floor((kalanSn % 3600) / 60), s = kalanSn % 60;
                 oge.textContent = ' • Başlamasına ' + (d > 0 ? `${d} gün ${h} sa` : h > 0 ? `${h} sa ${m} dk` : `${m} dk ${s} sn`);
@@ -214,7 +231,7 @@
             history.replaceState(null, '', location.pathname); // sayfa yenilenince tekrar görünmesin
         }
         if (new URLSearchParams(location.search).get('shared')) {
-            KeepUp.bildirim('Rotan paylaşıldı! Katılanlar grup sohbetine eklenecek.');
+            KeepUp.bildirim(document.getElementById('kisiBekleme') ? 'Rotan paylaşıldı! Kişi sayısı tamamlanınca grup sohbeti açılacak.' : 'Rotan paylaşıldı! Katılanlar grup sohbetine eklenecek.');
         }
     </script>
 </body>

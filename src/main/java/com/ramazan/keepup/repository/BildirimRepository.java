@@ -37,6 +37,8 @@ public interface BildirimRepository extends JpaRepository<Bildirim, Long> {
 
     boolean existsByAliciIdAndYapanIdAndEtkinlikIdAndTurAndOkunmaZamaniIsNull(Long aliciId, Long yapanId, Long etkinlikId, String tur);
 
+    boolean existsByAliciIdAndEtkinlikIdAndTurAndDetayAndOkunmaZamaniIsNull(Long aliciId, Long etkinlikId, String tur, String detay);
+
     @Modifying
     @Query("UPDATE Bildirim b SET b.okunmaZamani = :zaman WHERE b.alici.id = :aliciId AND b.id <= :sonId AND b.okunmaZamani IS NULL")
     void okundu(@Param("aliciId") Long aliciId, @Param("sonId") Long sonId, @Param("zaman") LocalDateTime zaman);

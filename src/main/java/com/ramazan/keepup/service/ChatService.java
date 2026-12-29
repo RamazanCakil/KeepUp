@@ -4,6 +4,7 @@ import com.ramazan.keepup.exception.HataliIstekException;
 import com.ramazan.keepup.exception.ErisimEngellendiException;
 import com.ramazan.keepup.exception.KaynakBulunamadiException;
 import com.ramazan.keepup.model.ChatMesaji;
+import com.ramazan.keepup.model.EtkinlikDurumu;
 import com.ramazan.keepup.model.GrupEtkinligi;
 import com.ramazan.keepup.model.Kullanici;
 import com.ramazan.keepup.repository.ChatMesajiRepository;
@@ -20,7 +21,7 @@ import java.util.Set;
 
 /**
  * Paylaşılan rotaya katılanların grup sohbeti.
- * Yalnızca katılımcılar mesajları okuyabilir ve yazabilir.
+ * Yalnızca katılımcılar mesajları okuyabilir ve yazabilir. Kişi sayısı şartı varsa sohbet o sayıya ulaşılınca açılır.
  */
 @Service
 @RequiredArgsConstructor
@@ -34,13 +35,13 @@ public class ChatService {
     private final BildirimService bildirimService;
 
     public List<ChatMesaji> getMesajlar(Long etkinlikId, Kullanici kullanici) {
-        GrupEtkinligi etkinlik = katilimciGerekli(etkinlikId, kullanici);
+        GrupEtkinligi etkinlik = acikSohbetGerekli(etkinlikId, kullanici);
         return gorunenler(chatMesajiRepository.findByGrupEtkinligiIdOrderByGonderilmeZamaniAsc(etkinlik.getId()), kullanici);
     }
 
     public List<ChatMesaji> getSonrakiMesajlar(Long etkinlikId, Long sonrakiId, Kullanici kullanici) {
         if (sonrakiId == null) return getMesajlar(etkinlikId, kullanici);
-        GrupEtkinligi etkinlik = katilimciGerekli(etkinlikId, kullanici);
+        GrupEtkinligi etkinlik = acikSohbetGerekli(etkinlikId, kullanici);
         return gorunenler(chatMesajiRepository.findByGrupEtkinligiIdAndIdGreaterThanOrderByIdAsc(etkinlik.getId(), sonrakiId), kullanici);
     }
 
@@ -52,7 +53,7 @@ public class ChatService {
 
     @Transactional
     public ChatMesaji mesajGonder(Long etkinlikId, String icerik, Kullanici gonderen) {
-        GrupEtkinligi etkinlik = katilimciGerekli(etkinlikId, gonderen);
+        GrupEtkinligi etkinlik = acikSohbetGerekli(etkinlikId, gonderen);
         String metin = icerik == null ? "" : icerik.trim();
         if (metin.isEmpty()) throw new HataliIstekException("Mesaj boş olamaz.");
         if (metin.length() > 1000) throw new HataliIstekException("Mesaj en fazla 1000 karakter olabilir.");
@@ -86,6 +87,16 @@ public class ChatService {
                 .gonderilmeZamani(LocalDateTime.now())
                 .build();
         yayinla(chatMesajiRepository.save(sistemMesaji));
+    }
+
+    private GrupEtkinligi acikSohbetGerekli(Long etkinlikId, Kullanici kullanici) {
+        GrupEtkinligi etkinlik = katilimciGerekli(etkinlikId, kullanici);
+        if (etkinlik.kisiBekleniyorMu()) {
+            throw new ErisimEngellendiException(etkinlik.getDurum() == EtkinlikDurumu.CANCELLED
+                    ? "Etkinlik kişi sayısı tamamlanmadan iptal edildi, grup sohbeti açılmadı."
+                    : "Grup sohbeti " + etkinlik.getKisiSarti() + " kişi olunca açılır.");
+        }
+        return etkinlik;
     }
 
     public GrupEtkinligi katilimciGerekli(Long etkinlikId, Kullanici kullanici) {

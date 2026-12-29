@@ -37,7 +37,7 @@
                 </a>
                 <div class="chat-top-actions">
                     <a th:if="${etkinlik.durum.name() == 'ACTIVE'}" th:href="@{'/live/' + ${etkinlik.id}}" class="btn-live-pill">🔴 Canlı Takip</a>
-                    <button type="button" id="ayrilBtn" class="btn-leave-group" th:attr="data-etkinlik-id=${etkinlik.id}, data-durum=${etkinlik.durum.name()}, data-organizator=${organizatorMu}, data-kisi=${etkinlik.katilimciSayisi}">Gruptan Ayrıl</button>
+                    <button type="button" id="ayrilBtn" class="btn-leave-group" th:attr="data-etkinlik-id=${etkinlik.id}, data-durum=${etkinlik.durum.name()}, data-organizator=${organizatorMu}, data-kisi=${etkinlik.katilimciSayisi}, data-kisi-bekleniyor=${etkinlik.kisiBekleniyorMu()}">Gruptan Ayrıl</button>
                 </div>
             </div>
 
@@ -47,7 +47,7 @@
                    th:text="${etkinlik.aktiviteTuru.gorunenAd + ' • ' + #temporals.format(etkinlik.etkinlikTarihi, 'dd MMM') + ' ' + #temporals.format(etkinlik.etkinlikSaati, 'HH:mm') + ' • ' + etkinlik.durum.gorunenAd}">Bilgi</p>
             </div>
 
-            <div class="chat-members-row">
+            <div class="chat-members-row" th:unless="${etkinlik.kisiBekleniyorMu()}">
                 <div class="member-circle-wrap" th:each="uye, iter : ${etkinlik.katilimcilar}">
                     <div class="member-circle-avatar" th:classappend="'color-style-' + ${iter.index % 3}">
                         <img th:replace="~{fragments/layout :: avatar(${uye.avatarUrl}, ${uye.adSoyad}, '')}">
@@ -57,7 +57,21 @@
             </div>
         </div>
 
-        <div class="chat-card-window">
+        <!-- KİŞİ SAYISI TAMAMLANMADI: sohbet kapalı, profiller gizli -->
+        <div class="empty-state" th:if="${etkinlik.kisiBekleniyorMu()}">
+            <div class="empty-icon">🔒</div>
+            <th:block th:if="${etkinlik.durum.name() == 'CANCELLED'}">
+                <h3>Grup sohbeti açılmadı</h3>
+                <p>Etkinlik kişi sayısı tamamlanmadan iptal edildi.</p>
+            </th:block>
+            <th:block th:unless="${etkinlik.durum.name() == 'CANCELLED'}">
+                <h3 id="kisiBekleme" th:attr="data-etkinlik-id=${etkinlik.id}, data-kisi=${etkinlik.katilimciSayisi}"
+                    th:text="${etkinlik.katilimciSayisi + '/' + etkinlik.kisiSarti + ' kişi katıldı'}">2/3 kişi katıldı</h3>
+                <p th:text="${'Grup sohbeti ' + etkinlik.kisiSarti + ' kişi olunca açılır. O zamana kadar katılanların profilleri gizli.'}">Açıklama</p>
+            </th:block>
+        </div>
+
+        <div class="chat-card-window" th:unless="${etkinlik.kisiBekleniyorMu()}">
             <div class="chat-messages-stream" id="chatMessagesStream">
                 <th:block th:each="msg : ${mesajlar}">
                     <div class="chat-system-message" th:if="${msg.sistemMesajiMi}" th:attr="data-id=${msg.id}">
@@ -90,7 +104,12 @@
 
     <nav th:replace="~{fragments/layout :: altMenu('chat')}"></nav>
 
-    <script th:if="${etkinlik != null}" th:inline="javascript">
+    <script th:if="${etkinlik != null && etkinlik.kisiBekleniyorMu()}">
+        KeepUp.kisiBekle();
+        KeepUp.ayrilDugmesi(adres => { window.location.href = adres; });
+    </script>
+
+    <script th:if="${etkinlik != null && !etkinlik.kisiBekleniyorMu()}" th:inline="javascript">
         const ETKINLIK_ID = /*[[${etkinlik.id}]]*/ 0;
         const akis = document.getElementById('chatMessagesStream');
         const girdi = document.getElementById('chatInputMessage');

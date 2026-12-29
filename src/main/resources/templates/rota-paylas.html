@@ -74,6 +74,17 @@
                         </select>
                     </div>
 
+                    <div class="form-group" th:if="${etkinlik == null}">
+                        <label id="kisiSartiEtiketi">Kaç kişi olunca başlasın?</label>
+                        <div class="person-limit-row" role="radiogroup" aria-labelledby="kisiSartiEtiketi">
+                            <label class="person-limit-option" th:each="n : ${#numbers.sequence(3, 6)}">
+                                <input type="radio" name="kisiSarti" th:value="${n}"><span th:text="${n}">3</span>
+                            </label>
+                            <label class="person-limit-option"><input type="radio" name="kisiSarti" value="" checked><span>Sınırsız</span></label>
+                        </div>
+                        <p class="form-hint" id="kisiSartiAciklama"></p>
+                    </div>
+
                     <div class="form-group">
                         <label for="longDescription">Açıklama *</label>
                         <textarea id="longDescription" rows="4" maxlength="5000" required
@@ -86,7 +97,7 @@
                     <button type="submit" class="btn-share-gradient" id="publishBtn">
                         <span th:text="${etkinlik != null} ? 'Değişiklikleri Kaydet' : 'Rotayı Paylaş'">Rotayı Paylaş</span>
                     </button>
-                    <p class="form-hint" th:if="${etkinlik != null}">Katılımcılara neyin değiştiği bildirilir ve grup sohbetine yazılır. Rota değiştirilemez; başka bir rota için yeni etkinlik paylaş.</p>
+                    <p class="form-hint" th:if="${etkinlik != null}">Katılımcılara neyin değiştiği bildirilir ve grup sohbetine yazılır. Rota ve kişi sayısı şartı değiştirilemez; bunlar için yeni etkinlik paylaş.</p>
                     <p class="form-hint" th:if="${etkinlik == null}">Paylaşınca herkes rotayı görüp katılabilir. Katılanlar otomatik olarak grup sohbetine eklenir; saat geldiğinde canlı takip başlar.</p>
                     <p class="form-hint" th:if="${etkinlik == null}">Etkinliği sen düzenlersin: rotanın uygunluğundan ve gereken izinlerden sen sorumlusun. Ücretli etkinlik düzenlenemez. <a th:href="@{/kullanim-kosullari}" target="_blank">Kullanım Koşulları</a></p>
                 </form>
@@ -115,6 +126,17 @@
             document.getElementById('publishEventForm').addEventListener('submit', yayinla);
         });
 
+        // Seçilen kişi sayısının ne anlama geldiğini yazar
+        function kisiSartiniAnlat() {
+            const secili = document.querySelector('[name=kisiSarti]:checked');
+            if (!secili) return; // düzenlerken bu alan yok
+            document.getElementById('kisiSartiAciklama').textContent = secili.value
+                ? `Sen dahil ${secili.value} kişi olunca grup sohbeti açılır ve aktivite başlayabilir. O zamana kadar katılanların profilleri gizli kalır. Paylaştıktan sonra değiştirilemez.`
+                : 'Kişi sayısı şartı yok: katılan herkes hemen sohbete girer ve katılımcıları görür.';
+        }
+        document.querySelectorAll('[name=kisiSarti]').forEach(s => s.addEventListener('change', kisiSartiniAnlat));
+        kisiSartiniAnlat();
+
         async function yayinla(e) {
             e.preventDefault();
             const hata = document.getElementById('formError');
@@ -139,7 +161,8 @@
                         bulusmaNoktasi: document.getElementById('meetingPoint').value.trim(),
                         uzunAciklama: document.getElementById('longDescription').value.trim(),
                         aktiviteTuru: document.getElementById('selectedActivityType').value,
-                        zorluk: document.getElementById('eventDifficulty').value
+                        zorluk: document.getElementById('eventDifficulty').value,
+                        kisiSarti: Number(document.querySelector('[name=kisiSarti]:checked')?.value) || null
                     }
                 });
                 window.location.href = '/events/' + etkinlik.id + (etkinlikId ? '?changed=1' : '?shared=1');

@@ -29,6 +29,10 @@ export type Etkinlik = {
   bulusmaNoktasi: string | null; uzunAciklama: string | null; aktiviteTuru: AktiviteTuru; zorluk: string; durum: EtkinlikDurumu;
   organizator: Kullanici | null; organizatorAdSoyad: string; organizatorAvatarUrl: string | null;
   katilimcilar: Katilimci[]; katilimciSayisi: number;
+  /** Sohbetin ve aktivitenin başlaması için gereken kişi sayısı (organizatör dahil); null: sınırsız */
+  kisiSarti: number | null;
+  /** Bu sayıya henüz ulaşılmadı: sohbet kapalı, katilimcilar yalnızca organizatör ve kendin */
+  kisiBekleniyor: boolean;
   /** Buluşma yeri, açıklama ve katılımcılar giriş yapılmadığı için boş */
   girisGerekli: boolean;
 };

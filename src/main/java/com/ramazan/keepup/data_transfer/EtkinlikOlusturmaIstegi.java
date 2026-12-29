@@ -22,6 +22,8 @@ public class EtkinlikOlusturmaIstegi {
     private String uzunAciklama;
     private AktiviteTuru aktiviteTuru;
     private String zorluk;
+    /** 3, 4, 5 ya da 6; null: sınırsız. Yalnızca paylaşırken seçilir, düzenlerken dikkate alınmaz. */
+    private Integer kisiSarti;
     // Organizatör bilgileri (frontend localStorage'dan gönderir)
     private String organizatorAdSoyad;
     private String organizatorEtiket;

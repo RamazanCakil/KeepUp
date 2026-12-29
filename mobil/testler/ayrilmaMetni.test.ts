@@ -9,5 +9,7 @@ test('ayrılma sorusu ne olacağını duruma göre söyler', () => {
   assert.match(ayrilmaMetni('COMPLETED', true, 3), /tekrar katılamazsın[^]*geçmişindeki kaydın silinmez/);
   assert.doesNotMatch(ayrilmaMetni('COMPLETED', true, 3), /organizatörlük/);
   assert.match(ayrilmaMetni('CANCELLED', true, 3), /iptal edildiği için gruba tekrar katılamazsın/);
+  assert.match(ayrilmaMetni('PLANNED', true, 2, true), /tamamlanmadığı için etkinlik iptal olur/);
+  assert.doesNotMatch(ayrilmaMetni('PLANNED', false, 2, true), /iptal|organizatörlük/);
   assert.match(ayrilmaMetni('PLANNED', true, 1), /kalıcı olarak silinir/);
 });

@@ -3422,3 +3422,15 @@ img.gold-frame, .profile-avatar-wrap img.gold-frame { border: 2px solid #fff; bo
 .shared-loc-sos { background: #fef2f2; border: 1px solid #fecaca; color: #7f1d1d; border-radius: var(--radius-md); padding: 14px; margin-bottom: 12px; font-size: 14px; display: flex; flex-direction: column; gap: 10px; }
 .shared-loc-page #harita { height: 60vh; min-height: 300px; border-radius: var(--radius-md); }
 .shared-loc-note { font-size: 13px; color: var(--text-muted); }
+
+/* ===== Kişi sayısı şartı ===== */
+.person-limit-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.form-group .person-limit-option { position: relative; margin: 0; cursor: pointer; }
+.person-limit-option input { position: absolute; opacity: 0; width: 1px; height: 1px; padding: 0; }
+.person-limit-option span { display: block; min-width: 52px; box-sizing: border-box; padding: 10px 16px; text-align: center; border: 2px solid var(--border-color); border-radius: var(--radius-md); background: #f8fafc; color: var(--text-main); font-size: 15px; font-weight: 700; }
+.person-limit-option input:checked + span { border-color: var(--primary); background: var(--primary-light); color: var(--primary-dark); }
+.person-limit-option input:focus-visible + span { outline: 2px solid var(--primary-dark); outline-offset: 2px; }
+.person-wait-box { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; border-radius: var(--radius-md); padding: 14px 16px; margin-bottom: 16px; }
+.person-wait-box p { margin: 8px 0 0; font-size: 13px; }
+.person-wait-bar { height: 8px; margin-top: 8px; border-radius: 999px; background: #dbeafe; overflow: hidden; }
+.person-wait-bar span { display: block; height: 100%; border-radius: inherit; background: #2563eb; }

@@ -49,13 +49,14 @@
 
     /**
      * Onay alıp gruptan çıkar. Ayrıldıysa gidilecek adresi, vazgeçildiyse ya da hata olduysa null döndürür.
-     * etkinlik: { id, durum, organizatorMu, katilimciSayisi }
+     * etkinlik: { id, durum, organizatorMu, katilimciSayisi, kisiBekleniyor }
      */
     KeepUp.gruptanAyril = async function (etkinlik) {
         const satirlar = ['Gruptan ve grup sohbetinden ayrılmak istediğine emin misin?'];
         if (etkinlik.katilimciSayisi <= 1) satirlar.push('Grupta senden başka kimse yok: etkinlik ve sohbeti kalıcı olarak silinir.');
         else if (etkinlik.durum === 'COMPLETED') satirlar.push('Etkinlik bittiği için gruba tekrar katılamazsın.');
         else if (etkinlik.durum === 'CANCELLED') satirlar.push('Etkinlik iptal edildiği için gruba tekrar katılamazsın.');
+        else if (etkinlik.organizatorMu && etkinlik.kisiBekleniyor) satirlar.push('Kişi sayısı henüz tamamlanmadığı için etkinlik iptal olur.');
         else if (etkinlik.organizatorMu) satirlar.push('Etkinlik iptal olmaz, organizatörlük sıradaki katılımcıya geçer.');
         if (etkinlik.durum === 'ACTIVE') satirlar.push('Canlı takibin sürüyorsa durur ve kaydedilmez. Kaydetmek istiyorsan önce "Bitir"e bas.');
         else if (etkinlik.durum === 'COMPLETED') satirlar.push('Aktivite geçmişindeki kaydın silinmez.');
@@ -78,10 +79,23 @@
             if (g.mesgul) return; // aktivite şu an kaydediliyor
             const d = dugme.dataset;
             dugme.disabled = true;
-            const adres = await KeepUp.gruptanAyril({ id: d.etkinlikId, durum: g.durum || d.durum, organizatorMu: d.organizator === 'true', katilimciSayisi: Number(d.kisi) });
+            const adres = await KeepUp.gruptanAyril({ id: d.etkinlikId, durum: g.durum || d.durum, organizatorMu: d.organizator === 'true', katilimciSayisi: Number(d.kisi), kisiBekleniyor: d.kisiBekleniyor === 'true' });
             if (adres) sonra(adres);
             else dugme.disabled = false;
         });
+    };
+
+    /** Kişi sayısı bekleyen sayfa: sayı değişince ya da grup açılınca sayfayı yeniler. */
+    KeepUp.kisiBekle = function () {
+        const kutu = document.getElementById('kisiBekleme');
+        if (!kutu) return;
+        setInterval(async () => {
+            if (document.hidden) return;
+            try {
+                const d = await KeepUp.api(`/api/events/${kutu.dataset.etkinlikId}/status`);
+                if (!d.kisiBekleniyor || d.durum !== 'PLANNED' || d.katilimciSayisi !== Number(kutu.dataset.kisi)) location.reload();
+            } catch (e) { /* bağlantı hatası: sonraki denemede tekrar */ }
+        }, 10000);
     };
 
     /** Fotoğraf yükler, URL döndürür. */

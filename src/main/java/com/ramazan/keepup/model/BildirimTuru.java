@@ -3,6 +3,7 @@ package com.ramazan.keepup.model;
 public enum BildirimTuru {
     MESAJ("💬"),
     KATILIM("👋"),
+    GRUP_TAMAM("🎉"),
     BASLADI("🚀"),
     DEGISIKLIK("✏️"),
     IPTAL("❌"),

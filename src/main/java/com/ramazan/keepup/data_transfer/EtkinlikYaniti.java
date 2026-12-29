@@ -14,6 +14,7 @@ import java.util.List;
  *  - giriş yapmamış: rotanın başı ve sonu gizli; buluşma yeri, açıklama ve katılımcılar yok
  *  - giriş yapmış: rotanın başı ve sonu gizli
  *  - katılımcı ve düzenleyen: her şey (canlı takip için tam rota gerekir)
+ * Kişi sayısı şartı tamamlanana kadar katılımcı listesinde herkes yalnızca düzenleyeni ve kendisini görür.
  */
 @Getter
 @Builder
@@ -35,6 +36,10 @@ public class EtkinlikYaniti {
     private String organizatorAvatarUrl;
     private List<AktiviteKatilimcisi> katilimcilar;
     private int katilimciSayisi;
+    /** Sohbetin ve aktivitenin başlaması için gereken kişi sayısı; null: sınırsız */
+    private Integer kisiSarti;
+    /** Doğruysa bu sayıya henüz ulaşılmadı: sohbet kapalı, katilimcilar listesi eksik */
+    private boolean kisiBekleniyor;
     private LocalDateTime olusturulmaZamani;
 
     /** Doğruysa buluşma yeri, açıklama ve katılımcılar giriş yapılmadığı için boş */

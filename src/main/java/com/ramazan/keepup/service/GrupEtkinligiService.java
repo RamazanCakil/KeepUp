@@ -40,6 +40,10 @@ public class GrupEtkinligiService {
 
     /** Başladıktan bu kadar saat sonra etkinlik otomatik olarak tamamlanmış sayılır. */
     public static final int OTOMATIK_TAMAMLAMA_SAATI = 12;
+    /** Paylaşırken seçilebilen kişi sayıları (organizatör dahil); seçilmezse sınırsız. */
+    public static final int EN_AZ_KISI_SARTI = 3, EN_COK_KISI_SARTI = 6;
+    /** Başlangıç saatinden bu kadar sonra da kişi sayısı tamamlanmadıysa etkinlik kendiliğinden iptal olur. */
+    public static final int KISI_BEKLEME_SAATI = 2;
     private static final DateTimeFormatter TARIH = DateTimeFormatter.ofPattern("d MMMM yyyy HH:mm", Locale.forLanguageTag("tr"));
 
     private final GrupEtkinligiRepository grupEtkinligiRepository;
@@ -76,11 +80,14 @@ public class GrupEtkinligiService {
     /**
      * Birinin profilindeki etkinlikler; bakan kişiyle arasında engel olanların düzenledikleri çıkarılır.
      * Kimin nereye katılacağını yalnızca üyeler görür: giriş yapmayana liste boş döner.
+     * Kişi sayısı tamamlanmamış gruba katıldığı, profilinden de anlaşılmaz.
      */
     public List<GrupEtkinligi> getKullaniciEtkinlikleri(Kullanici kullanici, Kullanici bakan) {
         if (bakan == null) return List.of();
         Set<Long> gizliler = engellemeService.gizliIdler(bakan);
-        return getKullaniciEtkinlikleri(kullanici).stream().filter(e -> gorunurMu(e, bakan, gizliler)).toList();
+        boolean kendisi = kullanici != null && Objects.equals(kullanici.getId(), bakan.getId());
+        return getKullaniciEtkinlikleri(kullanici).stream().filter(e -> gorunurMu(e, bakan, gizliler))
+                .filter(e -> kendisi || !e.kisiBekleniyorMu() || e.organizatorMu(kullanici)).toList();
     }
 
     /** Düzenleyenle arasında engel olan kişi etkinliği göremez; başlamış etkinliğin katılımcısıysa görmeye devam eder. */
@@ -134,13 +141,23 @@ public class GrupEtkinligiService {
                 .organizatorAdSoyad(e.getOrganizatorAdSoyad())
                 .organizatorEtiket(e.getOrganizatorEtiket())
                 .organizatorAvatarUrl(e.getOrganizatorAvatarUrl())
-                .katilimcilar(uye ? List.copyOf(e.getKatilimcilar()) : List.of())
+                .katilimcilar(uye ? gorunenKatilimcilar(e, bakan) : List.of())
                 .katilimciSayisi(e.getKatilimciSayisi())
+                .kisiSarti(e.getKisiSarti())
+                .kisiBekleniyor(e.kisiBekleniyorMu())
                 .olusturulmaZamani(e.getOlusturulmaZamani())
                 .girisGerekli(!uye)
                 .katilimciMi(katilimciMi)
                 .organizatorMu(organizatorMu)
                 .build();
+    }
+
+    /** Kişi sayısı tamamlanana kadar herkes yalnızca organizatörü ve kendisini görür; organizatör de katılanları göremez. */
+    private static List<AktiviteKatilimcisi> gorunenKatilimcilar(GrupEtkinligi e, Kullanici bakan) {
+        if (!e.kisiBekleniyorMu()) return List.copyOf(e.getKatilimcilar());
+        Long organizatorId = e.getOrganizator() != null ? e.getOrganizator().getId() : null;
+        return e.getKatilimcilar().stream().filter(k -> k.getKullaniciId() != null
+                && (k.getKullaniciId().equals(organizatorId) || k.getKullaniciId().equals(bakan.getId()))).toList();
     }
 
     public GrupEtkinligi getEtkinlikById(Long id) {
@@ -159,6 +176,10 @@ public class GrupEtkinligiService {
         LocalTime zaman = istek.getEtkinlikSaati() != null ? istek.getEtkinlikSaati() : LocalTime.of(9, 0);
         gecmisteOlmasin(LocalDateTime.of(tarih, zaman));
         uzunluklariKontrolEt(istek);
+        Integer kisiSarti = istek.getKisiSarti();
+        if (kisiSarti != null && (kisiSarti < EN_AZ_KISI_SARTI || kisiSarti > EN_COK_KISI_SARTI)) {
+            throw new HataliIstekException("Kişi sayısı 3, 4, 5, 6 ya da sınırsız olabilir.");
+        }
 
         List<AktiviteKatilimcisi> katilimcilar = new ArrayList<>();
         katilimcilar.add(AktiviteKatilimcisi.of(organizator)); // Organizatör ilk katılımcıdır
@@ -175,6 +196,7 @@ public class GrupEtkinligiService {
                 .zorluk(bosDegil(istek.getZorluk()) ? istek.getZorluk() : rota.getZorluk())
                 .durum(EtkinlikDurumu.PLANNED)
                 .katilimcilar(katilimcilar)
+                .kisiSarti(kisiSarti)
                 .olusturulmaZamani(LocalDateTime.now())
                 .build();
 
@@ -193,15 +215,37 @@ public class GrupEtkinligiService {
         if (!etkinlik.katilimciMi(kullanici)) {
             etkinlik.getKatilimcilar().add(AktiviteKatilimcisi.of(kullanici));
             grupEtkinligiRepository.save(etkinlik);
-            chatService.sistemMesajiGonder(etkinlik, katildiMetni(kullanici.getAdSoyad()));
-            bildirimService.katildi(etkinlikId, kullanici.getId());
+            if (etkinlik.kisiBekleniyorMu()) {
+                kisiSayisiniKontrolEt(etkinlik, kullanici);
+            } else {
+                chatService.sistemMesajiGonder(etkinlik, katildiMetni(kullanici.getAdSoyad()));
+                bildirimService.katildi(etkinlikId, kullanici.getId());
+            }
         }
         return etkinlik;
     }
 
     /**
+     * Şart konan sayıya ulaşıldıysa grubu açar. Beklerken katılanın adı sohbete de bildirime de yazılmaz:
+     * sayı tamamlanmadan ayrılan biri, sohbet açılınca okunmasın.
+     */
+    private void kisiSayisiniKontrolEt(GrupEtkinligi etkinlik, Kullanici katilan) {
+        int kisi = etkinlik.getKatilimciSayisi(), gereken = etkinlik.getKisiSarti();
+        if (kisi < gereken) {
+            bildirimService.adsizKatildi(etkinlik.getId(), katilan.getId(), kisi, gereken);
+            return;
+        }
+        etkinlik.setGrupTamamlanmaZamani(LocalDateTime.now());
+        grupEtkinligiRepository.save(etkinlik);
+        chatService.sistemMesajiGonder(etkinlik, "🎉 " + gereken + " kişi tamamlandı! Grup sohbeti açıldı, artık birbirinizi görebilirsiniz.");
+        durumuBildir(etkinlik);
+        bildirimService.grupTamamlandi(etkinlik.getId(), katilan.getId());
+    }
+
+    /**
      * Gruptan ayrılma; etkinlik başlamadan, sürerken ve bittikten sonra yapılabilir. Kaydedilmiş aktivite geçmişte kalır.
-     * Bitmemiş etkinliğin düzenleyeni ayrılırsa düzenleyicilik sıradaki katılımcıya geçer.
+     * Bitmemiş etkinliğin düzenleyeni ayrılırsa düzenleyicilik sıradaki katılımcıya geçer. Kişi sayısı henüz tamamlanmadıysa
+     * geçmez, etkinlik iptal olur: düzenleyenin adı herkese görünür, sıradakinin profili ise gizli kalmalı.
      *
      * @return grupta kimse kalmadığı için etkinlik sohbetiyle birlikte silindiyse true
      */
@@ -218,6 +262,13 @@ public class GrupEtkinligiService {
         if (siradaki.isEmpty()) {
             sohbetiyleSil(etkinlikId);
             return true;
+        }
+        if (etkinlik.kisiBekleniyorMu()) {
+            grupEtkinligiRepository.save(etkinlik);
+            if (etkinlik.organizatorMu(kullanici) && !etkinlik.kapandiMi()) {
+                kisiBeklerkenIptalEt(etkinlik, "Organizatör gruptan ayrıldığı için etkinlik iptal edildi.");
+            }
+            return false;
         }
         boolean devredilecek = etkinlik.organizatorMu(kullanici) && !etkinlik.kapandiMi();
         if (devredilecek) etkinlik.organizatoruDegistir(siradaki.get());
@@ -322,6 +373,14 @@ public class GrupEtkinligiService {
         return e;
     }
 
+    /** Organizatörün iptal düğmesi dışında, kişi sayısı tamamlanmadan biten etkinlik */
+    private void kisiBeklerkenIptalEt(GrupEtkinligi e, String neden) {
+        e.iptalEt();
+        grupEtkinligiRepository.save(e);
+        durumuBildir(e);
+        bildirimService.kisiToplanamadi(e.getId(), neden);
+    }
+
     /** Düzenleme formu açılırken: yalnızca organizatör, etkinlik başlamadıysa */
     @Transactional
     public GrupEtkinligi getDuzenlenebilirEtkinlik(Long etkinlikId, Kullanici kullanici) {
@@ -350,6 +409,9 @@ public class GrupEtkinligiService {
         if (etkinlik.kapandiMi()) {
             throw new HataliIstekException(etkinlik.getDurum() == EtkinlikDurumu.CANCELLED ? "Bu etkinlik iptal edildi." : "Bu etkinlik zaten tamamlandı.");
         }
+        if (etkinlik.kisiBekleniyorMu()) {
+            throw new HataliIstekException("Etkinlik " + etkinlik.getKisiSarti() + " kişi olunca başlayabilir. Şu an " + etkinlik.getKatilimciSayisi() + " kişi var.");
+        }
         if (etkinlik.getDurum() == EtkinlikDurumu.PLANNED) aktiflestir(etkinlik, kullanici.getId());
         return etkinlik;
     }
@@ -374,6 +436,7 @@ public class GrupEtkinligiService {
 
     /**
      * Zamana göre durumu günceller: başlangıç saati geldiyse ACTIVE,
+     * kişi sayısı tamamlanmadıysa bekler, süresinde tamamlanmazsa CANCELLED,
      * tüm katılımcılar bitirdiyse veya süre dolduysa COMPLETED.
      * Saat gelince herkesin ekranı aynı anda sorar; "başladı" haberi bir kez gitsin diye değişiklik kilit altında yapılır.
      */
@@ -384,6 +447,7 @@ public class GrupEtkinligiService {
         EtkinlikDurumu yeni = olmasiGerekenDurum(guncel);
         if (yeni == guncel.getDurum()) return guncel;
         if (yeni == EtkinlikDurumu.ACTIVE) aktiflestir(guncel, null);
+        else if (yeni == EtkinlikDurumu.CANCELLED) kisiBeklerkenIptalEt(guncel, "Yeterli kişi toplanmadığı için etkinlik iptal edildi.");
         else tamamla(guncel);
         return guncel;
     }
@@ -394,6 +458,9 @@ public class GrupEtkinligiService {
         if (baslangic == null || etkinlik.kapandiMi()) return etkinlik.getDurum();
         if (etkinlik.getDurum() == EtkinlikDurumu.PLANNED) {
             if (baslangic.isAfter(simdi)) return EtkinlikDurumu.PLANNED;
+            if (etkinlik.kisiBekleniyorMu()) {
+                return baslangic.plusHours(KISI_BEKLEME_SAATI).isBefore(simdi) ? EtkinlikDurumu.CANCELLED : EtkinlikDurumu.PLANNED;
+            }
             return baslangic.plusHours(OTOMATIK_TAMAMLAMA_SAATI).isBefore(simdi) ? EtkinlikDurumu.COMPLETED : EtkinlikDurumu.ACTIVE;
         }
         LocalDateTime taban = etkinlik.getBaslamaZamani() != null ? etkinlik.getBaslamaZamani() : baslangic;

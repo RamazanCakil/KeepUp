@@ -9,7 +9,7 @@ import { api, hataMetni } from '@/api/istemci';
 import type { ChatMesaji, Etkinlik } from '@/api/tipler';
 import { useBildirim } from '@/bilesenler/Bildirim';
 import { IcerikMenusu } from '@/bilesenler/IcerikMenusu';
-import { Avatar, Buton, profileGit, Yazi, Yukleniyor } from '@/bilesenler/temel';
+import { Avatar, BosDurum, Buton, profileGit, Yazi, Yukleniyor } from '@/bilesenler/temel';
 import { gunAy, ilkAd, saat } from '@/ortak/bicim';
 import { gruptanAyril } from '@/ortak/gruptanAyril';
 import { useAralik, useVeri } from '@/ortak/kancalar';
@@ -38,6 +38,8 @@ export default function GrupSohbeti() {
     const varolan = new Set(eski?.map((m) => m.id));
     return [...(eski ?? []), ...yeniler.filter((m) => !varolan.has(m.id))].sort((a, b) => a.id - b.id);
   });
+  // Kişi sayısı tamamlanana kadar sohbet kapalıdır; sunucu da mesaj vermez
+  const kapali = !!etkinlik.veri?.kisiBekleniyor;
   // bastan: ekran öne gelince hepsi yeniden okunur, bu arada engellenen kişinin mesajları kaybolur
   const yokla = async (bastan = false) => {
     if (bastan) sonId.current = 0;
@@ -53,7 +55,7 @@ export default function GrupSohbeti() {
   const yoklaRef = useRef(yokla);
   yoklaRef.current = yokla;
   useFocusEffect(useCallback(() => { setOnde(true); yoklaRef.current(true); return () => setOnde(false); }, []));
-  useAralik(() => yokla(), onde ? 3000 : null);
+  useAralik(() => (kapali ? etkinlik.oku() : yokla()), onde ? (kapali ? 10_000 : 3000) : null);
 
   const gonder = async () => {
     const icerik = metin.trim();
@@ -83,13 +85,13 @@ export default function GrupSohbeti() {
       {e && (
         <View style={s.ust}>
           <Yazi boyut={12} renkli={renk.soluk} style={{ textAlign: 'center' }}>{TURLER[e.aktiviteTuru].ad} • {gunAy(e.etkinlikTarihi)} {saat(e.etkinlikSaati)} • {DURUM_ADI[e.durum]}</Yazi>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingVertical: 8, flexGrow: 1, justifyContent: 'center' }}>
+          {!kapali && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingVertical: 8, flexGrow: 1, justifyContent: 'center' }}>
             {e.katilimcilar.map((k, i) => (
               <Pressable key={k.kullaniciId ?? `y${i}`} onPress={() => profileGit(k.kullaniciId)} style={{ alignItems: 'center', gap: 2 }} accessibilityRole="link" accessibilityLabel={`${k.adSoyad} profili`}>
                 <Avatar url={k.avatarUrl} boyut={38} /><Yazi boyut={11} renkli={renk.soluk}>{ilkAd(k.adSoyad)}</Yazi>
               </Pressable>
             ))}
-          </ScrollView>
+          </ScrollView>}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
             <Buton kucuk tur="cerceve" yazi="Rota Detayı" onPress={() => router.push({ pathname: '/events/[id]', params: { id } })} />
             {e.durum === 'ACTIVE' && <Buton kucuk tur="canli" yazi="🔴 Canlı Takip" onPress={() => router.push({ pathname: '/live/[id]', params: { id } })} />}
@@ -97,16 +99,21 @@ export default function GrupSohbeti() {
           </View>
         </View>
       )}
-      {!mesajlar ? <View style={{ flex: 1 }}><Yukleniyor hata={hata} tekrar={() => yokla(true)} /></View> : (
+      {kapali && e ? (
+        <View style={{ flex: 1, justifyContent: 'center', padding: 24 }}>
+          <BosDurum ikon="🔒" baslik={e.durum === 'CANCELLED' ? 'Grup sohbeti açılmadı' : `${e.katilimciSayisi}/${e.kisiSarti} kişi katıldı`}
+            alt={e.durum === 'CANCELLED' ? 'Etkinlik kişi sayısı tamamlanmadan iptal edildi.' : `Grup sohbeti ${e.kisiSarti} kişi olunca açılır. O zamana kadar katılanların profilleri gizli.`} />
+        </View>
+      ) : !mesajlar ? <View style={{ flex: 1 }}><Yukleniyor hata={hata} tekrar={() => yokla(true)} /></View> : (
         <FlatList inverted data={[...mesajlar].reverse()} keyExtractor={(m) => String(m.id)} contentContainerStyle={{ padding: 14, gap: 12 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
           renderItem={({ item }) => <Mesaj m={item} benimMi={item.gonderenId === ben?.id} />} />
       )}
-      <View style={[s.yaziAlani, { paddingBottom: bottom + 10 }]}>
+      {!kapali && <View style={[s.yaziAlani, { paddingBottom: bottom + 10 }]}>
         <TextInput value={metin} onChangeText={setMetin} placeholder="Gruba bir mesaj yaz..." accessibilityLabel="Mesaj" placeholderTextColor={renk.acikMetin} maxLength={1000} multiline style={s.girdi} />
         <Pressable onPress={gonder} disabled={!metin.trim() || gonderiliyor} accessibilityRole="button" accessibilityLabel="Gönder" style={[s.gonder, (!metin.trim() || gonderiliyor) && { opacity: 0.5 }]}>
           <Feather name="send" size={20} color="#fff" />
         </Pressable>
-      </View>
+      </View>}
     </KeyboardAvoidingView>
   );
 }
