@@ -11,7 +11,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -66,7 +68,7 @@ public class VeritabaniYedekService {
             sb.append("-- ------------------------------------------------------------------------------\n");
             // İki adımlı girişin anahtarı (totp_secret) bilerek yazılmaz: yedeği ele geçiren kod üretemesin
             for (Kullanici u : kullanicilar) {
-                sb.append("INSERT INTO `users` (`id`, `username`, `full_name`, `email`, `password`, `avatar_url`, `bio`, `location`, `role`, `created_at`, `premium_until`, `profile_theme`, `suspended_at`, `email_unverified`, `terms_accepted_at`, `terms_version`, `activity_visibility`) VALUES (")
+                sb.append("INSERT INTO `users` (`id`, `username`, `full_name`, `email`, `password`, `avatar_url`, `bio`, `location`, `role`, `created_at`, `premium_until`, `profile_theme`, `suspended_at`, `email_unverified`, `terms_accepted_at`, `terms_version`, `activity_visibility`, `planned_events_visibility`, `completed_events_visibility`, `routes_visibility`, `statistics_visibility`) VALUES (")
                         .append(u.getId()).append(", ")
                         .append(sqlMetni(u.getKullaniciAdi())).append(", ")
                         .append(sqlMetni(u.getAdSoyad())).append(", ")
@@ -83,7 +85,7 @@ public class VeritabaniYedekService {
                         .append(u.isDogrulamaBekliyor() ? "1" : "0").append(", ")
                         .append(u.getKosullarKabulZamani() != null ? "'" + u.getKosullarKabulZamani().format(TARIH_SAAT_BICIMI) + "'" : "NULL").append(", ")
                         .append(sqlMetni(u.getKosullarSurumu())).append(", ")
-                        .append(sqlMetni(u.getAktiviteGorunurlugu().name()))
+                        .append(Arrays.stream(ProfilBolumu.values()).map(b -> sqlMetni(u.gorunurluk(b).name())).collect(Collectors.joining(", ")))
                         .append(") ON DUPLICATE KEY UPDATE `full_name`=VALUES(`full_name`);\n");
             }
         }
@@ -418,6 +420,10 @@ public class VeritabaniYedekService {
                 .append("  `terms_accepted_at` DATETIME DEFAULT NULL,\n")
                 .append("  `terms_version` VARCHAR(20) DEFAULT NULL,\n")
                 .append("  `activity_visibility` VARCHAR(30) DEFAULT NULL,\n")
+                .append("  `planned_events_visibility` VARCHAR(30) DEFAULT NULL,\n")
+                .append("  `completed_events_visibility` VARCHAR(30) DEFAULT NULL,\n")
+                .append("  `routes_visibility` VARCHAR(30) DEFAULT NULL,\n")
+                .append("  `statistics_visibility` VARCHAR(30) DEFAULT NULL,\n")
                 .append("  PRIMARY KEY (`id`)\n")
                 .append(") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;\n\n");
 

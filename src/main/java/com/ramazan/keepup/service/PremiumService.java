@@ -10,6 +10,7 @@ import com.ramazan.keepup.model.Aktivite;
 import com.ramazan.keepup.model.Kullanici;
 import com.ramazan.keepup.model.OdemeDurumu;
 import com.ramazan.keepup.model.PremiumOdeme;
+import com.ramazan.keepup.model.ProfilBolumu;
 import com.ramazan.keepup.model.ProfilTemasi;
 import com.ramazan.keepup.repository.AktiviteRepository;
 import com.ramazan.keepup.repository.KullaniciRepository;
@@ -56,6 +57,7 @@ public class PremiumService {
     private final TransactionTemplate islem;
     private final DenemeSinirlayici denemeSinirlayici;
     private final SiparisEpostasi siparisEpostasi;
+    private final ProfilGorunurlukService profilGorunurlukService;
 
     @Getter
     @Value("${keepup.premium.fiyat:1.00}")
@@ -216,6 +218,11 @@ public class PremiumService {
         if (!kullanici.isPremiumMu()) {
             throw new ErisimEngellendiException("Bu özellik KeepUp Premium üyelerine özel.");
         }
+    }
+
+    /** Bir profildeki istatistikler; sahibi Premium değilse ya da bakan kişiye açmadıysa null. Bakanın Premium olması gerekmez. */
+    public PremiumIstatistikYaniti getProfilIstatistikleri(Kullanici sahip, Kullanici bakan) {
+        return sahip.isPremiumMu() && profilGorunurlukService.gorebilirMi(ProfilBolumu.STATISTICS, sahip, bakan) ? getIstatistikler(sahip) : null;
     }
 
     public PremiumIstatistikYaniti getIstatistikler(Kullanici kullanici) {

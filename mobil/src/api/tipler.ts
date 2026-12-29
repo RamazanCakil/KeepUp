@@ -39,6 +39,10 @@ export type Etkinlik = {
 
 /** Bir gönderiyi kimlerin görebileceği (sunucudaki Gorunurluk) */
 export type Gorunurluk = 'PUBLIC' | 'FOLLOWERS' | 'PRIVATE';
+/** Profilde kimlerin göreceği ayrı ayrı seçilen bölümler */
+export type ProfilBolumu = 'ACTIVITIES' | 'PLANNED_EVENTS' | 'COMPLETED_EVENTS' | 'ROUTES' | 'STATISTICS';
+/** Profildeki kayıtlı rota. Başkasınınsa rotanın iki ucu gelmez */
+export type ProfilRotasi = Pick<Rota, 'id' | 'baslik' | 'aktiviteTuru' | 'mesafeKm' | 'tahminiDakika' | 'zorluk' | 'rotaKoordinatlariJson'> & { uclariGizli: boolean };
 
 export type EtkinlikDurumYaniti = { durum: EtkinlikDurumu; bitirdiMi: boolean; katilimciMi: boolean; simulasyonAcik: boolean; katilimciSayisi: number };
 
@@ -67,10 +71,10 @@ export type Aktivite = {
 
 export type Profil = Kullanici & {
   tema: ProfilTemasi; takipciSayisi: number; takipEdilenSayisi: number; takipEdiliyorMu: boolean; engelledimMi: boolean;
-  /** Aktivite geçmişini görebiliyor muyum? */
-  aktiviteGecmisiAcik: boolean;
-  /** Geçmişi kimler görebilir; yalnızca kendi profilimde dolu */
-  aktiviteGorunurlugu: Gorunurluk | null;
+  /** Bu profilde görebildiğim bölümler */
+  acikBolumler: ProfilBolumu[];
+  /** Bölümlerimi kimler görebilir; yalnızca kendi profilimde dolu */
+  gorunurlukler: Record<ProfilBolumu, Gorunurluk> | null;
   toplamAktivite: number; toplamMesafeKm: number; toplamSureDakika: number;
 };
 

@@ -88,13 +88,43 @@ public class Kullanici {
     @Enumerated(EnumType.STRING)
     @Column(name = "profile_theme", length = 30) private ProfilTemasi profilTemasi;
 
-    /** Aktivite geçmişini kimlerin göreceği; seçim yapılmadıysa null'dır ve geçmişi yalnızca sahibi görür */
+    // Profilin bölümlerini kimlerin göreceği; seçim yapılmadıysa null'dır, ProfilBolumu'ndaki varsayılan geçerlidir
     @JsonIgnore
     @Enumerated(EnumType.STRING)
     @Column(name = "activity_visibility", length = 30) private Gorunurluk aktiviteGorunurlugu;
 
-    public Gorunurluk getAktiviteGorunurlugu() {
-        return aktiviteGorunurlugu != null ? aktiviteGorunurlugu : Gorunurluk.PRIVATE;
+    @JsonIgnore
+    @Enumerated(EnumType.STRING)
+    @Column(name = "planned_events_visibility", length = 30) private Gorunurluk planlananGorunurlugu;
+    @JsonIgnore
+    @Enumerated(EnumType.STRING)
+    @Column(name = "completed_events_visibility", length = 30) private Gorunurluk tamamlananGorunurlugu;
+    @JsonIgnore
+    @Enumerated(EnumType.STRING)
+    @Column(name = "routes_visibility", length = 30) private Gorunurluk rotaGorunurlugu;
+    @JsonIgnore
+    @Enumerated(EnumType.STRING)
+    @Column(name = "statistics_visibility", length = 30) private Gorunurluk istatistikGorunurlugu;
+
+    public Gorunurluk gorunurluk(ProfilBolumu bolum) {
+        Gorunurluk secilen = switch (bolum) {
+            case ACTIVITIES -> aktiviteGorunurlugu;
+            case PLANNED_EVENTS -> planlananGorunurlugu;
+            case COMPLETED_EVENTS -> tamamlananGorunurlugu;
+            case ROUTES -> rotaGorunurlugu;
+            case STATISTICS -> istatistikGorunurlugu;
+        };
+        return secilen != null ? secilen : bolum.getVarsayilan();
+    }
+
+    public void gorunurlukSec(ProfilBolumu bolum, Gorunurluk secim) {
+        switch (bolum) {
+            case ACTIVITIES -> aktiviteGorunurlugu = secim;
+            case PLANNED_EVENTS -> planlananGorunurlugu = secim;
+            case COMPLETED_EVENTS -> tamamlananGorunurlugu = secim;
+            case ROUTES -> rotaGorunurlugu = secim;
+            case STATISTICS -> istatistikGorunurlugu = secim;
+        }
     }
 
     /** E-posta adresi henüz onaylanmamış mı? Onaylanana kadar giriş yapılamaz ve hesap kimseye görünmez. */

@@ -65,34 +65,43 @@
         </div>
     </div>
 
-    <div class="profile-body" th:unless="${engelledimMi}">
+    <div class="profile-body" th:unless="${engelledimMi}" th:with="etkinliklerAcik=${acikBolumler.contains('PLANNED_EVENTS') || acikBolumler.contains('COMPLETED_EVENTS')}">
         <p class="admin-note" th:if="${benMi && profilKullanicisi.rol == 'ADMIN'}">
             <th:block th:if="${!yoneticiMi}">🔐 Yönetici araçların kapalı. <a th:href="@{/iki-adim}">İki adımlı girişi kur</a>, Şikayetler ve Veritabanı sekmeleri açılsın.</th:block>
             <th:block th:if="${yoneticiMi}">🔐 İki adımlı giriş açık. <a th:href="@{/iki-adim}">Telefon değiştir</a></th:block>
         </p>
 
+        <!-- KİMLER GÖREBİLİR: küçük bir düğmedir, basınca bütün bölümlerin seçimi açılır -->
+        <details class="visibility-box" id="gorunurlukKutusu" th:if="${benMi}">
+            <summary class="filter-toggle">
+                <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                <span class="filter-summary"><span>Kimler görebilir?</span><span id="gorunurlukOzeti"></span></span>
+            </summary>
+            <div class="filter-bar">
+                <label th:replace="~{fragments/layout :: bolumGorunurlugu('ACTIVITIES', 'Aktivite geçmişim')}"></label>
+                <label th:replace="~{fragments/layout :: bolumGorunurlugu('ROUTES', 'Rotalarım')}"></label>
+                <label th:replace="~{fragments/layout :: bolumGorunurlugu('PLANNED_EVENTS', 'Planlanan etkinlikler')}"></label>
+                <label th:replace="~{fragments/layout :: bolumGorunurlugu('COMPLETED_EVENTS', 'Tamamlanan etkinlikler')}"></label>
+                <th:block th:if="${istatistikler != null}"><label th:replace="~{fragments/layout :: bolumGorunurlugu('STATISTICS', 'İstatistiklerim')}"></label></th:block>
+                <small>Rotalarının başlangıç ve bitiş çevresi ile aktivite saatlerin başkalarına gösterilmez. Etkinlikleri yalnızca giriş yapmış üyeler görür; süren ve iptal edilenler "Planlanan" seçimine uyar. Katıldığın etkinliğin kendi sayfasında adın, üstteki toplamlar da profilinde görünmeye devam eder.</small>
+            </div>
+        </details>
+
         <div class="profile-tabs" role="tablist">
-            <button th:if="${gecmisAcik}" class="ptab" data-tab="activities">🏁 Aktivite Geçmişi</button>
-            <button th:if="${benMi}" class="ptab" data-tab="routes">🗺️ Rotalarım</button>
-            <button th:if="${benMi}" class="ptab" data-tab="stats">📊 İstatistikler</button>
-            <button class="ptab" data-tab="events">👥 Etkinlikler</button>
+            <button th:if="${acikBolumler.contains('ACTIVITIES')}" class="ptab" data-tab="activities">🏁 Aktivite Geçmişi</button>
+            <button th:if="${acikBolumler.contains('ROUTES')}" class="ptab" data-tab="routes" th:text="${benMi} ? '🗺️ Rotalarım' : '🗺️ Rotaları'">🗺️ Rotalarım</button>
+            <button th:if="${acikBolumler.contains('STATISTICS')}" class="ptab" data-tab="stats">📊 İstatistikler</button>
+            <button th:if="${etkinliklerAcik}" class="ptab" data-tab="events">👥 Etkinlikler</button>
             <button class="ptab" data-tab="posts">📸 Gönderiler</button>
             <button th:if="${benMi && yoneticiMi}" class="ptab" data-tab="reports">🚩 Şikayetler</button>
             <button th:if="${benMi && yoneticiMi}" class="ptab" data-tab="db">💾 Veritabanı</button>
         </div>
 
         <!-- AKTİVİTE GEÇMİŞİ: sahibi, bir de sahibinin açtığı kişiler görür -->
-        <div class="ptab-content" id="tab-activities" th:if="${gecmisAcik}" th:with="gecmisBos=${#lists.isEmpty(tamamlananlar) && #lists.isEmpty(tamamlanmayanlar)}">
+        <div class="ptab-content" id="tab-activities" th:if="${acikBolumler.contains('ACTIVITIES')}" th:with="gecmisBos=${#lists.isEmpty(tamamlananlar) && #lists.isEmpty(tamamlanmayanlar)}">
             <div class="section-header">
                 <span class="section-title" th:text="${benMi} ? 'Aktivite Geçmişim' : 'Aktivite Geçmişi'">Aktivite Geçmişim</span>
                 <a th:if="${benMi}" th:href="@{/routes}" class="section-action-link">Bir rotaya katıl →</a>
-            </div>
-            <div class="history-visibility" th:if="${benMi}">
-                <label for="gecmisGorunurlugu">Geçmişimi kimler görebilir?</label>
-                <select id="gecmisGorunurlugu" class="report-status" onchange="gecmisGorunurlugunuDegistir(this)" th:attr="data-secili=${profilKullanicisi.aktiviteGorunurlugu.name()}">
-                    <option th:each="g : ${gorunurlukler}" th:value="${g.name()}" th:selected="${g == profilKullanicisi.aktiviteGorunurlugu}" th:text="${g.emoji + ' ' + g.gorunenAd}">Yalnızca Ben</option>
-                </select>
-                <small>Açarsan başkaları saatleri ve rotanın başlangıç ile bitiş çevresini görmez. Toplam km, saat ve aktivite sayın her zaman görünür.</small>
             </div>
             <div class="empty-tab-state" th:if="${gecmisBos}">
                 <div class="empty-icon">🏁</div>
@@ -141,20 +150,20 @@
         </div>
 
         <!-- ROTALARIM -->
-        <div class="ptab-content" id="tab-routes" th:if="${benMi}">
+        <div class="ptab-content" id="tab-routes" th:if="${acikBolumler.contains('ROUTES')}">
             <div class="section-header">
-                <span class="section-title">Kayıtlı Rotalarım <small>(yalnızca sen görürsün)</small></span>
-                <a th:href="@{/routes/create}" class="section-action-link">+ Yeni Rota Çiz</a>
+                <span class="section-title" th:text="${benMi} ? 'Kayıtlı Rotalarım' : 'Kayıtlı Rotaları'">Kayıtlı Rotalarım</span>
+                <a th:if="${benMi}" th:href="@{/routes/create}" class="section-action-link">+ Yeni Rota Çiz</a>
             </div>
             <div class="empty-tab-state" th:if="${#lists.isEmpty(rotalarim)}">
                 <div class="empty-icon">🗺️</div>
                 <h4>Henüz kaydedilmiş rota yok</h4>
-                <p>Haritadan başlangıç ve bitiş noktası seçerek ilk rotanı oluştur.</p>
-                <a th:href="@{/routes/create}" class="btn-primary">+ Haritadan Rota Çiz</a>
+                <p th:if="${benMi}">Haritadan başlangıç ve bitiş noktası seçerek ilk rotanı oluştur.</p>
+                <a th:if="${benMi}" th:href="@{/routes/create}" class="btn-primary">+ Haritadan Rota Çiz</a>
             </div>
             <div class="route-card-list">
                 <div class="my-route-card" th:each="r : ${rotalarim}" th:attr="data-route-id=${r.id}">
-                    <div class="my-route-thumb" data-route-map="static" th:attr="data-coords=${r.rotaKoordinatlariJson}"></div>
+                    <div class="my-route-thumb" data-route-map="static" th:attr="data-coords=${r.rotaKoordinatlariJson}, data-uclari-gizli=${r.uclariGizli}"></div>
                     <div class="my-route-info">
                         <h4 class="my-route-title" th:text="${r.baslik}">Rota</h4>
                         <div class="my-route-meta">
@@ -166,7 +175,7 @@
                             <span th:text="${r.zorluk}">Orta</span>
                         </div>
                     </div>
-                    <div class="my-route-actions">
+                    <div class="my-route-actions" th:if="${benMi}">
                         <a th:href="@{'/routes/' + ${r.id} + '/share'}" class="route-share-pill">🚀 Paylaş</a>
                         <a th:href="@{'/routes/' + ${r.id} + '/gpx'}" class="btn-secondary-outline btn-sm" th:title="${profilKullanicisi.premiumMu} ? 'Rotayı GPX dosyası olarak indir' : 'GPX indirme Premium üyelere özel'" th:text="${profilKullanicisi.premiumMu} ? '📥 GPX' : '👑 GPX'">📥 GPX</a>
                         <button class="route-delete-btn" th:onclick="|rotaSil(${r.id})|" title="Rotayı sil">🗑️</button>
@@ -176,9 +185,9 @@
         </div>
 
         <!-- İSTATİSTİKLER (Premium) -->
-        <div class="ptab-content" id="tab-stats" th:if="${benMi}">
+        <div class="ptab-content" id="tab-stats" th:if="${acikBolumler.contains('STATISTICS')}">
             <div class="section-header">
-                <span class="section-title">İstatistiklerim</span>
+                <span class="section-title" th:text="${benMi} ? 'İstatistiklerim' : 'İstatistikleri'">İstatistiklerim</span>
             </div>
             <div class="empty-tab-state" th:if="${istatistikler == null}">
                 <div class="empty-icon">👑</div>
@@ -222,14 +231,14 @@
         </div>
 
         <!-- ETKİNLİKLER -->
-        <div class="ptab-content" id="tab-events">
+        <div class="ptab-content" id="tab-events" th:if="${etkinliklerAcik}">
             <div class="section-header">
                 <span class="section-title" th:text="${benMi} ? 'Katıldığım Etkinlikler' : 'Katıldığı Etkinlikler'">Etkinlikler</span>
                 <a th:href="@{/routes}" class="section-action-link">Tüm Rotalar →</a>
             </div>
             <div class="empty-tab-state" th:if="${etkinlikGruplari.isEmpty()}">
                 <div class="empty-icon">👥</div>
-                <h4 th:text="${mevcutKullanici == null} ? 'Etkinlikleri görmek için giriş yap' : 'Henüz etkinlik yok'">Henüz etkinlik yok</h4>
+                <h4 th:text="${mevcutKullanici == null} ? 'Etkinlikleri görmek için giriş yap' : (${benMi} ? 'Henüz etkinlik yok' : 'Gösterilecek etkinlik yok')">Henüz etkinlik yok</h4>
                 <a th:if="${mevcutKullanici == null}" th:href="@{/login(redirect=${'/users/' + profilKullanicisi.kullaniciAdi})}" class="btn-primary">Giriş Yap</a>
                 <a th:if="${benMi}" th:href="@{/routes}" class="btn-primary">Rotaları Keşfet</a>
             </div>
@@ -440,11 +449,22 @@
             gecmisGoster((kalinan || gecmisDugmeleri.find(b => b.dataset.sayi !== '0')).dataset.gecmis);
         }
 
-        async function gecmisGorunurlugunuDegistir(secim) {
+        // ---- Bölümleri kimler görebilir? ----
+        /** Düğme kapalıyken de kaç bölümün başkalarına açık olduğu görünsün */
+        function gorunurlukOzetiniYaz() {
+            const kutu = document.getElementById('gorunurlukKutusu');
+            if (!kutu) return;
+            const acik = [...kutu.querySelectorAll('select')].filter(s => s.dataset.secili !== 'PRIVATE').length;
+            document.getElementById('gorunurlukOzeti').textContent = acik ? acik + ' bölüm açık' : 'Yalnızca ben';
+            kutu.querySelector('summary').classList.toggle('active', acik > 0);
+        }
+        gorunurlukOzetiniYaz();
+        async function gorunurlukDegistir(secim) {
             secim.disabled = true;
             try {
-                const { mesaj } = await KeepUp.api('/api/users/me/activity-visibility', { method: 'PUT', body: { gorunurluk: secim.value } });
+                const { mesaj } = await KeepUp.api('/api/users/me/profile-visibility', { method: 'PUT', body: { bolum: secim.dataset.bolum, gorunurluk: secim.value } });
                 secim.dataset.secili = secim.value;
+                gorunurlukOzetiniYaz();
                 KeepUp.bildirim(mesaj);
             } catch (e) {
                 secim.value = secim.dataset.secili;

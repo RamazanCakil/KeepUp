@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +37,7 @@ public class AnasayfaController {
     private final AktiviteRepository aktiviteRepository;
     private final PremiumService premiumService;
     private final EngellemeService engellemeService;
+    private final ProfilGorunurlukService profilGorunurlukService;
     private final IlService ilService;
 
     /** Akış sayfasında bir seferde gösterilen gönderi */
@@ -154,8 +156,8 @@ public class AnasayfaController {
 
         model.addAttribute("profilKullanicisi", kullanici);
         model.addAttribute("benMi", benMi);
-        model.addAttribute("istatistikler", benMi && kullanici.isPremiumMu() ? premiumService.getIstatistikler(kullanici) : null);
-        model.addAttribute("rotalarim", benMi ? rotaService.getKullaniciRotalari(kullanici) : List.of());
+        model.addAttribute("istatistikler", premiumService.getProfilIstatistikleri(kullanici, ben));
+        model.addAttribute("rotalarim", rotaService.getProfilRotalari(kullanici, ben));
         model.addAttribute("engelledimMi", engelledimMi);
         model.addAttribute("postlarim", engelledimMi ? List.of() : postService.yanitlaraDonustur(postService.getKullaniciPostlari(kullanici.getId(), ben), ben));
         List<EtkinlikYaniti> etkinlikYanitlari = grupEtkinligiService.yanitlaraDonustur(etkinlikler, ben);
@@ -165,7 +167,11 @@ public class AnasayfaController {
         gruplar.put("İptal edilenler", etkinlikYanitlari.stream().filter(e -> e.getDurum() == EtkinlikDurumu.CANCELLED).toList());
         gruplar.values().removeIf(List::isEmpty);
         model.addAttribute("etkinlikGruplari", gruplar);
-        model.addAttribute("gecmisAcik", aktiviteService.gecmisiGorebilirMi(kullanici, ben));
+        // Sayfadaki 'ROUTES' gibi metinlerle karşılaştırılabilsin diye adlarıyla verilir
+        model.addAttribute("acikBolumler", profilGorunurlukService.acikBolumler(kullanici, ben).stream().map(Enum::name).toList());
+        Map<String, Gorunurluk> secimler = new HashMap<>();
+        if (benMi) profilGorunurlukService.secimler(kullanici).forEach((bolum, g) -> secimler.put(bolum.name(), g));
+        model.addAttribute("gorunurlukSecimleri", secimler);
         model.addAttribute("gorunurlukler", Gorunurluk.values());
         model.addAttribute("tamamlananlar", aktiviteler.stream().filter(a -> Boolean.TRUE.equals(a.getRotaTamamlandi())).toList());
         model.addAttribute("tamamlanmayanlar", aktiviteler.stream().filter(a -> !Boolean.TRUE.equals(a.getRotaTamamlandi())).toList());

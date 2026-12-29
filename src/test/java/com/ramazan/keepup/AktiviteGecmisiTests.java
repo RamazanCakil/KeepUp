@@ -60,9 +60,9 @@ class AktiviteGecmisiTests {
         gecmis(ben, ben).andExpect(jsonPath("$", hasSize(1)));
         istek(get("/users/" + ben.getKullaniciAdi()), yabanci).andExpect(status().isOk())
                 .andExpect(content().string(allOf(not(containsString("Gizli tur")), not(containsString("data-tab=\"activities\"")))));
-        profil(ben, yabanci).andExpect(jsonPath("$.veri.aktiviteGecmisiAcik").value(false))
-                .andExpect(jsonPath("$.veri.aktiviteGorunurlugu").value(nullValue()));
-        profil(ben, ben).andExpect(jsonPath("$.veri.aktiviteGorunurlugu").value("PRIVATE"));
+        profil(ben, yabanci).andExpect(jsonPath("$.veri.acikBolumler", not(hasItem("ACTIVITIES"))))
+                .andExpect(jsonPath("$.veri.gorunurlukler").value(nullValue()));
+        profil(ben, ben).andExpect(jsonPath("$.veri.gorunurlukler.ACTIVITIES").value("PRIVATE"));
     }
 
     @Test
@@ -84,7 +84,7 @@ class AktiviteGecmisiTests {
         gorunurluk(ben, "PRIVATE").andExpect(status().isOk());
         gecmis(ben, takipci).andExpect(jsonPath("$", hasSize(0)));
         gorunurluk(ben, "HERKES").andExpect(status().isBadRequest());
-        mvc.perform(put("/api/users/me/activity-visibility").contentType(MediaType.APPLICATION_JSON).content("{\"gorunurluk\":\"PUBLIC\"}"))
+        mvc.perform(put("/api/users/me/profile-visibility").contentType(MediaType.APPLICATION_JSON).content("{\"bolum\":\"ACTIVITIES\",\"gorunurluk\":\"PUBLIC\"}"))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -108,7 +108,7 @@ class AktiviteGecmisiTests {
                 .andExpect(jsonPath("$[0].postId").value(nullValue()));
         istek(get("/users/" + ben.getKullaniciAdi()), yabanci).andExpect(status().isOk())
                 .andExpect(content().string(allOf(containsString("Açık tur"), not(containsString("41.100000,29.000000")),
-                        not(containsString("/posts/" + gizli.getId() + "\"")), not(containsString("aktiviteSil(" + a.getId())), not(containsString("gecmisGorunurlugu\"")))));
+                        not(containsString("/posts/" + gizli.getId() + "\"")), not(containsString("aktiviteSil(" + a.getId())), not(containsString("data-bolum")))));
         gecmis(ben, ben).andExpect(jsonPath("$[0].rotaKoordinatlariJson").value(ROTA)).andExpect(jsonPath("$[0].postId").value(gizli.getId()));
     }
 
@@ -194,7 +194,7 @@ class AktiviteGecmisiTests {
     }
 
     private ResultActions gorunurluk(Kullanici k, String secim) throws Exception {
-        return istek(put("/api/users/me/activity-visibility").contentType(MediaType.APPLICATION_JSON).content("{\"gorunurluk\":\"" + secim + "\"}"), k);
+        return istek(put("/api/users/me/profile-visibility").contentType(MediaType.APPLICATION_JSON).content("{\"bolum\":\"ACTIVITIES\",\"gorunurluk\":\"" + secim + "\"}"), k);
     }
 
     private ResultActions istek(MockHttpServletRequestBuilder istek, Kullanici k) throws Exception {

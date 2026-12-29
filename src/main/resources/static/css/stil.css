@@ -3508,8 +3508,9 @@ img.gold-frame, .profile-avatar-wrap img.gold-frame { border: 2px solid #fff; bo
 .comment-form .comment-input { min-width: 0; } /* dar telefonda "Gönder" taşmasın */
 
 /* Aktivite geçmişi: kimler görebilir, tamamlanan / tamamlanmayan ayrımı */
-.history-visibility { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 14px; font-size: 14px; }
-.history-visibility small { flex-basis: 100%; color: var(--text-muted); font-size: 12px; }
+.visibility-box { margin-bottom: 14px; }
+.visibility-box select { padding: 8px 4px; }
+.visibility-box small { grid-column: 1 / -1; color: var(--text-muted); font-size: 12px; }
 .history-filter { display: flex; gap: 8px; margin-bottom: 14px; }
 .history-filter button { flex: 1; min-height: 42px; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: var(--radius-full); background: #fff; color: var(--text-muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .history-filter button[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-light); color: var(--primary-dark); }

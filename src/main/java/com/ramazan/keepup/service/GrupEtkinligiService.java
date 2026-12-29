@@ -58,6 +58,7 @@ public class GrupEtkinligiService {
     private final ChatMesajiRepository chatMesajiRepository;
     private final KullaniciRepository kullaniciRepository;
     private final EngellemeService engellemeService;
+    private final ProfilGorunurlukService profilGorunurlukService;
     private final CanliKonumService canliKonumService;
     private final SimpMessagingTemplate mesajSablonu;
     private final BildirimService bildirimService;
@@ -106,12 +107,15 @@ public class GrupEtkinligiService {
      * Birinin profilindeki etkinlikler; bakan kişiyle arasında engel olanların düzenledikleri çıkarılır.
      * Kimin nereye katılacağını yalnızca üyeler görür: giriş yapmayana liste boş döner.
      * Kişi sayısı tamamlanmamış gruba katıldığı, profilinden de anlaşılmaz.
+     * Planlanan ve tamamlanan etkinliklerini kimlerin göreceğini profil sahibi ayrı ayrı seçer.
      */
     public List<GrupEtkinligi> getKullaniciEtkinlikleri(Kullanici kullanici, Kullanici bakan) {
         if (bakan == null) return List.of();
         Set<Long> gizliler = engellemeService.gizliIdler(bakan);
-        boolean kendisi = kullanici != null && Objects.equals(kullanici.getId(), bakan.getId());
-        return getKullaniciEtkinlikleri(kullanici).stream().filter(e -> gorunurMu(e, bakan, gizliler))
+        boolean kendisi = ProfilGorunurlukService.kendisiMi(kullanici, bakan);
+        Set<ProfilBolumu> acik = profilGorunurlukService.acikBolumler(kullanici, bakan);
+        return getKullaniciEtkinlikleri(kullanici).stream().filter(e -> acik.contains(ProfilBolumu.etkinlikIcin(e.getDurum())))
+                .filter(e -> gorunurMu(e, bakan, gizliler))
                 .filter(e -> kendisi || !e.kisiBekleniyorMu() || e.organizatorMu(kullanici)).toList();
     }
 

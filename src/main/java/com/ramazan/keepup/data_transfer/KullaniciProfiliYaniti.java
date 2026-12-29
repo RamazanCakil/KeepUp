@@ -1,6 +1,7 @@
 package com.ramazan.keepup.data_transfer;
 
 import com.ramazan.keepup.model.Gorunurluk;
+import com.ramazan.keepup.model.ProfilBolumu;
 import com.ramazan.keepup.model.ProfilTemasi;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -8,6 +9,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.Set;
 
 @Data
 @NoArgsConstructor
@@ -30,8 +33,8 @@ public class KullaniciProfiliYaniti {
     private Boolean takipEdiliyorMu;
     private boolean engelledimMi; // doğruysa gönderi ve etkinlik listeleri boş gelir
 
-    private boolean aktiviteGecmisiAcik; // bakan kişi aktivite geçmişini görebilir mi
-    private Gorunurluk aktiviteGorunurlugu; // yalnızca kendi profilimde dolu
+    private Set<ProfilBolumu> acikBolumler; // bakan kişinin görebildiği bölümler
+    private Map<ProfilBolumu, Gorunurluk> gorunurlukler; // seçimlerim; yalnızca kendi profilimde dolu
 
     // Sporcu İstatistikleri
     private Long toplamAktivite;
@@ -39,5 +42,5 @@ public class KullaniciProfiliYaniti {
     private Long toplamSureDakika;
     private Long toplamKalori;
     private Long toplamAdim;
-    private Long kayitliRotaSayisi;
+    private Long kayitliRotaSayisi; // rotalar bakan kişiye kapalıysa null
 }

@@ -1,10 +1,12 @@
 package com.ramazan.keepup.service;
 
+import com.ramazan.keepup.data_transfer.ProfilRotasiYaniti;
 import com.ramazan.keepup.data_transfer.RotaOlusturmaIstegi;
 import com.ramazan.keepup.exception.HataliIstekException;
 import com.ramazan.keepup.exception.ErisimEngellendiException;
 import com.ramazan.keepup.exception.KaynakBulunamadiException;
 import com.ramazan.keepup.model.AktiviteTuru;
+import com.ramazan.keepup.model.ProfilBolumu;
 import com.ramazan.keepup.model.Rota;
 import com.ramazan.keepup.model.Kullanici;
 import com.ramazan.keepup.repository.RotaRepository;
@@ -18,17 +20,28 @@ import java.util.Objects;
 
 /**
  * Kullanıcının kendi oluşturup kaydettiği rotalar.
- * Kayıtlı rotalar yalnızca sahibine görünür; paylaşılınca GrupEtkinligi olarak herkese açılır.
+ * Kayıtlı rotaları sahibi, bir de profilinden açtığı kişiler görür; paylaşılınca GrupEtkinligi olarak herkese açılır.
  */
 @Service
 @RequiredArgsConstructor
 public class RotaService {
 
     private final RotaRepository rotaRepository;
+    private final ProfilGorunurlukService profilGorunurlukService;
+    private final KonumGizliligi konumGizliligi;
 
     public List<Rota> getKullaniciRotalari(Kullanici kullanici) {
         if (kullanici == null) return List.of();
         return rotaRepository.findByKullaniciIdAndSilinmeZamaniIsNullOrderByOlusturulmaZamaniDesc(kullanici.getId());
+    }
+
+    /** Bir profildeki kayıtlı rotalar; bakan kişi göremiyorsa boştur. Başkasına rotanın iki ucu gitmez, orası çoğu zaman evdir. */
+    public List<ProfilRotasiYaniti> getProfilRotalari(Kullanici sahip, Kullanici bakan) {
+        if (!profilGorunurlukService.gorebilirMi(ProfilBolumu.ROUTES, sahip, bakan)) return List.of();
+        boolean kendisi = ProfilGorunurlukService.kendisiMi(sahip, bakan);
+        return getKullaniciRotalari(sahip).stream()
+                .map(r -> ProfilRotasiYaniti.of(r, kendisi ? r.getRotaKoordinatlariJson() : konumGizliligi.kirp(r.getRotaKoordinatlariJson()), !kendisi))
+                .toList();
     }
 
     public Rota getRotaById(Long id) {

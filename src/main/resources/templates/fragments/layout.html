@@ -177,6 +177,13 @@
     <a th:href="@{${sayfa}}" class="btn-primary">Filtreleri Temizle</a>
 </div>
 
+<!-- Kendi profilimde: bir bölümü kimler görebilir? Seçince hemen kaydedilir (profil.html, gorunurlukDegistir) -->
+<label th:fragment="bolumGorunurlugu(bolum, ad)"><th:block th:text="${ad}">Rotalarım</th:block>
+    <select th:attr="data-bolum=${bolum}, data-secili=${gorunurlukSecimleri.get(bolum).name()}" onchange="gorunurlukDegistir(this)">
+        <option th:each="g : ${gorunurlukler}" th:value="${g.name()}" th:selected="${g == gorunurlukSecimleri.get(bolum)}" th:text="${g.gorunenAd}">Yalnızca Ben</option>
+    </select>
+</label>
+
 <!-- PREMIUM ROZETİ: kullanıcı Premium değilse (ya da yoksa) hiçbir şey basmaz -->
 <span th:fragment="premiumRozet(kullanici)" th:if="${kullanici?.premiumMu}" class="premium-badge" title="Premium üye" role="img" aria-label="Premium üye">👑</span>
 
