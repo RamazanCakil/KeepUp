@@ -400,8 +400,9 @@
         });
 
         async function rotaSil(id) {
-            if (!confirm('Bu rota silinsin mi?')) return;
             try {
+                const { aciklama } = await KeepUp.api(`/api/routes/${id}/deletion`);
+                if (!confirm('Bu rota silinsin mi?\n\n' + aciklama)) return;
                 await KeepUp.api(`/api/routes/${id}`, { method: 'DELETE' });
                 document.querySelector(`[data-route-id="${id}"]`).remove();
                 KeepUp.bildirim('Rota silindi.');

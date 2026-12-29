@@ -95,14 +95,22 @@
                     </div>
 
                     <!-- Fotoğraf (yoksa rota haritası) -->
-                    <a th:href="@{'/posts/' + ${post.id}}" class="post-media-link">
-                        <div class="post-media" th:if="${post.gorselUrl != null && !post.gorselUrl.isEmpty()}">
-                            <img th:src="${post.gorselUrl}" th:alt="${post.baslik}" loading="lazy">
-                            <div class="media-hint-pill" th:if="${#lists.size(post.galeriGorselleri) > 1}">
-                                <span th:text="${'📷 ' + #lists.size(post.galeriGorselleri) + ' fotoğraf'}">3 fotoğraf</span>
-                            </div>
+                    <div class="post-media" th:if="${post.gorselUrl != null && !post.gorselUrl.isEmpty()}" data-foto-galeri
+                         th:with="fotolar=${#lists.isEmpty(post.galeriGorselleri) ? {post.gorselUrl} : post.galeriGorselleri}, coklu=${#lists.size(fotolar) > 1}">
+                        <div class="photo-track" data-foto-serit th:classappend="${coklu} ? 'multi'">
+                            <button type="button" class="photo-open" th:each="foto, i : ${fotolar}" data-foto
+                                    th:attr="aria-label=${'Fotoğrafı büyüt: ' + post.baslik + ' ' + i.count + '/' + i.size}">
+                                <img th:src="${foto}" alt="" loading="lazy">
+                            </button>
                         </div>
-                        <div class="post-media post-media-map" th:if="${post.gorselUrl == null || post.gorselUrl.isEmpty()}"
+                        <th:block th:if="${coklu}">
+                            <button type="button" class="photo-arrow prev" data-foto-yon="-1" aria-label="Önceki fotoğraf" hidden>‹</button>
+                            <button type="button" class="photo-arrow next" data-foto-yon="1" aria-label="Sonraki fotoğraf">›</button>
+                            <div class="media-hint-pill" data-foto-sayac th:text="${'1 / ' + #lists.size(fotolar)}">1 / 3</div>
+                        </th:block>
+                    </div>
+                    <a th:href="@{'/posts/' + ${post.id}}" class="post-media-link" th:if="${post.gorselUrl == null || post.gorselUrl.isEmpty()}">
+                        <div class="post-media post-media-map"
                              data-route-map="static" th:attr="data-coords=${post.rotaKoordinatlariJson}, data-uclari-gizli=${post.uclariGizli}"></div>
                     </a>
 

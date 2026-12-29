@@ -284,6 +284,86 @@
         }
     };
 
+    // ---------------- Fotoğraflar: akışta yana kaydırma ve tam ekran görüntüleyici ----------------
+
+    /** Yana kayan şeridin sayacını ve oklarını, görünen fotoğrafa göre günceller. Görünen sırayı döndüren işlevi verir. */
+    function seridiBagla(kutu, serit) {
+        const adet = serit.children.length, sayac = kutu.querySelector('[data-foto-sayac]');
+        const sira = () => Math.min(adet - 1, Math.max(0, Math.round(serit.scrollLeft / (serit.clientWidth || 1))));
+        const guncelle = () => {
+            const n = sira();
+            if (sayac) sayac.textContent = `${n + 1} / ${adet}`;
+            kutu.querySelectorAll('[data-foto-yon]').forEach(ok => { ok.hidden = ok.dataset.fotoYon === '-1' ? n === 0 : n === adet - 1; });
+        };
+        serit.addEventListener('scroll', guncelle, { passive: true });
+        kutu.querySelectorAll('[data-foto-yon]').forEach(ok => ok.addEventListener('click', () =>
+            serit.scrollTo({ left: (sira() + Number(ok.dataset.fotoYon)) * serit.clientWidth, behavior: 'smooth' })));
+        guncelle();
+        return sira;
+    }
+
+    /** Fotoğrafları tam ekran açar; yana kaydırınca diğerleri gelir. Telefonun geri tuşu yalnızca bu ekranı kapatır. */
+    function fotografGoster(adresler, ilk, kapaninca) {
+        const ekran = document.createElement('div');
+        ekran.className = 'photo-viewer';
+        ekran.setAttribute('role', 'dialog');
+        ekran.setAttribute('aria-modal', 'true');
+        ekran.setAttribute('aria-label', 'Fotoğraflar');
+        ekran.innerHTML = `<div class="photo-track">${adresler.map((a, i) => `<div class="photo-slide"><img src="${KeepUp.htmlKacis(a)}" alt="Fotoğraf ${i + 1}"></div>`).join('')}</div>
+            ${adresler.length > 1 ? `<div class="photo-viewer-count" data-foto-sayac></div>
+            <button type="button" class="photo-arrow prev" data-foto-yon="-1" aria-label="Önceki fotoğraf">‹</button>
+            <button type="button" class="photo-arrow next" data-foto-yon="1" aria-label="Sonraki fotoğraf">›</button>` : ''}
+            <button type="button" class="photo-viewer-close" aria-label="Kapat">&times;</button>`;
+        document.body.appendChild(ekran);
+        const serit = ekran.querySelector('.photo-track');
+        serit.scrollLeft = ilk * serit.clientWidth;
+        const sira = seridiBagla(ekran, serit);
+        const oncekiTasma = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        history.pushState({ fotograf: true }, '');
+
+        const kapat = () => history.back(); // asıl kapanış popstate'te
+        const kapandi = () => {
+            const son = sira();
+            window.removeEventListener('popstate', kapandi);
+            document.removeEventListener('keydown', tus);
+            document.body.style.overflow = oncekiTasma;
+            ekran.remove();
+            kapaninca(son);
+        };
+        const tus = e => {
+            if (e.key === 'Escape') kapat();
+            else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                e.preventDefault();
+                const n = sira() + (e.key === 'ArrowRight' ? 1 : -1);
+                serit.scrollTo({ left: n * serit.clientWidth, behavior: 'smooth' });
+            } else if (e.key === 'Tab') {
+                const dugmeler = [...ekran.querySelectorAll('button')].filter(d => d.offsetParent);
+                e.preventDefault();
+                dugmeler[(dugmeler.indexOf(document.activeElement) + (e.shiftKey ? -1 : 1) + dugmeler.length) % dugmeler.length].focus();
+            }
+        };
+        window.addEventListener('popstate', kapandi);
+        document.addEventListener('keydown', tus);
+        const kapatDugmesi = ekran.querySelector('.photo-viewer-close');
+        kapatDugmesi.addEventListener('click', kapat, { once: true });
+        ekran.addEventListener('click', e => { if (e.target.closest('.photo-slide') && e.target.tagName !== 'IMG') kapat(); });
+        kapatDugmesi.focus();
+    }
+
+    function fotograflariBaslat() {
+        document.querySelectorAll('[data-foto-galeri]').forEach(galeri => {
+            const serit = galeri.querySelector('[data-foto-serit]');
+            if (serit) seridiBagla(galeri, serit);
+            const fotolar = [...galeri.querySelectorAll('[data-foto]')];
+            fotolar.forEach((dugme, i) => dugme.addEventListener('click', () =>
+                fotografGoster(fotolar.map(f => f.querySelector('img').getAttribute('src')), i, son => {
+                    if (serit) serit.scrollLeft = son * serit.clientWidth;
+                    fotolar[son].focus({ preventScroll: true });
+                })));
+        });
+    }
+
     // ---------------- Akış ve Rotalar filtreleri (fragments/layout.html > listeFiltresi) ----------------
 
     function filtreleriBaslat() {
@@ -427,6 +507,7 @@
         KeepUp.rotaHaritalariniBaslat();
         bildirimleriIzle();
         filtreleriBaslat();
+        fotograflariBaslat();
 
         // Giriş gerektiren link/butonlar: data-require-login
         document.querySelectorAll('[data-require-login]').forEach(oge => {

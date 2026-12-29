@@ -13,6 +13,7 @@ import com.ramazan.keepup.repository.ChatMesajiRepository;
 import com.ramazan.keepup.repository.GrupEtkinligiRepository;
 import com.ramazan.keepup.repository.KonumPaylasimiRepository;
 import com.ramazan.keepup.repository.KullaniciRepository;
+import com.ramazan.keepup.repository.RotaRepository;
 import com.ramazan.keepup.repository.TakipRepository;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
@@ -64,6 +65,7 @@ public class GrupEtkinligiService {
     private final KonumPaylasimiRepository konumPaylasimiRepository;
     private final TakipRepository takipRepository;
     private final IlService ilService;
+    private final RotaRepository rotaRepository;
 
     /** Yaklaşan/aktif etkinlikler önce, tamamlananlar en sonda. İptal edilenler listelenmez, katılanlar sohbetinde ve profilinde görür. */
     public List<GrupEtkinligi> getTumEtkinlikler(ListeFiltresi filtre, Kullanici bakan) {
@@ -77,6 +79,7 @@ public class GrupEtkinligiService {
         }
         return grupEtkinligiRepository.findAllByOrderByEtkinlikTarihiAscEtkinlikSaatiAsc().stream()
                 .filter(e -> e.getDurum() != EtkinlikDurumu.CANCELLED)
+                .filter(e -> e.getRota().getSilinmeZamani() == null || !rotaSahibininMi(e)) // sahibi rotayı sildi; organizatörlüğü devredilen kalır
                 .filter(e -> filtre.tur() == null || e.getAktiviteTuru() == filtre.tur())
                 .filter(e -> filtre.kisi() == null || filtre.kisi().equals(e.getKisiSarti() == null ? ListeFiltresi.KISI_YOK : e.getKisiSarti().toString()))
                 .filter(e -> !filtre.arkadaslar() || e.getOrganizator() != null && arkadaslar.contains(e.getOrganizator().getId()))
@@ -313,10 +316,68 @@ public class GrupEtkinligiService {
 
     private void sohbetiyleSil(Long etkinlikId) {
         List<Long> id = List.of(etkinlikId);
+        Long rotaId = getEtkinlikById(etkinlikId).getRota().getId();
         chatMesajiRepository.etkinliklerleSil(id);
         aktiviteRepository.etkinlikBaginiKopar(id);
         grupEtkinligiRepository.deleteAllById(id);
         canliKonumService.etkinligiKaldir(etkinlikId);
+        silinmisRotayiKaldir(rotaId);
+    }
+
+    /**
+     * Sahibi rotasını siler; paylaşılmış olması engel değildir. Başlamamış etkinlikleri iptal olur (kimse katılmadıysa silinir),
+     * süren ve bitenler katılanlar için durur. Organizatörlüğü başkasına geçmiş etkinliklere dokunulmaz.
+     */
+    @Transactional
+    public void rotaSil(Long rotaId, Kullanici kullanici) {
+        rotaService.getSahipOlunanRota(rotaId, kullanici);
+        for (GrupEtkinligi okunan : grupEtkinligiRepository.findByRotaId(rotaId)) {
+            GrupEtkinligi e = durumuGuncelle(kilitle(okunan.getId()));
+            if (!rotaSahibininMi(e) || e.getDurum() != EtkinlikDurumu.PLANNED) continue;
+            if (baskasiVarMi(e, kullanici)) etkinligiIptalEt(e.getId(), kullanici);
+            else sohbetiyleSil(e.getId());
+        }
+        Rota rota = rotaService.getRotaById(rotaId);
+        rota.setSilinmeZamani(LocalDateTime.now());
+        rotaRepository.save(rota);
+        silinmisRotayiKaldir(rotaId);
+    }
+
+    /** Rota silinmeden önce sahibine gösterilen açıklama */
+    public String rotaSilmeOzeti(Long rotaId, Kullanici kullanici) {
+        rotaService.getSahipOlunanRota(rotaId, kullanici);
+        int iptal = 0, silinecek = 0, suren = 0, biten = 0, devredilen = 0;
+        for (GrupEtkinligi e : grupEtkinligiRepository.findByRotaId(rotaId)) {
+            EtkinlikDurumu d = olmasiGerekenDurum(e);
+            if (d == EtkinlikDurumu.CANCELLED) continue;
+            if (d == EtkinlikDurumu.COMPLETED) biten++;
+            else if (!rotaSahibininMi(e)) devredilen++;
+            else if (d == EtkinlikDurumu.ACTIVE) suren++;
+            else if (baskasiVarMi(e, kullanici)) iptal++;
+            else silinecek++;
+        }
+        List<String> satirlar = new ArrayList<>(List.of("Rota kalıcı olarak silinir, geri alınamaz."));
+        if (iptal > 0) satirlar.add("Bu rotayla paylaştığın, henüz başlamamış " + iptal + " etkinlik iptal edilir ve katılanlara haber verilir.");
+        if (silinecek > 0) satirlar.add("Senden başka kimsenin katılmadığı " + silinecek + " etkinlik de silinir.");
+        if (suren > 0) satirlar.add("Şu an süren etkinlik yarıda kesilmez, katılanlar tamamlayabilir.");
+        if (devredilen > 0) satirlar.add("Organizatörlüğü başkasına geçen etkinlik devam eder.");
+        if (biten > 0) satirlar.add("Biten etkinliğin sohbeti, aktivite geçmişi ve gönderileri silinmez.");
+        return String.join("\n\n", satirlar);
+    }
+
+    /** Sahibinin sildiği rotayı, onu kullanan etkinlik kalmadıysa veritabanından da kaldırır. */
+    private void silinmisRotayiKaldir(Long rotaId) {
+        if (rotaService.getRotaById(rotaId).getSilinmeZamani() == null || !grupEtkinligiRepository.findByRotaId(rotaId).isEmpty()) return;
+        aktiviteRepository.silinenRotaninBaginiKopar(rotaId);
+        rotaRepository.deleteById(rotaId);
+    }
+
+    private static boolean rotaSahibininMi(GrupEtkinligi e) {
+        return e.organizatorMu(e.getRota().getKullanici());
+    }
+
+    private static boolean baskasiVarMi(GrupEtkinligi e, Kullanici kullanici) {
+        return e.getKatilimcilar().stream().anyMatch(k -> !kullanici.getId().equals(k.getKullaniciId()));
     }
 
     /** Yönetici, şikayet edilen etkinliği sohbetiyle birlikte siler. */

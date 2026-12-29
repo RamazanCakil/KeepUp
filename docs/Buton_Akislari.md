@@ -663,13 +663,15 @@ Sayfa her 4 saniyede `GET /api/events/{id}/safety` çağırır: `GuvenlikRestCon
 **Rotalarım sekmesi**
 - "+ Yeni Rota Çiz / Haritadan Rota Çiz": `GET /routes/create` → **S8**
 - "🚀 Paylaş": `GET /routes/{id}/share` → **S9**
-- **"🗑️ Rotayı sil"**: `DELETE /api/routes/{id}`
+- **"🗑️ Rotayı sil"**: önce `GET /api/routes/{id}/deletion` (onay metni), onaylanınca `DELETE /api/routes/{id}`
   - **JS:** `rotaSil(id)`
-  - **Controller:** `RotaRestController.rotaSil(id)`
-  - **Service:** `RotaService.rotaSil(id, kullanici)`
-    - `getSahipOlunanRota()` → **Repository:** `RotaRepository.findById` → `routes` (senin mi)
-    - **Repository:** `GrupEtkinligiRepository.findByRotaId` → `group_events` (paylaşılmışsa silinemez)
-    - **Repository:** `RotaRepository.delete(rota)` → `routes` (DELETE)
+  - **Controller:** `RotaRestController.rotaSilmeOzeti(id)`, sonra `RotaRestController.rotaSil(id)`
+  - **Service:** `GrupEtkinligiService.rotaSilmeOzeti(id, kullanici)` ve `GrupEtkinligiService.rotaSil(id, kullanici)`
+    - `RotaService.getSahipOlunanRota()` → **Repository:** `RotaRepository.findById` → `routes` (senin mi)
+    - **Repository:** `GrupEtkinligiRepository.findByRotaId` → `group_events` (bu rotayla paylaşılan etkinlikler)
+    - Başlamamış etkinlik: başka katılan varsa `etkinligiIptalEt()` (katılanlara haber gider), yoksa `sohbetiyleSil()`
+    - **Repository:** `RotaRepository.save(rota)` → `routes` (`deleted_at` dolar, rota listelerden kalkar)
+    - Rotayı kullanan etkinlik kalmadıysa `silinmisRotayiKaldir()` → `RotaRepository.deleteById` → `routes` (DELETE). Kaldıysa kayıt, katılanların etkinliği bozulmasın diye durur; son etkinlik silinince kalkar.
 
 **Etkinlikler sekmesi**
 - "Görüntüle →": `GET /events/{id}` → **S10**

@@ -1,13 +1,12 @@
 import { Feather } from '@expo/vector-icons';
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { tamAdres } from '@/api/adres';
 import type { Post } from '@/api/tipler';
 import { gunAy, km } from '@/ortak/bicim';
 import { gorunurlukEtiketi } from '@/ortak/gorunurluk';
 import { turMetni } from '@/ortak/tur';
 import { renk } from '@/tema';
+import { FotoSeridi } from './Fotograflar';
 import { GonderiEylemleri } from './GonderiEylemleri';
 import { IcerikMenusu } from './IcerikMenusu';
 import { SabitHarita } from './SabitHarita';
@@ -36,14 +35,11 @@ export function GonderiKarti({ post, degisti }: { post: Post; degisti: (p: Post)
         <IcerikMenusu tur="GONDERI" hedefId={post.id} kullaniciId={post.kullaniciId} ad={post.kullaniciAdSoyad} />
       </View>
 
-      <Pressable onPress={() => ac()} accessibilityRole="link" accessibilityLabel={`${post.baslik}, gönderiyi aç`}>
-        {post.gorselUrl ? (
-          <View>
-            <Image source={{ uri: tamAdres(post.gorselUrl) }} style={{ width: '100%', aspectRatio: 4 / 3, backgroundColor: renk.cizgi }} contentFit="cover" transition={150} />
-            {post.galeriGorselleri.length > 1 && <View style={s.fotoSayisi}><Yazi kalinlik="orta" boyut={12} renkli="#fff">📷 {post.galeriGorselleri.length} fotoğraf</Yazi></View>}
-          </View>
-        ) : <SabitHarita koordinatlar={post.rotaKoordinatlariJson} uclariGizli={post.uclariGizli} boy={260} />}
-      </Pressable>
+      {post.gorselUrl ? <FotoSeridi fotograflar={post.galeriGorselleri.length ? post.galeriGorselleri : [post.gorselUrl]} baslik={post.baslik} /> : (
+        <Pressable onPress={() => ac()} accessibilityRole="link" accessibilityLabel={`${post.baslik}, gönderiyi aç`}>
+          <SabitHarita koordinatlar={post.rotaKoordinatlariJson} uclariGizli={post.uclariGizli} boy={260} />
+        </Pressable>
+      )}
 
       {post.mesafeKm != null && (
         <View style={s.istatistik}>
@@ -74,7 +70,6 @@ export function GonderiKarti({ post, degisti }: { post: Post; degisti: (p: Post)
 const s = StyleSheet.create({
   ust: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 14 },
   yazar: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  fotoSayisi: { position: 'absolute', right: 12, bottom: 12, backgroundColor: 'rgba(15,23,42,0.75)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
   istatistik: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 12, borderBottomWidth: 1, borderColor: renk.cizgi },
   detay: { flexDirection: 'row', alignItems: 'center', padding: 14, borderTopWidth: 1, borderColor: renk.cizgi, backgroundColor: '#f0fdf4' },
 });

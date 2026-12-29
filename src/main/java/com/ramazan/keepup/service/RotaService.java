@@ -7,7 +7,6 @@ import com.ramazan.keepup.exception.KaynakBulunamadiException;
 import com.ramazan.keepup.model.AktiviteTuru;
 import com.ramazan.keepup.model.Rota;
 import com.ramazan.keepup.model.Kullanici;
-import com.ramazan.keepup.repository.GrupEtkinligiRepository;
 import com.ramazan.keepup.repository.RotaRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -26,11 +25,10 @@ import java.util.Objects;
 public class RotaService {
 
     private final RotaRepository rotaRepository;
-    private final GrupEtkinligiRepository grupEtkinligiRepository;
 
     public List<Rota> getKullaniciRotalari(Kullanici kullanici) {
         if (kullanici == null) return List.of();
-        return rotaRepository.findByKullaniciIdOrderByOlusturulmaZamaniDesc(kullanici.getId());
+        return rotaRepository.findByKullaniciIdAndSilinmeZamaniIsNullOrderByOlusturulmaZamaniDesc(kullanici.getId());
     }
 
     public Rota getRotaById(Long id) {
@@ -44,6 +42,7 @@ public class RotaService {
         if (kullanici == null || rota.getKullanici() == null || !Objects.equals(rota.getKullanici().getId(), kullanici.getId())) {
             throw new ErisimEngellendiException("Bu rota size ait değil.");
         }
+        if (rota.getSilinmeZamani() != null) throw new KaynakBulunamadiException("Bu rotayı sildin.");
         return rota;
     }
 
@@ -79,15 +78,6 @@ public class RotaService {
                 .build();
 
         return rotaRepository.save(rota);
-    }
-
-    @Transactional
-    public void rotaSil(Long id, Kullanici kullanici) {
-        Rota rota = getSahipOlunanRota(id, kullanici);
-        if (!grupEtkinligiRepository.findByRotaId(rota.getId()).isEmpty()) {
-            throw new HataliIstekException("Bu rota paylaşılmış bir etkinlikte kullanıldığı için silinemez.");
-        }
-        rotaRepository.delete(rota);
     }
 
     /** Aktivite türüne göre ortalama hızla tahmini süre (dakika). */

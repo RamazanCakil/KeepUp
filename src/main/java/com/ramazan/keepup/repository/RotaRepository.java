@@ -11,7 +11,7 @@ import java.util.List;
 
 @Repository
 public interface RotaRepository extends JpaRepository<Rota, Long> {
-    List<Rota> findByKullaniciIdOrderByOlusturulmaZamaniDesc(Long kullaniciId);
+    List<Rota> findByKullaniciIdAndSilinmeZamaniIsNullOrderByOlusturulmaZamaniDesc(Long kullaniciId);
 
     // Hesap silme (HesapSilmeService)
     @Modifying(flushAutomatically = true, clearAutomatically = true)

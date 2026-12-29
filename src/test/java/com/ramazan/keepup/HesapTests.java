@@ -213,7 +213,7 @@ class HesapTests {
         assertFalse(etkinlikler.existsById(benimki.getId()));
         assertFalse(postlar.existsById(benimGonderim.getId()));
         assertFalse(aktiviteler.existsById(benimAktivitem.getId()));
-        assertTrue(rotalar.findByKullaniciIdOrderByOlusturulmaZamaniDesc(ben.getId()).isEmpty());
+        assertTrue(rotalar.findByKullaniciIdAndSilinmeZamaniIsNullOrderByOlusturulmaZamaniDesc(ben.getId()).isEmpty());
         assertFalse(Files.exists(benimFoto));
 
         // dostun verileri durur, içlerinde benden iz kalmaz

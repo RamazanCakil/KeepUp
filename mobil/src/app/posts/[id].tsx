@@ -10,6 +10,7 @@ import { api, hataMetni } from '@/api/istemci';
 import type { ApiYaniti, Gorunurluk, Post, Yorum } from '@/api/tipler';
 import { useBildirim } from '@/bilesenler/Bildirim';
 import { Ekran } from '@/bilesenler/Ekran';
+import { FotoGoruntuleyici } from '@/bilesenler/Fotograflar';
 import { GonderiEylemleri } from '@/bilesenler/GonderiEylemleri';
 import { IcerikMenusu } from '@/bilesenler/IcerikMenusu';
 import { RotaHaritasi } from '@/bilesenler/RotaHaritasi';
@@ -29,6 +30,7 @@ export default function GonderiDetay() {
   const bildir = useBildirim();
   const girdi = useRef<TextInputInstance>(null);
   const [metin, setMetin] = useState('');
+  const [acikFoto, setAcikFoto] = useState<number | null>(null);
   const [gonderiliyor, setGonderiliyor] = useState(false);
   const gonderi = useVeri(() => api<Post>(`/api/posts/${id}`), `${id}-${ben?.id}`);
   const yorumlar = useVeri(async () => (await api<ApiYaniti<Yorum[]>>(`/api/comments/post/${id}`)).veri, id);
@@ -93,12 +95,13 @@ export default function GonderiDetay() {
           {benimMi && <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}><Secenekler etiket="Kimler görebilir?" secenekler={GORUNURLUKLER} secili={post.gorunurluk} degis={gorunurlukDegistir} /></View>}
           <View style={{ gap: 12, paddingHorizontal: 14 }}>
             {post.galeriGorselleri.map((g, i) => (
-              <View key={g}>
-                <Image source={{ uri: tamAdres(g) }} style={s.foto} contentFit="cover" accessibilityLabel={`Fotoğraf ${i + 1}`} transition={150} />
+              <Pressable key={g} onPress={() => setAcikFoto(i)} accessibilityRole="imagebutton" accessibilityLabel={`Fotoğraf ${i + 1}, büyüt`}>
+                <Image source={{ uri: tamAdres(g) }} style={s.foto} contentFit="cover" transition={150} />
                 {post.galeriGorselleri.length > 1 && <View style={s.fotoNo}><Yazi kalinlik="orta" boyut={12} renkli="#fff">{i + 1} / {post.galeriGorselleri.length}</Yazi></View>}
-              </View>
+              </Pressable>
             ))}
           </View>
+          {acikFoto != null && <FotoGoruntuleyici fotograflar={post.galeriGorselleri} ilk={acikFoto} kapat={() => setAcikFoto(null)} />}
           <View style={{ paddingVertical: 8 }}>
             <GonderiEylemleri post={{ ...post, yorumSayisi }} begeniDegisti={(b) => gonderi.setVeri((p) => ({ ...p, ...b }))} yorumaGit={() => girdi.current?.focus()} />
           </View>

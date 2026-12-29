@@ -72,8 +72,13 @@ export function ProfilSayfasi({ kullaniciId, sekme, sekmeDegis }: { kullaniciId:
     finally { setTakipBekliyor(false); }
   };
   const rotaSil = async (r: Rota) => {
-    if (!(await onayla('Bu rota silinsin mi?', r.baslik, 'Sil', true))) return;
-    try { await api(`/api/routes/${r.id}`, { method: 'DELETE' }); bildir('Rota silindi.'); await sayfa.oku(); }
+    try {
+      const { aciklama } = await api<{ aciklama: string }>(`/api/routes/${r.id}/deletion`);
+      if (!(await onayla('Bu rota silinsin mi?', `${r.baslik}\n\n${aciklama}`, 'Sil', true))) return;
+      await api(`/api/routes/${r.id}`, { method: 'DELETE' });
+      bildir('Rota silindi.');
+      await sayfa.oku();
+    }
     catch (e) { bildir(hataMetni(e), 'hata'); }
   };
 

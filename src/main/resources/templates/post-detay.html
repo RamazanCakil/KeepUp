@@ -44,9 +44,11 @@
 
             <!-- FOTOĞRAFLAR -->
             <div class="story-gallery-section" th:if="${!#lists.isEmpty(post.galeriGorselleri)}">
-                <div class="gallery-scroll-stream">
+                <div class="gallery-scroll-stream" data-foto-galeri>
                     <div class="gallery-photo-item" th:each="gorselUrl, iter : ${post.galeriGorselleri}">
-                        <img th:src="${gorselUrl}" th:alt="${'Fotoğraf ' + iter.count}" loading="lazy">
+                        <button type="button" class="photo-open" data-foto th:attr="aria-label=${'Fotoğraf ' + iter.count + ', büyüt'}">
+                            <img th:src="${gorselUrl}" alt="" loading="lazy">
+                        </button>
                         <div class="photo-badge" th:if="${#lists.size(post.galeriGorselleri) > 1}" th:text="${iter.count + ' / ' + #lists.size(post.galeriGorselleri)}">1/3</div>
                     </div>
                 </div>

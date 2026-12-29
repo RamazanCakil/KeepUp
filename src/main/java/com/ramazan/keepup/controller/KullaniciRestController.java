@@ -51,7 +51,7 @@ public class KullaniciRestController {
         Long toplamKalori = aktiviteRepository.sumKaloriByKullaniciId(kullanici.getId());
         Long toplamAdim = aktiviteRepository.sumAdimSayisiByKullaniciId(kullanici.getId());
         long aktiviteSayisi = aktiviteRepository.countByKullaniciId(kullanici.getId());
-        long rotaSayisi = rotaRepository.findByKullaniciIdOrderByOlusturulmaZamaniDesc(kullanici.getId()).size();
+        long rotaSayisi = rotaRepository.findByKullaniciIdAndSilinmeZamaniIsNullOrderByOlusturulmaZamaniDesc(kullanici.getId()).size();
 
         KullaniciProfiliYaniti yanit = KullaniciProfiliYaniti.builder()
                 .id(kullanici.getId())

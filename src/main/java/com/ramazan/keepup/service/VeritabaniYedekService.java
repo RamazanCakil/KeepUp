@@ -116,7 +116,7 @@ public class VeritabaniYedekService {
             sb.append("-- ------------------------------------------------------------------------------\n");
             for (Rota r : rotalar) {
                 Long kullaniciId = r.getKullanici() != null ? r.getKullanici().getId() : 1L;
-                sb.append("INSERT INTO `routes` (`id`, `user_id`, `title`, `description`, `activity_type`, `distance_km`, `estimated_minutes`, `elevation_gain`, `start_location_name`, `end_location_name`, `start_lat`, `start_lng`, `end_lat`, `end_lng`, `route_coordinates_json`, `difficulty`, `creator_full_name`, `creator_handle`, `creator_avatar_url`, `created_at`) VALUES (")
+                sb.append("INSERT INTO `routes` (`id`, `user_id`, `title`, `description`, `activity_type`, `distance_km`, `estimated_minutes`, `elevation_gain`, `start_location_name`, `end_location_name`, `start_lat`, `start_lng`, `end_lat`, `end_lng`, `route_coordinates_json`, `difficulty`, `creator_full_name`, `creator_handle`, `creator_avatar_url`, `created_at`, `deleted_at`) VALUES (")
                         .append(r.getId()).append(", ")
                         .append(kullaniciId).append(", ")
                         .append(sqlMetni(r.getBaslik())).append(", ")
@@ -136,7 +136,8 @@ public class VeritabaniYedekService {
                         .append(sqlMetni(r.getOlusturanAdSoyad())).append(", ")
                         .append(sqlMetni(r.getOlusturanEtiket())).append(", ")
                         .append(sqlMetni(r.getOlusturanAvatarUrl())).append(", ")
-                        .append(r.getOlusturulmaZamani() != null ? "'" + r.getOlusturulmaZamani().format(TARIH_SAAT_BICIMI) + "'" : "NOW()")
+                        .append(r.getOlusturulmaZamani() != null ? "'" + r.getOlusturulmaZamani().format(TARIH_SAAT_BICIMI) + "'" : "NOW()").append(", ")
+                        .append(sqlMetni(r.getSilinmeZamani() != null ? r.getSilinmeZamani().format(TARIH_SAAT_BICIMI) : null))
                         .append(") ON DUPLICATE KEY UPDATE `title`=VALUES(`title`);\n");
             }
         }
@@ -457,6 +458,7 @@ public class VeritabaniYedekService {
                 .append("  `creator_handle` VARCHAR(100) DEFAULT '@ramazan',\n")
                 .append("  `creator_avatar_url` VARCHAR(500) DEFAULT NULL,\n")
                 .append("  `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,\n")
+                .append("  `deleted_at` DATETIME DEFAULT NULL,\n")
                 .append("  PRIMARY KEY (`id`),\n")
                 .append("  KEY `fk_route_user` (`user_id`),\n")
                 .append("  CONSTRAINT `fk_route_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL\n")

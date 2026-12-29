@@ -1,5 +1,6 @@
 package com.ramazan.keepup.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -57,6 +58,10 @@ public class Rota {
     @Column(name = "creator_avatar_url") private String olusturanAvatarUrl;
 
     @Column(name = "created_at") private LocalDateTime olusturulmaZamani;
+
+    /** Sahibi sildi ama paylaşıldığı etkinlikler duruyor: listelerde görünmez, son etkinlik de silinince kayıt kalkar. */
+    @JsonIgnore
+    @Column(name = "deleted_at") private LocalDateTime silinmeZamani;
 
     @PrePersist
     public void kaydetmedenOnce() {

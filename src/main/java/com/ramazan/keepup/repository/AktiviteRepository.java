@@ -52,4 +52,9 @@ public interface AktiviteRepository extends JpaRepository<Aktivite, Long> {
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE Aktivite a SET a.rota = null WHERE a.rota.id IN (SELECT r.id FROM Rota r WHERE r.kullanici.id = :sahipId)")
     void rotaBaginiKopar(@Param("sahipId") Long sahipId);
+
+    // Tek rota silme (GrupEtkinligiService.rotaSil)
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Aktivite a SET a.rota = null WHERE a.rota.id = :rotaId")
+    void silinenRotaninBaginiKopar(@Param("rotaId") Long rotaId);
 }
