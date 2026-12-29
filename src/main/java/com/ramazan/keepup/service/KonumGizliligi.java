@@ -112,7 +112,8 @@ public class KonumGizliligi {
         return 6_371_000 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
     }
 
-    private List<double[]> oku(String metin) {
+    /** Okunamazsa boş liste döner. */
+    List<double[]> oku(String metin) {
         if (metin == null || metin.isBlank()) return List.of();
         try {
             List<double[]> noktalar = new ArrayList<>();

@@ -284,6 +284,48 @@
         }
     };
 
+    // ---------------- Akış ve Rotalar filtreleri (fragments/layout.html > listeFiltresi) ----------------
+
+    function filtreleriBaslat() {
+        const form = document.getElementById('listeFiltresi');
+        if (!form) return;
+        form.addEventListener('change', () => {
+            const secilenler = new URLSearchParams([...new FormData(form)].filter(([, deger]) => deger));
+            const adres = form.getAttribute('action') + (secilenler.size ? '?' + secilenler : '');
+            window.location.href = secilenler.has('arkadaslar') && !ben.girisYapildi ? '/login?redirect=' + encodeURIComponent(adres) : adres;
+        });
+        // Geri tuşuyla dönülünce kutular, listelenen filtreyi göstersin
+        window.addEventListener('pageshow', e => { if (e.persisted) form.reset(); });
+        const uc = form.elements.sirala.value;
+        if (uc === 'baslangic' || uc === 'bitis') yakinaGoreSirala(uc);
+    }
+
+    /** Kartları, rotanın başlangıcı ya da bitişi bana en yakın olandan uzağa dizer. Konum bu cihazda kalır, sunucuya gönderilmez. */
+    function yakinaGoreSirala(uc) {
+        const liste = document.getElementById('postsStream'), durum = document.getElementById('filtreDurumu');
+        const kartlar = [...liste.querySelectorAll('article')];
+        if (!kartlar.length) return;
+        const yaz = metin => { durum.textContent = metin; durum.hidden = !metin; };
+        const alinamadi = neden => yaz(`${neden} Liste normal sırasıyla gösteriliyor.`);
+        if (!('geolocation' in navigator) || !window.isSecureContext) return alinamadi('Bu tarayıcıda konum kullanılamıyor.');
+        yaz('📍 Konumun alınıyor...');
+        navigator.geolocation.getCurrentPosition(({ coords }) => {
+            const benimYerim = [coords.latitude, coords.longitude];
+            kartlar.map(kart => {
+                const nokta = KeepUp.koordinatlariAyristir(kart.dataset.coords).at(uc === 'bitis' ? -1 : 0);
+                return { kart, bitti: kart.classList.contains('is-completed'), km: nokta ? KeepUp.haversineKm(benimYerim, nokta) : Infinity };
+            }).sort((a, b) => a.bitti - b.bitti || (a.km === b.km ? 0 : a.km - b.km)).forEach(({ kart, km }) => {
+                liste.appendChild(kart);
+                if (km === Infinity) return;
+                const satir = kart.querySelector('.distance-line');
+                satir.textContent = `📍 ${uc === 'bitis' ? 'Bitişi' : 'Başlangıcı'} sana yaklaşık ${km < 1 ? '1 km\'den yakın' : km.toLocaleString('tr-TR', { maximumFractionDigits: km < 10 ? 1 : 0 }) + ' km'}`;
+                satir.hidden = false;
+            });
+            yaz('');
+        }, hata => alinamadi(hata.code === hata.PERMISSION_DENIED ? 'En yakını bulmak için konum izni gerekiyor.' : 'Konumun alınamadı.'),
+        { timeout: 10000, maximumAge: 300000 });
+    }
+
     // ---------------- Şikayet et / Engelle menüsü ([data-icerik-menusu] düğmeleri) ----------------
 
     const SIKAYET_TURLERI = { GONDERI: 'Gönderiyi', YORUM: 'Yorumu', MESAJ: 'Mesajı', ETKINLIK: 'Etkinliği', KULLANICI: 'Kullanıcıyı' };
@@ -383,6 +425,7 @@
     document.addEventListener('DOMContentLoaded', () => {
         KeepUp.rotaHaritalariniBaslat();
         bildirimleriIzle();
+        filtreleriBaslat();
 
         // Giriş gerektiren link/butonlar: data-require-login
         document.querySelectorAll('[data-require-login]').forEach(oge => {

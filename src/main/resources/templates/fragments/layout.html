@@ -118,6 +118,47 @@
      th:alt="''" th:title="${ad}" th:class="${sinif}"
      onerror="this.onerror=null;this.src='/images/avatar.svg';">
 
+<!-- LİSTE FİLTRELERİ: seçim yapılınca sayfa yeni filtreyle açılır (uygulama.js) -->
+<form th:fragment="listeFiltresi(sayfa, rotaMi)" class="filter-bar" id="listeFiltresi" method="get" th:action="@{${sayfa}}" autocomplete="off">
+    <input type="hidden" name="tur" th:if="${filtre.tur != null}" th:value="${filtre.tur.name()}">
+    <label>Kimden
+        <select name="arkadaslar">
+            <option value="">Herkes</option>
+            <option value="true" th:selected="${filtre.arkadaslar}">Arkadaşlarım (takip ettiklerim)</option>
+        </select>
+    </label>
+    <label>İl
+        <select name="il">
+            <option value="">Tüm iller</option>
+            <option th:each="i : ${iller}" th:value="${i.plaka}" th:text="${i.ad}" th:selected="${filtre.il == i.plaka}">İstanbul</option>
+        </select>
+    </label>
+    <label th:if="${rotaMi}">Kişi sayısı
+        <select name="kisi">
+            <option value="">Hepsi</option>
+            <option th:each="n : ${#numbers.sequence(3, 6)}" th:value="${n}" th:text="${n + ' kişi'}" th:selected="${filtre.kisi == '' + n}">3 kişi</option>
+            <option value="yok" th:selected="${filtre.kisi == 'yok'}">Yok</option>
+        </select>
+    </label>
+    <label>Sırala
+        <select name="sirala">
+            <option value="" th:text="${rotaMi} ? 'Tarihi en yakın' : 'En son'">En son</option>
+            <option value="yeni" th:if="${rotaMi}" th:selected="${filtre.sirala == 'yeni'}">En son paylaşılan</option>
+            <option value="baslangic" th:selected="${filtre.sirala == 'baslangic'}">Başlangıcı en yakın</option>
+            <option value="bitis" th:selected="${filtre.sirala == 'bitis'}">Bitişi en yakın</option>
+        </select>
+    </label>
+    <a class="filter-clear" th:if="${filtre.seciliMi()}" th:href="@{${sayfa}}">✕ Filtreleri temizle</a>
+    <p class="filter-status" id="filtreDurumu" role="status" hidden></p>
+</form>
+
+<div th:fragment="filtreBos(sayfa)" class="empty-state">
+    <div class="empty-icon">🔍</div>
+    <h3>Bu filtrelere uyan sonuç yok</h3>
+    <p th:text="${filtre.arkadaslar} ? 'Arkadaşlarım, takip ettiğin kişileri gösterir. Birini takip etmek için profilini aç.' : 'Filtreleri değiştirip tekrar deneyebilirsin.'">Filtreleri değiştir</p>
+    <a th:href="@{${sayfa}}" class="btn-primary">Filtreleri Temizle</a>
+</div>
+
 <!-- PREMIUM ROZETİ: kullanıcı Premium değilse (ya da yoksa) hiçbir şey basmaz -->
 <span th:fragment="premiumRozet(kullanici)" th:if="${kullanici?.premiumMu}" class="premium-badge" title="Premium üye" role="img" aria-label="Premium üye">👑</span>
 

@@ -2,10 +2,10 @@ package com.ramazan.keepup.controller;
 
 import jakarta.validation.Valid;
 import com.ramazan.keepup.data_transfer.GorunurlukIstegi;
+import com.ramazan.keepup.data_transfer.ListeFiltresi;
 import com.ramazan.keepup.data_transfer.ApiYaniti;
 import com.ramazan.keepup.data_transfer.YorumOlusturmaIstegi;
 import com.ramazan.keepup.data_transfer.PostYaniti;
-import com.ramazan.keepup.model.AktiviteTuru;
 import com.ramazan.keepup.model.Yorum;
 import com.ramazan.keepup.model.Kullanici;
 import com.ramazan.keepup.service.AuthService;
@@ -29,9 +29,9 @@ public class PostRestController {
     private final AuthService authService;
 
     @GetMapping
-    public ResponseEntity<List<PostYaniti>> getPostlar(@RequestParam(name = "tur", required = false) AktiviteTuru tur) {
+    public ResponseEntity<List<PostYaniti>> getPostlar(ListeFiltresi filtre) {
         Kullanici ben = authService.mevcutKullaniciVeyaNull();
-        return ResponseEntity.ok(postService.yanitlaraDonustur(postService.getTureGorePostlar(tur, ben), ben));
+        return ResponseEntity.ok(postService.yanitlaraDonustur(postService.getAkis(filtre, ben), ben));
     }
 
     @GetMapping("/{id}")

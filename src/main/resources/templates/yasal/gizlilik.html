@@ -43,7 +43,7 @@
 
         <h3>Cihazından istenen izinler</h3>
         <ul>
-            <li><strong>Konum:</strong> haritada yerini göstermek ve aktiviteni kaydetmek için, yalnızca sen başlattığında. Acil Durum penceresini açtığında ve uyarın açık kaldığı sürece de konumun okunur. Mobil uygulamada takip sürerken ekran kapalıyken de konum alınabilir, takibi bitirince durur. İzin vermezsen canlı takip çalışmaz, diğer özellikler çalışır.</li>
+            <li><strong>Konum:</strong> haritada yerini göstermek ve aktiviteni kaydetmek için, yalnızca sen başlattığında. Listeleri "bana en yakın" diye sıraladığında da konumun okunur; hesap kendi cihazında yapılır, bu konum sunucuya gönderilmez. Acil Durum penceresini açtığında ve uyarın açık kaldığı sürece de konumun okunur. Mobil uygulamada takip sürerken ekran kapalıyken de konum alınabilir, takibi bitirince durur. İzin vermezsen canlı takip çalışmaz, diğer özellikler çalışır.</li>
             <li><strong>Bildirimler:</strong> mobil uygulamada canlı takibi başlattığında<span th:if="${satici.telefonBildirimi}"> ya da Bildirimler ekranında "Telefon Bildirimlerini Aç"a bastığında</span> istenir. Takip sürerken telefonun kilitliyse gruptaki acil durum uyarılarını ve gruptan uzaklaştığını bildirir; bu bildirimleri telefonun kendisi oluşturur, başka bir şirketten geçmez. İzin vermezsen bunları yalnızca siteyi ya da uygulamayı açınca görürsün, başka hiçbir özellik kapanmaz.</li>
             <li><strong>Fotoğraflar:</strong> yalnızca senin seçtiğin fotoğrafı yüklemek için.</li>
         </ul>

@@ -3434,3 +3434,14 @@ img.gold-frame, .profile-avatar-wrap img.gold-frame { border: 2px solid #fff; bo
 .person-wait-box p { margin: 8px 0 0; font-size: 13px; }
 .person-wait-bar { height: 8px; margin-top: 8px; border-radius: 999px; background: #dbeafe; overflow: hidden; }
 .person-wait-bar span { display: block; height: 100%; border-radius: inherit; background: #2563eb; }
+
+/* Akış ve Rotalar filtreleri */
+.filter-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin-bottom: 1.5rem; padding: 14px 16px; background: white; border: 1px solid var(--border-color); border-radius: var(--radius-lg); }
+.filter-bar label { min-width: 0; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.filter-bar select { display: block; width: 100%; min-height: 42px; margin-top: 4px; padding: 8px 10px; border: 2px solid var(--border-color); border-radius: var(--radius-md); background: white; color: var(--text-main); font: inherit; font-size: 14px; }
+.filter-bar select:focus-visible { outline: 2px solid var(--primary-dark); outline-offset: 1px; }
+.filter-clear, .filter-status { grid-column: 1 / -1; margin: 0; font-size: 13px; }
+.filter-clear { justify-self: start; padding: 4px 0; color: var(--primary-dark); font-weight: 700; text-decoration: none; }
+.filter-status { color: var(--text-muted); }
+.distance-line { margin: 0; padding: 10px 16px 0; color: var(--primary-dark); font-size: 13px; font-weight: 700; }
+@media (max-width: 480px) { .filter-bar { padding: 12px; } .filter-bar select { font-size: 16px; } }

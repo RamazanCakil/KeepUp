@@ -3,11 +3,13 @@ import { useState } from 'react';
 import { FlatList, Modal, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '@/api/istemci';
-import type { AktiviteTuru, Etkinlik, Rota } from '@/api/tipler';
+import type { Etkinlik, Rota } from '@/api/tipler';
 import { EtkinlikKarti } from '@/bilesenler/EtkinlikKarti';
+import { ListeFiltresi, UzaklikSatiri, useListeFiltresi } from '@/bilesenler/ListeFiltresi';
 import { Banner, BosDurum, Buton, Kart, Yazi, Yukleniyor } from '@/bilesenler/temel';
 import { TurFiltresi } from '@/bilesenler/TurFiltresi';
 import { km } from '@/ortak/bicim';
+import { filtreSorgusu, seciliMi, uzaklikMetni, yakinaGore } from '@/ortak/filtre';
 import { useVeri } from '@/ortak/kancalar';
 import { turMetni } from '@/ortak/tur';
 import { useGirisGerekli, useOturum } from '@/oturum/Oturum';
@@ -17,28 +19,34 @@ import { renk } from '@/tema';
 export default function Rotalar() {
   const { ben } = useOturum();
   const girisGerekli = useGirisGerekli();
-  const [tur, setTur] = useState<AktiviteTuru | null>(null);
+  const f = useListeFiltresi();
   const [secimAcik, setSecimAcik] = useState(false);
-  const etkinlikler = useVeri(() => api<Etkinlik[]>('/api/events'), 'hepsi');
-  const liste = etkinlikler.veri?.filter((e) => !tur || e.aktiviteTuru === tur);
+  const sorgu = filtreSorgusu(f.filtre);
+  const etkinlikler = useVeri(() => api<Etkinlik[]>(`/api/events${sorgu}`), `${sorgu}-${ben?.id}`);
+  const { liste, uzakliklar } = yakinaGore(etkinlikler.veri ?? [], f.filtre.sirala, f.konum, (e) => e.rota.rotaKoordinatlariJson, (e) => e.durum === 'COMPLETED');
   const paylas = () => { if (girisGerekli()) setSecimAcik(true); };
 
   return (
     <>
       <FlatList
-        data={liste ?? []} keyExtractor={(e) => String(e.id)} contentContainerStyle={{ padding: 16, gap: 16 }} initialNumToRender={3} windowSize={7}
+        data={liste} keyExtractor={(e) => String(e.id)} contentContainerStyle={{ padding: 16, gap: 16 }} initialNumToRender={3} windowSize={7}
         refreshControl={<RefreshControl refreshing={etkinlikler.yenileniyor} onRefresh={etkinlikler.yenile} tintColor={renk.ana} colors={[renk.ana]} />}
-        renderItem={({ item }) => <EtkinlikKarti etkinlik={item} benimId={ben?.id} />}
+        renderItem={({ item }) => <View><UzaklikSatiri metin={uzaklikMetni(uzakliklar.get(item.id), f.filtre.sirala)} /><EtkinlikKarti etkinlik={item} benimId={ben?.id} /></View>}
         ListHeaderComponent={
+          <View style={{ gap: 16 }}>
           <Banner baslik="Paylaşılan Rotalar" alt="Topluluğun paylaştığı rotalar. Detayları incele, gruba katıl, birlikte tamamla.">
-            <TurFiltresi secili={tur} degis={setTur} />
+            <TurFiltresi secili={f.filtre.tur} degis={(tur) => f.degis({ tur })} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
               <Buton kucuk tur="beyaz" ikon="plus-circle" yazi="Rotamı Paylaş" onPress={paylas} />
               <Buton kucuk tur="saydam" yazi="🗺️ Yeni Rota Çiz" onPress={() => { if (girisGerekli()) router.push('/routes/create'); }} />
             </View>
           </Banner>
+          <ListeFiltresi f={f} rotaMi />
+          </View>
         }
-        ListEmptyComponent={liste
+        ListEmptyComponent={etkinlikler.veri && seciliMi(f.filtre)
+          ? <BosDurum ikon="🔍" baslik="Bu filtrelere uyan sonuç yok" alt={f.filtre.arkadaslar ? 'Arkadaşlarım, takip ettiğin kişileri gösterir.' : undefined} buton="Filtreleri Temizle" onPress={f.temizle} />
+          : etkinlikler.veri
           ? <BosDurum ikon="🗺️" baslik="Henüz paylaşılan bir rota yok" alt="Kayıtlı rotalarından birini seçip ilk grup etkinliğini sen başlat!" buton="Rotamı Paylaş" onPress={paylas} />
           : <Yukleniyor hata={etkinlikler.hata} tekrar={etkinlikler.oku} />}
       />

@@ -36,7 +36,7 @@ public class EtkinlikYaniti {
     private String organizatorAvatarUrl;
     private List<AktiviteKatilimcisi> katilimcilar;
     private int katilimciSayisi;
-    /** Sohbetin ve aktivitenin başlaması için gereken kişi sayısı; null: sınırsız */
+    /** Sohbetin ve aktivitenin başlaması için gereken kişi sayısı; null: şart yok */
     private Integer kisiSarti;
     /** Doğruysa bu sayıya henüz ulaşılmadı: sohbet kapalı, katilimcilar listesi eksik */
     private boolean kisiBekleniyor;

@@ -15,17 +15,20 @@
                     <p>Topluluğun tamamladığı rotalar, fotoğraflar ve hikayeler</p>
                 </div>
                 <div class="category-filters">
-                    <a th:href="@{/feed}" class="filter-item" th:classappend="${seciliTur == null} ? 'active'">
+                    <a th:href="@{${filtre.turAdresi('/feed', null)}}" class="filter-item" th:classappend="${filtre.tur == null} ? 'active'">
                         <div class="filter-circle all-icon">🌟</div>
                         <span class="filter-label">Tümü</span>
                     </a>
-                    <a th:each="t : ${aktiviteTurleri}" th:href="@{/feed(tur=${t.name()})}" class="filter-item"
-                       th:classappend="${seciliTur == t} ? 'active'">
+                    <a th:each="t : ${aktiviteTurleri}" th:href="@{${filtre.turAdresi('/feed', t)}}" class="filter-item"
+                       th:classappend="${filtre.tur == t} ? 'active'">
                         <div class="filter-circle" th:text="${t.emoji}">🏃‍♂️</div>
                         <span class="filter-label" th:text="${t.gorunenAd}">Koşu</span>
                     </a>
                 </div>
             </div>
+
+            <!-- FİLTRELER -->
+            <form th:replace="~{fragments/layout :: listeFiltresi('/feed', false)}"></form>
 
             <!-- AKTİVİTENİ PAYLAŞ KUTUSU -->
             <div class="share-box-card share-box-static" th:if="${mevcutKullanici == null}">
@@ -59,14 +62,16 @@
             <!-- GÖNDERİLER -->
             <div class="posts-stream" id="postsStream">
 
-                <div class="empty-state" th:if="${#lists.isEmpty(postlar)}">
+                <th:block th:if="${#lists.isEmpty(postlar) && filtre.seciliMi()}"><div th:replace="~{fragments/layout :: filtreBos('/feed')}"></div></th:block>
+                <div class="empty-state" th:if="${#lists.isEmpty(postlar) && !filtre.seciliMi()}">
                     <div class="empty-icon">🗺️</div>
                     <h3>Henüz bu kategoride paylaşılan aktivite yok</h3>
                     <p>Bir rotaya katıl, tamamla ve ilk paylaşımı sen yap!</p>
                     <a th:href="@{/routes}" class="btn-primary">Paylaşılan Rotalara Göz At</a>
                 </div>
 
-                <article class="post-card clean-post-card" th:each="post : ${postlar}" th:attr="data-post-id=${post.id}">
+                <article class="post-card clean-post-card" th:each="post : ${postlar}" th:attr="data-post-id=${post.id}, data-coords=${post.rotaKoordinatlariJson}">
+                    <p class="distance-line" hidden></p>
                     <div class="post-header">
                         <a class="user-meta" th:href="${post.kullanici != null} ? @{'/users/' + ${post.kullanici.kullaniciAdi}} : '#'">
                             <img th:replace="~{fragments/layout :: avatar(${post.kullaniciAvatarUrl}, ${post.kullaniciAdSoyad}, ${'post-author-avatar' + (post.kullanici?.premiumMu ? ' gold-frame' : '')})}">

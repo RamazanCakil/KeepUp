@@ -1,6 +1,7 @@
 package com.ramazan.keepup.controller;
 
 import com.ramazan.keepup.data_transfer.AktiviteOzetiYaniti;
+import com.ramazan.keepup.data_transfer.ListeFiltresi;
 import com.ramazan.keepup.model.*;
 import com.ramazan.keepup.repository.AktiviteRepository;
 import com.ramazan.keepup.service.*;
@@ -8,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 
@@ -28,17 +30,18 @@ public class AnasayfaController {
     private final AktiviteRepository aktiviteRepository;
     private final PremiumService premiumService;
     private final EngellemeService engellemeService;
+    private final IlService ilService;
 
     /** Akış: herkesin paylaştığı aktiviteler (giriş gerekmez) */
     @GetMapping({"/", "/feed"})
-    public String akis(@RequestParam(name = "tur", required = false) AktiviteTuru tur, Model model) {
+    public String akis(@ModelAttribute("filtre") ListeFiltresi filtre, Model model) {
         Kullanici ben = authService.mevcutKullaniciVeyaNull();
-        List<Post> postlar = postService.getTureGorePostlar(tur, ben);
+        List<Post> postlar = postService.getAkis(filtre, ben);
         model.addAttribute("postlar", postService.yanitlaraDonustur(postlar, ben));
         model.addAttribute("yorumSayilari", postService.getYorumSayilari(postlar, ben));
         model.addAttribute("begenilenIdler", postService.begenilenPostIdleri(ben));
         model.addAttribute("aktiviteTurleri", AktiviteTuru.values());
-        model.addAttribute("seciliTur", tur);
+        model.addAttribute("iller", ilService.getIller());
         if (ben != null) {
             // "Aktiviteni paylaş" kutusu için henüz paylaşılmamış aktiviteler
             model.addAttribute("paylasilmamisAktiviteler", aktiviteService.getKullaniciAktiviteleri(ben.getId()).stream()

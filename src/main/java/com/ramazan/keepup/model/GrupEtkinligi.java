@@ -65,7 +65,7 @@ public class GrupEtkinligi {
     @Column(name = "cancelled_at") private LocalDateTime iptalZamani;
 
     /**
-     * Organizatörün paylaşırken seçtiği kişi sayısı (organizatör dahil); null ise sınırsız, yani şart yok.
+     * Organizatörün paylaşırken seçtiği kişi sayısı (organizatör dahil); null ise şart yok.
      * Bu sayıya ulaşılana kadar sohbet ve aktivite başlamaz, katılanların profilleri gizli kalır.
      */
     @Column(name = "min_participants") private Integer kisiSarti;

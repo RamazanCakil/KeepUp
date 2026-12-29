@@ -2,6 +2,7 @@ package com.ramazan.keepup.controller;
 
 import com.ramazan.keepup.data_transfer.EtkinlikYaniti;
 import com.ramazan.keepup.data_transfer.EtkinlikOlusturmaIstegi;
+import com.ramazan.keepup.data_transfer.ListeFiltresi;
 import com.ramazan.keepup.model.GrupEtkinligi;
 import com.ramazan.keepup.model.Kullanici;
 import com.ramazan.keepup.service.AuthService;
@@ -28,9 +29,9 @@ public class GrupEtkinligiRestController {
     private boolean simulasyonAcik;
 
     @GetMapping
-    public ResponseEntity<List<EtkinlikYaniti>> getEtkinlikler() {
+    public ResponseEntity<List<EtkinlikYaniti>> getEtkinlikler(ListeFiltresi filtre) {
         Kullanici ben = authService.mevcutKullaniciVeyaNull();
-        return ResponseEntity.ok(grupEtkinligiService.yanitlaraDonustur(grupEtkinligiService.getTumEtkinlikler(null, ben), ben));
+        return ResponseEntity.ok(grupEtkinligiService.yanitlaraDonustur(grupEtkinligiService.getTumEtkinlikler(filtre, ben), ben));
     }
 
     @GetMapping("/{id}")

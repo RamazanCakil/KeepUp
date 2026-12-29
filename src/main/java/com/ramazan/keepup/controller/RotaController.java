@@ -1,17 +1,19 @@
 package com.ramazan.keepup.controller;
 
 import com.ramazan.keepup.data_transfer.EtkinlikYaniti;
+import com.ramazan.keepup.data_transfer.ListeFiltresi;
 import com.ramazan.keepup.model.*;
 import com.ramazan.keepup.service.AuthService;
 import com.ramazan.keepup.service.GrupEtkinligiService;
+import com.ramazan.keepup.service.IlService;
 import com.ramazan.keepup.service.RotaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
 @RequiredArgsConstructor
@@ -20,6 +22,7 @@ public class RotaController {
     private final RotaService rotaService;
     private final GrupEtkinligiService grupEtkinligiService;
     private final AuthService authService;
+    private final IlService ilService;
 
     /** Rota üzerinde sahte konumla deneme; yayında kapalıdır */
     @Value("${keepup.simulasyon:true}")
@@ -27,12 +30,12 @@ public class RotaController {
 
     /** Paylaşılan rotalar: herkes görebilir, giriş yapan katılabilir */
     @GetMapping("/routes")
-    public String rotalarSayfasi(@RequestParam(name = "tur", required = false) AktiviteTuru tur, Model model) {
+    public String rotalarSayfasi(@ModelAttribute("filtre") ListeFiltresi filtre, Model model) {
         Kullanici ben = authService.mevcutKullaniciVeyaNull();
-        model.addAttribute("paylasilanRotalar", grupEtkinligiService.yanitlaraDonustur(grupEtkinligiService.getTumEtkinlikler(tur, ben), ben));
+        model.addAttribute("paylasilanRotalar", grupEtkinligiService.yanitlaraDonustur(grupEtkinligiService.getTumEtkinlikler(filtre, ben), ben));
         model.addAttribute("kayitliRotalarim", rotaService.getKullaniciRotalari(ben));
         model.addAttribute("aktiviteTurleri", AktiviteTuru.values());
-        model.addAttribute("seciliTur", tur);
+        model.addAttribute("iller", ilService.getIller());
         model.addAttribute("aktifMenu", "routes");
         return "rotalar";
     }

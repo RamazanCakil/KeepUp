@@ -12,7 +12,7 @@ import { RotaOnizleme } from './RotaOnizleme';
 import { TarihSaat } from './TarihSaat';
 import { Banner, Buton, FormHatasi, Girdi, Kart, Secenekler, Yazi } from './temel';
 
-const KISI_SARTLARI = ['3', '4', '5', '6', 'sinirsiz'] as const;
+const KISI_SARTLARI = ['3', '4', '5', '6', 'yok'] as const;
 
 const yarinDokuz = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d; };
 
@@ -22,7 +22,7 @@ export function EtkinlikFormu({ rota, etkinlik }: { rota: Rota; etkinlik?: Etkin
   const [zaman, setZaman] = useState(() => (etkinlik?.baslangicZamani ? tarihAyristir(etkinlik.baslangicZamani) : yarinDokuz()));
   const [tur, setTur] = useState(etkinlik?.aktiviteTuru ?? rota.aktiviteTuru);
   const [zorluk, setZorluk] = useState(etkinlik?.zorluk ?? rota.zorluk);
-  const [kisiSarti, setKisiSarti] = useState<(typeof KISI_SARTLARI)[number]>('sinirsiz');
+  const [kisiSarti, setKisiSarti] = useState<(typeof KISI_SARTLARI)[number]>('yok');
   const [f, setF] = useState(etkinlik
     ? { baslik: etkinlik.baslik, yer: etkinlik.bulusmaNoktasi ?? '', aciklama: etkinlik.uzunAciklama ?? '' }
     : { baslik: rota.baslik, yer: rota.baslangicKonumAdi ?? '', aciklama: rota.aciklama ?? '' });
@@ -41,7 +41,7 @@ export function EtkinlikFormu({ rota, etkinlik }: { rota: Rota; etkinlik?: Etkin
         body: {
           rotaId: rota.id, baslik: f.baslik.trim(), etkinlikTarihi: sunucuTarihi(zaman), etkinlikSaati: sunucuSaati(zaman),
           bulusmaNoktasi: f.yer.trim(), uzunAciklama: f.aciklama.trim(), aktiviteTuru: tur, zorluk,
-          kisiSarti: kisiSarti === 'sinirsiz' ? null : Number(kisiSarti), // düzenlerken sunucu dikkate almaz
+          kisiSarti: kisiSarti === 'yok' ? null : Number(kisiSarti), // düzenlerken sunucu dikkate almaz
         },
       });
       if (etkinlik) {
@@ -69,8 +69,8 @@ export function EtkinlikFormu({ rota, etkinlik }: { rota: Rota; etkinlik?: Etkin
         <Secenekler etiket="Zorluk" secenekler={ZORLUKLAR.map((z) => ({ deger: z, yazi: z }))} secili={zorluk} degis={setZorluk} />
         {!etkinlik && (
           <View style={{ gap: 6 }}>
-            <Secenekler etiket="Kaç kişi olunca başlasın?" secenekler={KISI_SARTLARI.map((k) => ({ deger: k, yazi: k === 'sinirsiz' ? 'Sınırsız' : k }))} secili={kisiSarti} degis={setKisiSarti} />
-            <Yazi boyut={12} renkli={renk.soluk}>{kisiSarti === 'sinirsiz'
+            <Secenekler etiket="Kaç kişi olunca başlasın?" secenekler={KISI_SARTLARI.map((k) => ({ deger: k, yazi: k === 'yok' ? 'Yok' : k }))} secili={kisiSarti} degis={setKisiSarti} />
+            <Yazi boyut={12} renkli={renk.soluk}>{kisiSarti === 'yok'
               ? 'Kişi sayısı şartı yok: katılan herkes hemen sohbete girer ve katılımcıları görür.'
               : `Sen dahil ${kisiSarti} kişi olunca grup sohbeti açılır ve aktivite başlayabilir. O zamana kadar katılanların profilleri gizli kalır. Paylaştıktan sonra değiştirilemez.`}</Yazi>
           </View>

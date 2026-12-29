@@ -58,11 +58,13 @@ Entity'ler dışarıya doğrudan verilmez. Hem sayfalar hem mobil uygulama şu i
 
 Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir kez anlatılıyor; sonraki bölümlerde "→ **S3**" gibi kısaltmayla bunlara atıf yapılıyor.
 
-### S1. Akış: `GET /` veya `GET /feed` (opsiyonel `?tur=RUNNING`)
-- **Controller:** `AnasayfaController.akis(tur, model)`
+### S1. Akış: `GET /` veya `GET /feed` (opsiyonel `?tur=RUNNING&il=34&arkadaslar=true&sirala=baslangic`)
+- **Controller:** `AnasayfaController.akis(filtre, model)`: adresteki seçimler `ListeFiltresi` nesnesine dolar.
 - **Service:** `AuthService.mevcutKullaniciVeyaNull()`: giriş yapan kullanıcıyı alır (yoksa null).
-- **Service:** `PostService.getTureGorePostlar(tur)`: herkese açık gönderileri ve takip ettiklerimin takipçilerine açtığı gönderileri getirir.
+- **Service:** `PostService.getAkis(filtre, ben)`: herkese açık gönderileri ve takip ettiklerimin takipçilerine açtığı gönderileri getirir.
   - **Repository:** tür yoksa `PostRepository.findByGorunurlukInOrderByOlusturulmaZamaniDesc([PUBLIC, FOLLOWERS])`, tür varsa `findByGorunurlukInAndAktiviteTuruOrderByOlusturulmaZamaniDesc([PUBLIC, FOLLOWERS], tur)` → `posts`
+  - "Arkadaşlarım" seçiliyse yalnızca takip ettiklerim kalır: `TakipRepository.findTakipEdilenKullaniciIdleri(benId)` → `follows`
+  - İl seçiliyse `IlService.ildeMi(koordinatlar, plaka)`: rotanın başlangıcı ya da bitişi o ilin sınırları içinde mi? Sınırlar `resources/iller.txt` dosyasındadır, veritabanına ya da dışarıya sorulmaz.
 - **Service:** `PostService.begenilenPostIdleri(ben)`: kalp ikonunu dolu göstermek için.
   - **Repository:** `PostBegeniRepository.findBegenilenPostIdleri(kullaniciId)` → `post_likes`
 - **Service (giriş yaptıysa):** `AktiviteService.getKullaniciAktiviteleri(id)`: "Aktiviteni paylaş" kutusu için henüz paylaşılmamış aktiviteler.
@@ -105,9 +107,9 @@ Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir ke
 ### S6. Kayıt sayfası: `GET /register`
 - **Controller:** `AnasayfaController.kayitSayfasi()`. Mantık S5 ile aynı. **Sonuç:** `kayit.html`
 
-### S7. Paylaşılan rotalar: `GET /routes` (opsiyonel `?tur=...`)
-- **Controller:** `RotaController.rotalarSayfasi(tur, model)`
-- **Service:** `GrupEtkinligiService.getTumEtkinlikler(tur)`: paylaşılan rotalar; tamamlananlar en sonda.
+### S7. Paylaşılan rotalar: `GET /routes` (opsiyonel `?tur=...&il=34&arkadaslar=true&kisi=3&sirala=yeni`)
+- **Controller:** `RotaController.rotalarSayfasi(filtre, model)`
+- **Service:** `GrupEtkinligiService.getTumEtkinlikler(filtre, ben)`: paylaşılan rotalar; tamamlananlar en sonda. İl S1'deki gibi süzülür. "Arkadaşlarım" organizatöre bakar. `kisi=3..6` o kişi sayısı şartını, `kisi=yok` şartı olmayanları getirir.
   - **Repository:** `GrupEtkinligiRepository.findAllByOrderByEtkinlikTarihiAscEtkinlikSaatiAsc()` → `group_events`
 - **Service:** `RotaService.getKullaniciRotalari(ben)`: "Rotamı Paylaş" penceresindeki kayıtlı rotalarım.
   - **Repository:** `RotaRepository.findByKullaniciIdOrderByOlusturulmaZamaniDesc` → `routes`
@@ -216,6 +218,9 @@ Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir ke
 
 **Tür filtreleri (Tümü / Koşu / Bisiklet...)**: `GET /feed?tur=...` → **S1**
 
+**Filtre kutuları (Kimden / İl / Sırala)**: seçim yapılınca `uygulama.js > filtreleriBaslat()` sayfayı yeni adresle açar: `GET /feed?il=...&arkadaslar=true...` → **S1**
+- **Başlangıcı / Bitişi en yakın**: `yakinaGoreSirala()` tarayıcıdan konum izni ister ve gelen kartları uzaklığa göre dizer. Konum sunucuya gönderilmez.
+
 **Giriş Yap** (giriş yapmamışsan): `GET /login?redirect=/feed` → **S5**
 
 **Paylaşılmamış aktivite çipi**: `GET /activities/{id}/share` → **S14**
@@ -310,6 +315,9 @@ Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir ke
 ## 6. Rotalar sayfası (`rotalar.html`)
 
 **Tür filtreleri**: `GET /routes?tur=...` → **S7**
+
+**Filtre kutuları (Kimden / İl / Kişi sayısı / Sırala)**: seçim yapılınca `uygulama.js > filtreleriBaslat()` sayfayı yeni adresle açar: `GET /routes?il=...&arkadaslar=true...` → **S7**
+- **Başlangıcı / Bitişi en yakın**: `yakinaGoreSirala()` tarayıcıdan konum izni ister ve gelen kartları uzaklığa göre dizer. Konum sunucuya gönderilmez.
 
 **"Rotamı Paylaş"** butonları: sunucuya gitmez, kayıtlı rotalarını gösteren pencereyi açar (`rotaSecimPenceresiniAc()`). Liste S7 açılırken zaten modele konmuştu.
 - Pencerede **rota seç ve paylaş**: `GET /routes/{id}/share` → **S9**
@@ -736,7 +744,7 @@ Bunlar çalışıyor ama arayüzden çağrılmıyor (Postman ile denenebilir; su
 | `GET /api/events/{id}` | `GrupEtkinligiRestController.getEtkinlikById` | `GrupEtkinligiService.getEtkinlikById` → `findById` |
 | `GET /api/routes` | `RotaRestController.getRotalarim` | `RotaService.getKullaniciRotalari` → `RotaRepository.findByKullaniciIdOrderBy...` |
 | `GET /api/routes/{id}` | `RotaRestController.getRotaById` | `RotaService.getSahipOlunanRota` → `RotaRepository.findById` |
-| `GET /api/posts` | `PostRestController.getPostlar` | `PostService.getTureGorePostlar` → `PostRepository.findByGorunurluk...` |
+| `GET /api/posts` | `PostRestController.getPostlar` | `PostService.getAkis` → `PostRepository.findByGorunurluk...` |
 | `GET /api/posts/{id}` | `PostRestController.getPostById` | `PostService.getPostById` → `PostRepository.findById` |
 | `GET /api/comments/post/{postId}` | `YorumRestController.getPostYorumlari` | (service yok) `YorumRepository.findByPostIdOrderByOlusturulmaZamaniAsc` |
 | `GET /api/users/{id}/profile` | `KullaniciRestController.getKullaniciProfili` | `KullaniciService.idIleBul`, `TakipService`, `AktiviteRepository.sum...`, `RotaRepository` |

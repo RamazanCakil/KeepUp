@@ -52,7 +52,7 @@ module.exports = {
         'expo-location',
         {
           locationWhenInUsePermission:
-            'Aktivite sırasında mesafeni ve hızını hesaplamak, konumunu gruptakilere göstermek ve rota çizerken haritayı bulunduğun yere getirmek için kullanılır.',
+            'Aktivite sırasında mesafeni ve hızını hesaplamak, konumunu gruptakilere göstermek, sana en yakın rotaları bulmak ve rota çizerken haritayı bulunduğun yere getirmek için kullanılır.',
           locationAlwaysAndWhenInUsePermission: false,
           locationAlwaysPermission: false,
           motionUsagePermission: false,

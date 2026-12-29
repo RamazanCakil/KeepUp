@@ -1,6 +1,7 @@
 package com.ramazan.keepup.service;
 
 import com.ramazan.keepup.repository.TakipRepository;
+import com.ramazan.keepup.data_transfer.ListeFiltresi;
 import com.ramazan.keepup.data_transfer.PostOlusturmaIstegi;
 import com.ramazan.keepup.data_transfer.PostYaniti;
 import com.ramazan.keepup.exception.HataliIstekException;
@@ -35,13 +36,25 @@ public class PostService {
     private final EngellemeService engellemeService;
     private final TakipRepository takipRepository;
     private final KonumGizliligi konumGizliligi;
+    private final IlService ilService;
 
-    /** Akış: herkese açık gönderiler ve takip edilenlerin takipçilerine açtıkları; arada engel olanlarınki çıkarılır. */
-    public List<Post> getTureGorePostlar(AktiviteTuru aktiviteTuru, Kullanici bakan) {
+    /** Akış: herkese açık gönderiler ve takip edilenlerin takipçilerine açtıkları, en yeni üstte; arada engel olanlarınki çıkarılır. */
+    public List<Post> getAkis(ListeFiltresi filtre, Kullanici bakan) {
+        AktiviteTuru aktiviteTuru = filtre.tur();
         List<Post> postlar = aktiviteTuru == null
                 ? postRepository.findByGorunurlukInOrderByOlusturulmaZamaniDesc(AKISTAKILER)
                 : postRepository.findByGorunurlukInAndAktiviteTuruOrderByOlusturulmaZamaniDesc(AKISTAKILER, aktiviteTuru);
-        return gorunenler(postlar, bakan);
+        if (filtre.arkadaslar()) {
+            Set<Long> arkadaslar = arkadasIdleri(bakan);
+            postlar = postlar.stream().filter(p -> p.getKullanici() != null && arkadaslar.contains(p.getKullanici().getId())).toList();
+        }
+        postlar = gorunenler(postlar, bakan);
+        return filtre.il() == null ? postlar : postlar.stream().filter(p -> ilService.ildeMi(p.getRotaKoordinatlariJson(), filtre.il())).toList();
+    }
+
+    /** "Arkadaşlarım" filtresi: uygulamada ayrı bir arkadaşlık yok, takip ettiğim kişiler sayılır. */
+    private Set<Long> arkadasIdleri(Kullanici bakan) {
+        return bakan == null ? Set.of() : new HashSet<>(takipRepository.findTakipEdilenKullaniciIdleri(bakan.getId()));
     }
 
     private static final List<Gorunurluk> AKISTAKILER = List.of(Gorunurluk.PUBLIC, Gorunurluk.FOLLOWERS);
@@ -55,7 +68,7 @@ public class PostService {
     public List<Post> gorunenler(List<Post> postlar, Kullanici bakan) {
         if (postlar.isEmpty()) return postlar;
         Set<Long> gizliler = engellemeService.gizliIdler(bakan);
-        Set<Long> takipEttiklerim = bakan == null ? Set.of() : new HashSet<>(takipRepository.findTakipEdilenKullaniciIdleri(bakan.getId()));
+        Set<Long> takipEttiklerim = arkadasIdleri(bakan);
         return postlar.stream().filter(p -> gorebilirMi(p, bakan, gizliler, takipEttiklerim)).toList();
     }
 

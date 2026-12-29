@@ -2,6 +2,7 @@ package com.ramazan.keepup.service;
 
 import com.ramazan.keepup.data_transfer.EtkinlikYaniti;
 import com.ramazan.keepup.data_transfer.EtkinlikOlusturmaIstegi;
+import com.ramazan.keepup.data_transfer.ListeFiltresi;
 import com.ramazan.keepup.exception.HataliIstekException;
 import com.ramazan.keepup.exception.ErisimEngellendiException;
 import com.ramazan.keepup.exception.KaynakBulunamadiException;
@@ -12,6 +13,7 @@ import com.ramazan.keepup.repository.ChatMesajiRepository;
 import com.ramazan.keepup.repository.GrupEtkinligiRepository;
 import com.ramazan.keepup.repository.KonumPaylasimiRepository;
 import com.ramazan.keepup.repository.KullaniciRepository;
+import com.ramazan.keepup.repository.TakipRepository;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -24,6 +26,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -40,7 +43,7 @@ public class GrupEtkinligiService {
 
     /** Başladıktan bu kadar saat sonra etkinlik otomatik olarak tamamlanmış sayılır. */
     public static final int OTOMATIK_TAMAMLAMA_SAATI = 12;
-    /** Paylaşırken seçilebilen kişi sayıları (organizatör dahil); seçilmezse sınırsız. */
+    /** Paylaşırken seçilebilen kişi sayıları (organizatör dahil); seçilmezse şart yok. */
     public static final int EN_AZ_KISI_SARTI = 3, EN_COK_KISI_SARTI = 6;
     /** Başlangıç saatinden bu kadar sonra da kişi sayısı tamamlanmadıysa etkinlik kendiliğinden iptal olur. */
     public static final int KISI_BEKLEME_SAATI = 2;
@@ -60,15 +63,27 @@ public class GrupEtkinligiService {
     private final EntityManager entityManager;
     private final AcilDurumRepository acilDurumRepository;
     private final KonumPaylasimiRepository konumPaylasimiRepository;
+    private final TakipRepository takipRepository;
+    private final IlService ilService;
 
     /** Yaklaşan/aktif etkinlikler önce, tamamlananlar en sonda. İptal edilenler listelenmez, katılanlar sohbetinde ve profilinde görür. */
-    public List<GrupEtkinligi> getTumEtkinlikler(AktiviteTuru tur, Kullanici bakan) {
+    public List<GrupEtkinligi> getTumEtkinlikler(ListeFiltresi filtre, Kullanici bakan) {
         Set<Long> gizliler = engellemeService.gizliIdler(bakan);
+        // Arkadaş: takip ettiğim kişi. Yalnızca organizatöre bakılır, katılanlar kişi sayısı tamamlanana kadar gizlidir
+        Set<Long> arkadaslar = filtre.arkadaslar() && bakan != null
+                ? new HashSet<>(takipRepository.findTakipEdilenKullaniciIdleri(bakan.getId())) : Set.of();
+        Comparator<GrupEtkinligi> sira = Comparator.comparing(e -> e.getDurum() == EtkinlikDurumu.COMPLETED);
+        if (ListeFiltresi.YENI.equals(filtre.sirala())) {
+            sira = sira.thenComparing(GrupEtkinligi::getOlusturulmaZamani, Comparator.nullsLast(Comparator.reverseOrder()));
+        }
         return grupEtkinligiRepository.findAllByOrderByEtkinlikTarihiAscEtkinlikSaatiAsc().stream()
                 .filter(e -> e.getDurum() != EtkinlikDurumu.CANCELLED)
-                .filter(e -> tur == null || e.getAktiviteTuru() == tur)
+                .filter(e -> filtre.tur() == null || e.getAktiviteTuru() == filtre.tur())
+                .filter(e -> filtre.kisi() == null || filtre.kisi().equals(e.getKisiSarti() == null ? ListeFiltresi.KISI_YOK : e.getKisiSarti().toString()))
+                .filter(e -> !filtre.arkadaslar() || e.getOrganizator() != null && arkadaslar.contains(e.getOrganizator().getId()))
                 .filter(e -> gorunurMu(e, bakan, gizliler))
-                .sorted(Comparator.comparing((GrupEtkinligi e) -> e.getDurum() == EtkinlikDurumu.COMPLETED))
+                .filter(e -> filtre.il() == null || ilService.ildeMi(e.getRota().getRotaKoordinatlariJson(), filtre.il()))
+                .sorted(sira)
                 .toList();
     }
 
@@ -178,7 +193,7 @@ public class GrupEtkinligiService {
         uzunluklariKontrolEt(istek);
         Integer kisiSarti = istek.getKisiSarti();
         if (kisiSarti != null && (kisiSarti < EN_AZ_KISI_SARTI || kisiSarti > EN_COK_KISI_SARTI)) {
-            throw new HataliIstekException("Kişi sayısı 3, 4, 5, 6 ya da sınırsız olabilir.");
+            throw new HataliIstekException("Kişi sayısı 3, 4, 5, 6 ya da yok olabilir.");
         }
 
         List<AktiviteKatilimcisi> katilimcilar = new ArrayList<>();

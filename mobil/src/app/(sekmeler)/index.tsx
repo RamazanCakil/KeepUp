@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { api } from '@/api/istemci';
-import type { Aktivite, AktiviteTuru, ApiYaniti, Post } from '@/api/tipler';
+import type { Aktivite, ApiYaniti, Post } from '@/api/tipler';
 import { GonderiKarti } from '@/bilesenler/GonderiKarti';
+import { ListeFiltresi, UzaklikSatiri, useListeFiltresi } from '@/bilesenler/ListeFiltresi';
 import { Avatar, Banner, BosDurum, Buton, Kart, Yazi, Yukleniyor } from '@/bilesenler/temel';
 import { TurFiltresi } from '@/bilesenler/TurFiltresi';
 import { km } from '@/ortak/bicim';
+import { filtreSorgusu, seciliMi, uzaklikMetni, yakinaGore } from '@/ortak/filtre';
 import { useVeri } from '@/ortak/kancalar';
 import { TURLER } from '@/ortak/tur';
 import { useOturum } from '@/oturum/Oturum';
@@ -15,8 +16,10 @@ import { renk } from '@/tema';
 /** Akış: herkesin paylaştığı aktiviteler (giriş gerekmez) */
 export default function Akis() {
   const { ben } = useOturum();
-  const [tur, setTur] = useState<AktiviteTuru | null>(null);
-  const akis = useVeri(() => api<Post[]>(`/api/posts${tur ? `?tur=${tur}` : ''}`), `${tur}-${ben?.id}`);
+  const f = useListeFiltresi();
+  const sorgu = filtreSorgusu(f.filtre);
+  const akis = useVeri(() => api<Post[]>(`/api/posts${sorgu}`), `${sorgu}-${ben?.id}`);
+  const { liste, uzakliklar } = yakinaGore(akis.veri ?? [], f.filtre.sirala, f.konum, (p) => p.rotaKoordinatlariJson);
   const paylasilmamis = useVeri(async () => {
     if (!ben) return [];
     const { veri } = await api<ApiYaniti<Aktivite[]>>('/api/activities/my');
@@ -25,17 +28,25 @@ export default function Akis() {
 
   return (
     <FlatList
-      data={akis.veri ?? []} keyExtractor={(p) => String(p.id)} contentContainerStyle={{ padding: 16, gap: 16 }}
+      data={liste} keyExtractor={(p) => String(p.id)} contentContainerStyle={{ padding: 16, gap: 16 }}
       initialNumToRender={3} windowSize={7}
       refreshControl={<RefreshControl refreshing={akis.yenileniyor} onRefresh={() => { akis.yenile(); paylasilmamis.oku(); }} tintColor={renk.ana} colors={[renk.ana]} />}
-      renderItem={({ item }) => <GonderiKarti post={item} degisti={(yeni) => akis.setVeri((l) => l.map((p) => (p.id === yeni.id ? yeni : p)))} />}
+      renderItem={({ item }) => (
+        <View>
+          <UzaklikSatiri metin={uzaklikMetni(uzakliklar.get(item.id), f.filtre.sirala)} />
+          <GonderiKarti post={item} degisti={(yeni) => akis.setVeri((l) => l.map((p) => (p.id === yeni.id ? yeni : p)))} />
+        </View>
+      )}
       ListHeaderComponent={
         <View style={{ gap: 16 }}>
-          <Banner baslik="Akış" alt="Topluluğun tamamladığı rotalar, fotoğraflar ve hikayeler"><TurFiltresi secili={tur} degis={setTur} /></Banner>
+          <Banner baslik="Akış" alt="Topluluğun tamamladığı rotalar, fotoğraflar ve hikayeler"><TurFiltresi secili={f.filtre.tur} degis={(tur) => f.degis({ tur })} /></Banner>
+          <ListeFiltresi f={f} />
           <PaylasKutusu aktiviteler={paylasilmamis.veri ?? []} />
         </View>
       }
-      ListEmptyComponent={akis.veri
+      ListEmptyComponent={akis.veri && seciliMi(f.filtre)
+        ? <BosDurum ikon="🔍" baslik="Bu filtrelere uyan sonuç yok" alt={f.filtre.arkadaslar ? 'Arkadaşlarım, takip ettiğin kişileri gösterir.' : undefined} buton="Filtreleri Temizle" onPress={f.temizle} />
+        : akis.veri
         ? <BosDurum ikon="🗺️" baslik="Henüz bu kategoride paylaşılan aktivite yok" alt="Bir rotaya katıl, tamamla ve ilk paylaşımı sen yap!" buton="Paylaşılan Rotalara Göz At" onPress={() => router.push('/rotalar')} />
         : <Yukleniyor hata={akis.hata} tekrar={akis.oku} />}
     />

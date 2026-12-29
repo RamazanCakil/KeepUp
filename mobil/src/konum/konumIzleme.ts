@@ -68,11 +68,14 @@ export async function konumuOku(): Promise<[number, number] | null> {
   } catch { return null; }
 }
 
-/** Haritayı ortalamak için tek seferlik konum; alınamazsa null. */
+/** Haritayı ortalamak ve en yakın rotaları bulmak için tek seferlik yaklaşık konum; 10 saniyede alınamazsa null. */
 export async function suankiKonum(): Promise<[number, number] | null> {
   try {
     if (!(await konumIzniIste())) return null;
-    const k = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-    return [k.coords.latitude, k.coords.longitude];
+    const k = await Promise.race([
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null),
+      new Promise<null>((coz) => setTimeout(() => coz(null), 10_000)),
+    ]) ?? await Location.getLastKnownPositionAsync({ maxAge: 600_000 });
+    return k && [k.coords.latitude, k.coords.longitude];
   } catch { return null; }
 }
