@@ -3,9 +3,9 @@ import { RotaHaritasi } from './RotaHaritasi';
 import { Yazi } from './temel';
 
 /** Sol üstünde mesafe ve süre yazan rota haritası */
-export const RotaOnizleme = ({ koordinatlar, uclariGizli, yazi }: { koordinatlar: string; uclariGizli?: boolean; yazi: string }) => (
+export const RotaOnizleme = ({ koordinatlar, yazi }: { koordinatlar: string; yazi: string }) => (
   <View>
-    <RotaHaritasi koordinatlar={koordinatlar} uclariGizli={uclariGizli} />
+    <RotaHaritasi koordinatlar={koordinatlar} />
     <View style={s.kutu}><Yazi kalinlik="kalin" boyut={12} renkli="#fff">{yazi}</Yazi></View>
   </View>
 );

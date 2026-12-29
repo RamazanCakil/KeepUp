@@ -82,7 +82,7 @@ export function EtkinlikFormu({ rota, etkinlik }: { rota: Rota; etkinlik?: Etkin
           <Yazi boyut={12} renkli={renk.soluk}>Katılımcılara neyin değiştiği bildirilir ve grup sohbetine yazılır. Rota ve kişi sayısı şartı değiştirilemez; bunlar için yeni etkinlik paylaş.</Yazi>
         ) : (
           <>
-            <Yazi boyut={12} renkli={renk.soluk}>Paylaşınca herkes rotayı görüp katılabilir. Katılanlar otomatik olarak grup sohbetine eklenir; saat geldiğinde canlı takip başlar.</Yazi>
+            <Yazi boyut={12} renkli={renk.soluk}>Paylaşınca herkes rotanın tamamını görüp katılabilir; başlangıcı ya da bitişi evin olmasın. Katılanlar otomatik olarak grup sohbetine eklenir; saat geldiğinde canlı takip başlar.</Yazi>
             <Yazi boyut={12} renkli={renk.soluk}>Etkinliği sen düzenlersin: rotanın uygunluğundan ve gereken izinlerden sen sorumlusun. Ücretli etkinlik düzenlenemez.</Yazi>
           </>
         )}

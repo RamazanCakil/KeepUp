@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 public class SaticiBilgileri {
 
     /** Yasal metinler değiştikçe artırılır; her siparişe ve her yeni üyeliğe hangi sürümün onaylandığı yazılır. */
-    public static final String METIN_SURUMU = "2026-12-29-1";
+    public static final String METIN_SURUMU = "2026-12-29-2";
 
     private final String unvan;
     private final String adres;

@@ -24,7 +24,7 @@
 
         <div class="event-content-container">
             <div class="event-map-wrapper">
-                <div class="event-detail-map" data-route-map="interactive" th:attr="data-coords=${rota.rotaKoordinatlariJson}, data-uclari-gizli=${rota.uclariGizli}"></div>
+                <div class="event-detail-map" data-route-map="interactive" th:attr="data-coords=${rota.rotaKoordinatlariJson}"></div>
                 <div class="map-floating-overlay">
                     <span class="map-metric" th:text="${rota.mesafeKm + ' km'}">12.4 km</span>
                     <span class="map-metric" th:text="${'~' + rota.tahminiDakika + ' dk'}">65 dk</span>
@@ -51,8 +51,6 @@
                         <strong class="k-val" th:text="${rota.mesafeKm + ' km'}">12.4 km</strong>
                     </div>
                 </div>
-
-                <p class="privacy-note" th:if="${rota.uclariGizli}">🔒 Rotanın başlangıç ve bitiş çevresi gizli. Tam rotayı yalnızca gruba katılanlar görür.</p>
 
                 <div class="event-meeting-box" th:if="${etkinlik.girisGerekli}">
                     <div class="m-icon">🔒</div>

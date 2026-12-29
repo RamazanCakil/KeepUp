@@ -89,7 +89,8 @@ class ListeFiltresiTests {
                 .andExpect(content().string(matchesPattern("(?s).*<option value=\"16\" selected=\"selected\">Bursa</option>.*")))
                 .andExpect(content().string(matchesPattern("(?s).*<option value=\"4\" selected=\"selected\">4 kişi</option>.*")))
                 .andExpect(content().string(matchesPattern("(?s).*<option value=\"bitis\" selected=\"selected\">.*")))
-                .andExpect(content().string(containsString("Filtreleri temizle")));
+                .andExpect(content().string(containsString("Filtreleri temizle")))
+                .andExpect(content().string(matchesPattern("(?s).*filter-summary\">.*Bursa</span>.*4 kişi</span>.*Bitişi en yakın.*</summary>.*")));
         istek("/feed?arkadaslar=true", ben).andExpect(status().isOk()).andExpect(content().string(containsString("Bu filtrelere uyan sonuç yok")))
                 .andExpect(content().string(not(containsString("name=\"kisi\""))));
         istek("/feed?kisi=%22%3E%3Cscript%3E", null).andExpect(status().isOk()).andExpect(content().string(not(containsString("\"><script>"))));

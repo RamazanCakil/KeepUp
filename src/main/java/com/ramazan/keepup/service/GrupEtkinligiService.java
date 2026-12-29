@@ -57,7 +57,6 @@ public class GrupEtkinligiService {
     private final KullaniciRepository kullaniciRepository;
     private final EngellemeService engellemeService;
     private final CanliKonumService canliKonumService;
-    private final KonumGizliligi konumGizliligi;
     private final SimpMessagingTemplate mesajSablonu;
     private final BildirimService bildirimService;
     private final EntityManager entityManager;
@@ -125,23 +124,22 @@ public class GrupEtkinligiService {
     /** Etkinliği, bakan kişinin görebileceği bilgilerle hazırlar. Etkinlik dışarıya yalnızca bu yolla verilir. */
     public EtkinlikYaniti yanitaDonustur(GrupEtkinligi e, Kullanici bakan) {
         boolean uye = bakan != null, organizatorMu = e.organizatorMu(bakan), katilimciMi = e.katilimciMi(bakan);
-        boolean tamGorur = katilimciMi || organizatorMu;
+        boolean gruptaMi = katilimciMi || organizatorMu;
         Rota r = e.getRota();
         return EtkinlikYaniti.builder()
                 .id(e.getId())
                 .rota(EtkinlikYaniti.RotaOzeti.builder()
                         .id(r.getId())
-                        .baslik(tamGorur ? r.getBaslik() : e.getBaslik())
-                        .aciklama(tamGorur ? r.getAciklama() : null)
+                        .baslik(gruptaMi ? r.getBaslik() : e.getBaslik())
+                        .aciklama(gruptaMi ? r.getAciklama() : null)
                         .aktiviteTuru(r.getAktiviteTuru())
                         .mesafeKm(r.getMesafeKm())
                         .tahminiDakika(r.getTahminiDakika())
                         .yukseklikKazanci(r.getYukseklikKazanci())
                         .zorluk(r.getZorluk())
-                        .baslangicKonumAdi(tamGorur ? r.getBaslangicKonumAdi() : null)
-                        .bitisKonumAdi(tamGorur ? r.getBitisKonumAdi() : null)
-                        .rotaKoordinatlariJson(tamGorur ? r.getRotaKoordinatlariJson() : konumGizliligi.kirp(r.getRotaKoordinatlariJson()))
-                        .uclariGizli(!tamGorur)
+                        .baslangicKonumAdi(uye ? r.getBaslangicKonumAdi() : null)
+                        .bitisKonumAdi(uye ? r.getBitisKonumAdi() : null)
+                        .rotaKoordinatlariJson(r.getRotaKoordinatlariJson())
                         .build())
                 .baslik(e.getBaslik())
                 .etkinlikTarihi(e.getEtkinlikTarihi())

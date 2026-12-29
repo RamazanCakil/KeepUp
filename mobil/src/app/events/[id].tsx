@@ -83,11 +83,9 @@ export default function EtkinlikDetay() {
         </View>
       </Banner>
 
-      {/* key: katılınca tam rota gelir, harita yeniden çizilsin */}
-      <RotaOnizleme key={String(e.rota.uclariGizli)} koordinatlar={e.rota.rotaKoordinatlariJson} uclariGizli={e.rota.uclariGizli} yazi={`${km(e.rota.mesafeKm)} • ~${e.rota.tahminiDakika} dk${e.rota.yukseklikKazanci ? ` • +${e.rota.yukseklikKazanci} m` : ''}`} />
+      <RotaOnizleme koordinatlar={e.rota.rotaKoordinatlariJson} yazi={`${km(e.rota.mesafeKm)} • ~${e.rota.tahminiDakika} dk${e.rota.yukseklikKazanci ? ` • +${e.rota.yukseklikKazanci} m` : ''}`} />
 
       <Kart style={{ gap: 14 }}>
-        {e.rota.uclariGizli && <Yazi boyut={12} renkli={renk.soluk}>🔒 Rotanın başlangıç ve bitiş çevresi gizli. Tam rotayı yalnızca gruba katılanlar görür.</Yazi>}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           <Bilgi etiket="Tarih" deger={uzunTarih(e.etkinlikTarihi)} /><Bilgi etiket="Saat" deger={saat(e.etkinlikSaati)} />
           <Bilgi etiket="Zorluk" deger={e.zorluk} /><Bilgi etiket="Mesafe" deger={km(e.rota.mesafeKm)} />

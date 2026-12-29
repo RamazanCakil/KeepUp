@@ -40,8 +40,8 @@ Sonraki adımlarda geçen **`AuthService.kullaniciGerekli()`** ve **`AuthService
 Entity'ler dışarıya doğrudan verilmez. Hem sayfalar hem mobil uygulama şu iki dönüşümden geçmiş hallerini alır:
 
 - **`PostService.yanitlaraDonustur(postlar, bakan)`** → `PostYaniti`: sahibinden başkasına rotanın başı ve sonu kesilmiş gider, konum yazısı gitmez. Giriş yapmayan, birlikte tamamlayanların adını görmez, yalnızca sayısını görür.
-- **`GrupEtkinligiService.yanitaDonustur(etkinlik, bakan)`** → `EtkinlikYaniti`: tam rotayı yalnızca katılanlar ve düzenleyen görür. Giriş yapmayan buluşma yerini, açıklamayı ve katılımcıları görmez.
-- Kesme işini **`KonumGizliligi.kirp(koordinatlar)`** yapar: başlangıç ve bitişin en az 200 metre çevresi çıkarılır.
+- **`GrupEtkinligiService.yanitaDonustur(etkinlik, bakan)`** → `EtkinlikYaniti`: rotanın tamamını herkes görür. Giriş yapmayan buluşma yerini, açıklamayı ve katılımcıları görmez.
+- Gönderilerde kesme işini **`KonumGizliligi.kirp(koordinatlar)`** yapar: başlangıç ve bitişin en az 200 metre çevresi çıkarılır.
 - Hangi gönderinin görüneceğine **`PostService.gorunenler(postlar, bakan)`** karar verir (görünürlük seçimi, engel, askı).
 
 ### 0.4 Repository metotları nereden geliyor?
@@ -218,7 +218,7 @@ Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir ke
 
 **Tür filtreleri (Tümü / Koşu / Bisiklet...)**: `GET /feed?tur=...` → **S1**
 
-**Filtre kutuları (Kimden / İl / Sırala)**: seçim yapılınca `uygulama.js > filtreleriBaslat()` sayfayı yeni adresle açar: `GET /feed?il=...&arkadaslar=true...` → **S1**
+**Filtre kutuları (Kimden / İl / Sırala)**: "Filtrele" düğmesine basınca açılır. **Uygula**ya basınca `uygulama.js > filtreleriBaslat()` sayfayı yeni adresle açar: `GET /feed?il=...&arkadaslar=true...` → **S1**
 - **Başlangıcı / Bitişi en yakın**: `yakinaGoreSirala()` tarayıcıdan konum izni ister ve gelen kartları uzaklığa göre dizer. Konum sunucuya gönderilmez.
 
 **Giriş Yap** (giriş yapmamışsan): `GET /login?redirect=/feed` → **S5**
@@ -316,7 +316,7 @@ Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir ke
 
 **Tür filtreleri**: `GET /routes?tur=...` → **S7**
 
-**Filtre kutuları (Kimden / İl / Kişi sayısı / Sırala)**: seçim yapılınca `uygulama.js > filtreleriBaslat()` sayfayı yeni adresle açar: `GET /routes?il=...&arkadaslar=true...` → **S7**
+**Filtre kutuları (Kimden / İl / Kişi sayısı / Sırala)**: "Filtrele" düğmesine basınca açılır. **Uygula**ya basınca `uygulama.js > filtreleriBaslat()` sayfayı yeni adresle açar: `GET /routes?il=...&arkadaslar=true...` → **S7**
 - **Başlangıcı / Bitişi en yakın**: `yakinaGoreSirala()` tarayıcıdan konum izni ister ve gelen kartları uzaklığa göre dizer. Konum sunucuya gönderilmez.
 
 **"Rotamı Paylaş"** butonları: sunucuya gitmez, kayıtlı rotalarını gösteren pencereyi açar (`rotaSecimPenceresiniAc()`). Liste S7 açılırken zaten modele konmuştu.

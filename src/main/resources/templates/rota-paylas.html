@@ -98,7 +98,7 @@
                         <span th:text="${etkinlik != null} ? 'Değişiklikleri Kaydet' : 'Rotayı Paylaş'">Rotayı Paylaş</span>
                     </button>
                     <p class="form-hint" th:if="${etkinlik != null}">Katılımcılara neyin değiştiği bildirilir ve grup sohbetine yazılır. Rota ve kişi sayısı şartı değiştirilemez; bunlar için yeni etkinlik paylaş.</p>
-                    <p class="form-hint" th:if="${etkinlik == null}">Paylaşınca herkes rotayı görüp katılabilir. Katılanlar otomatik olarak grup sohbetine eklenir; saat geldiğinde canlı takip başlar.</p>
+                    <p class="form-hint" th:if="${etkinlik == null}">Paylaşınca herkes rotanın tamamını görüp katılabilir; başlangıcı ya da bitişi evin olmasın. Katılanlar otomatik olarak grup sohbetine eklenir; saat geldiğinde canlı takip başlar.</p>
                     <p class="form-hint" th:if="${etkinlik == null}">Etkinliği sen düzenlersin: rotanın uygunluğundan ve gereken izinlerden sen sorumlusun. Ücretli etkinlik düzenlenemez. <a th:href="@{/kullanim-kosullari}" target="_blank">Kullanım Koşulları</a></p>
                 </form>
             </div>

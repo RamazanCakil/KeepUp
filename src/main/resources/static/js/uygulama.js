@@ -289,13 +289,14 @@
     function filtreleriBaslat() {
         const form = document.getElementById('listeFiltresi');
         if (!form) return;
-        form.addEventListener('change', () => {
+        form.addEventListener('submit', e => {
+            e.preventDefault();
             const secilenler = new URLSearchParams([...new FormData(form)].filter(([, deger]) => deger));
             const adres = form.getAttribute('action') + (secilenler.size ? '?' + secilenler : '');
             window.location.href = secilenler.has('arkadaslar') && !ben.girisYapildi ? '/login?redirect=' + encodeURIComponent(adres) : adres;
         });
-        // Geri tuşuyla dönülünce kutular, listelenen filtreyi göstersin
-        window.addEventListener('pageshow', e => { if (e.persisted) form.reset(); });
+        // Geri tuşuyla dönülünce küçük düğme ve kutular, listelenen filtreyi göstersin
+        window.addEventListener('pageshow', e => { if (e.persisted) { form.reset(); form.closest('details').open = false; } });
         const uc = form.elements.sirala.value;
         if (uc === 'baslangic' || uc === 'bitis') yakinaGoreSirala(uc);
     }

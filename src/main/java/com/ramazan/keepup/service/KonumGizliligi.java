@@ -14,8 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Başkasına gösterilen rotalardan başlangıç ve bitiş çevresini çıkarır; orası çoğu zaman kişinin evidir.
- * Kırpma sunucuda yapılır, gizlenen noktalar tarayıcıya hiç gitmez.
+ * Başkasına gösterilen gönderilerin rotasından başlangıç ve bitiş çevresini çıkarır; orası çoğu zaman kişinin evidir.
+ * Etkinlik olarak paylaşılan rotalar kırpılmaz, herkes tamamını görür. Kırpma sunucuda yapılır, gizlenen noktalar tarayıcıya hiç gitmez.
  *
  * Gizli bölge, merkezi gerçek noktadan 50-200 m kaydırılmış 400 m yarıçaplı bir dairedir: gerçek noktanın en az 200 m
  * çevresi her zaman gizlidir. Merkez kaydırılmasaydı, dairenin kenarında biten birkaç rotadan ev hesaplanabilirdi.

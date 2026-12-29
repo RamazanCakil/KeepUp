@@ -21,11 +21,8 @@ export type Rota = {
   yukseklikKazanci: number | null; baslangicKonumAdi: string | null; bitisKonumAdi: string | null; rotaKoordinatlariJson: string; zorluk: string;
 };
 
-/** Etkinliğin rotası. uclariGizli: başlangıç ve bitiş çevresi sunucuda çıkarıldı (yalnızca katılanlar tamamını görür) */
-export type EtkinlikRotasi = Rota & { uclariGizli: boolean };
-
 export type Etkinlik = {
-  id: number; rota: EtkinlikRotasi; baslik: string; etkinlikTarihi: string; etkinlikSaati: string; baslangicZamani: string | null;
+  id: number; rota: Rota; baslik: string; etkinlikTarihi: string; etkinlikSaati: string; baslangicZamani: string | null;
   bulusmaNoktasi: string | null; uzunAciklama: string | null; aktiviteTuru: AktiviteTuru; zorluk: string; durum: EtkinlikDurumu;
   organizator: Kullanici | null; organizatorAdSoyad: string; organizatorAvatarUrl: string | null;
   katilimcilar: Katilimci[]; katilimciSayisi: number;

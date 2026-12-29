@@ -11,9 +11,9 @@ import java.util.List;
 
 /**
  * Bir etkinliğin, bakan kişiye göre hazırlanmış hali (hem sayfalar hem mobil uygulama bunu kullanır):
- *  - giriş yapmamış: rotanın başı ve sonu gizli; buluşma yeri, açıklama ve katılımcılar yok
- *  - giriş yapmış: rotanın başı ve sonu gizli
- *  - katılımcı ve düzenleyen: her şey (canlı takip için tam rota gerekir)
+ *  - herkes: rotanın tamamı
+ *  - giriş yapmamış: buluşma yeri, açıklama ve katılımcılar yok
+ *  - katılımcı ve düzenleyen: ayrıca kayıtlı rotanın kendi adı ve notu
  * Kişi sayısı şartı tamamlanana kadar katılımcı listesinde herkes yalnızca düzenleyeni ve kendisini görür.
  */
 @Getter
@@ -61,7 +61,5 @@ public class EtkinlikYaniti {
         private String baslangicKonumAdi;
         private String bitisKonumAdi;
         private String rotaKoordinatlariJson;
-        /** Doğruysa çizginin iki ucu rotanın gerçek başı ve sonu değildir */
-        private boolean uclariGizli;
     }
 }

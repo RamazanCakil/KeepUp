@@ -28,7 +28,7 @@
             </div>
 
             <!-- FİLTRELER -->
-            <form th:replace="~{fragments/layout :: listeFiltresi('/feed', false)}"></form>
+            <div th:replace="~{fragments/layout :: listeFiltresi('/feed', false)}"></div>
 
             <!-- AKTİVİTENİ PAYLAŞ KUTUSU -->
             <div class="share-box-card share-box-static" th:if="${mevcutKullanici == null}">

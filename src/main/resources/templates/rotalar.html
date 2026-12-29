@@ -36,7 +36,7 @@
             </div>
 
             <!-- FİLTRELER -->
-            <form th:replace="~{fragments/layout :: listeFiltresi('/routes', true)}"></form>
+            <div th:replace="~{fragments/layout :: listeFiltresi('/routes', true)}"></div>
 
             <th:block th:if="${#lists.isEmpty(paylasilanRotalar) && filtre.seciliMi()}"><div th:replace="~{fragments/layout :: filtreBos('/routes')}"></div></th:block>
             <div class="empty-state" th:if="${#lists.isEmpty(paylasilanRotalar) && !filtre.seciliMi()}">
@@ -78,7 +78,7 @@
 
                     <a th:href="@{'/events/' + ${ev.id}}" class="route-map-tap-link">
                         <div class="shared-mini-map-box">
-                            <div class="shared-leaflet-mini-map" data-route-map="static" th:attr="data-coords=${ev.rota.rotaKoordinatlariJson}, data-uclari-gizli=${ev.rota.uclariGizli}"></div>
+                            <div class="shared-leaflet-mini-map" data-route-map="static" th:attr="data-coords=${ev.rota.rotaKoordinatlariJson}"></div>
                             <div class="mini-map-badge">
                                 <span th:text="${ev.rota.mesafeKm + ' km'}">12.4 km</span>
                                 <span class="separator">•</span>

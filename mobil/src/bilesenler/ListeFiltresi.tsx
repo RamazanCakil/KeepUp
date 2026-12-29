@@ -34,8 +34,9 @@ export function useListeFiltresi() {
   return { filtre, konum, konumAliniyor, degis, sirala, temizle };
 }
 
-/** Akış ve Rotalar başındaki filtre düğmeleri (sitedeki listeFiltresi) */
+/** Akış ve Rotalar başındaki filtre (sitedeki listeFiltresi): kapalıyken tek satırlık düğme, dokununca seçenekler açılır */
 export function ListeFiltresi({ f, rotaMi }: { f: ReturnType<typeof useListeFiltresi>; rotaMi?: boolean }) {
+  const [buyuk, setBuyuk] = useState(false);
   const [acik, setAcik] = useState<string | null>(null);
   const girisGerekli = useGirisGerekli();
   const { filtre, degis } = f;
@@ -68,10 +69,23 @@ export function ListeFiltresi({ f, rotaMi }: { f: ReturnType<typeof useListeFilt
     },
   ];
   const pencere = kutular.find((k) => k.ad === acik);
+  const secilenler = kutular.filter((k) => k.aktif).map((k) => (k.ad === 'Kişi sayısı' && k.deger === 'Yok' ? 'Kişi sayısı yok' : k.deger));
+  const ozet = f.konumAliniyor ? 'Konumun alınıyor...' : secilenler.join(' · ') || 'Filtrele';
 
   return (
     <View style={{ gap: 8 }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Pressable onPress={() => setBuyuk(!buyuk)} hitSlop={6} accessibilityRole="button" accessibilityLabel={secilenler.length ? `Filtrele, seçili: ${ozet}` : 'Filtrele'} accessibilityState={{ expanded: buyuk }}
+          style={[s.dugme, secilenler.length > 0 && s.aktif]}>
+          <Feather name="sliders" size={14} color={secilenler.length ? renk.anaKoyu : renk.metin} />
+          <Yazi kalinlik="kalin" boyut={13} renkli={secilenler.length ? renk.anaKoyu : renk.metin} numberOfLines={1} style={{ flexShrink: 1 }}>{ozet}</Yazi>
+          <Feather name={buyuk ? 'chevron-up' : 'chevron-down'} size={15} color={renk.soluk} />
+        </Pressable>
+        {seciliMi(filtre) && (
+          <Pressable onPress={f.temizle} hitSlop={10} accessibilityRole="button" accessibilityLabel="Filtreleri temizle"><Feather name="x" size={18} color={renk.soluk} /></Pressable>
+        )}
+      </View>
+      {buyuk && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {kutular.map((k) => (
           <Pressable key={k.ad} onPress={() => setAcik(k.ad)} accessibilityRole="button" accessibilityLabel={`${k.ad}: ${k.deger}`} style={[s.kutu, k.aktif && s.aktif]}>
             <View style={{ flex: 1 }}>
@@ -81,10 +95,7 @@ export function ListeFiltresi({ f, rotaMi }: { f: ReturnType<typeof useListeFilt
             <Feather name="chevron-down" size={16} color={renk.soluk} />
           </Pressable>
         ))}
-      </View>
-      {seciliMi(filtre) && (
-        <Pressable onPress={f.temizle} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}><Yazi kalinlik="kalin" boyut={13} renkli={renk.anaKoyu}>✕ Filtreleri temizle</Yazi></Pressable>
-      )}
+      </View>}
       {pencere && (
         <Pencere baslik={pencere.ad} kapat={() => setAcik(null)}>
           <View accessibilityRole="radiogroup">
@@ -106,6 +117,7 @@ export const UzaklikSatiri = ({ metin }: { metin: string | null }) =>
   metin ? <Yazi kalinlik="kalin" boyut={13} renkli={renk.anaKoyu} style={{ paddingHorizontal: 4, paddingBottom: 6 }}>{metin}</Yazi> : null;
 
 const s = StyleSheet.create({
+  dugme: { flexShrink: 1, minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: '#fff', borderWidth: 1.5, borderColor: renk.cizgi, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 },
   kutu: { flexGrow: 1, flexBasis: '45%', minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', borderWidth: 1.5, borderColor: renk.cizgi, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 6 },
   aktif: { borderColor: renk.ana, backgroundColor: '#f0fdf4' },
   satir: { flexDirection: 'row', alignItems: 'center', minHeight: 46, borderBottomWidth: 1, borderColor: renk.cizgi },

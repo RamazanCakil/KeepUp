@@ -34,7 +34,7 @@ export function EtkinlikKarti({ etkinlik: e, benimId }: { etkinlik: Etkinlik; be
           <Yazi kalinlik="cokKalin" boyut={18}>{e.baslik}</Yazi>
           {benimMi ? <Etiket yazi="🌟 Senin paylaşımın" zemin="#fef9c3" renkli="#854d0e" /> : katildim ? <Etiket yazi="✓ Katıldın" zemin={renk.anaAcik} renkli={renk.anaKoyu} /> : null}
         </View>
-        <SabitHarita koordinatlar={e.rota.rotaKoordinatlariJson} uclariGizli={e.rota.uclariGizli} boy={180} />
+        <SabitHarita koordinatlar={e.rota.rotaKoordinatlariJson} boy={180} />
         <View style={s.haritaUstu}><Yazi kalinlik="kalin" boyut={12} renkli="#fff">{km(e.rota.mesafeKm)} • ~{e.rota.tahminiDakika} dk</Yazi></View>
 
         <View style={{ padding: 14, gap: 10 }}>

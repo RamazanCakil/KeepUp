@@ -109,21 +109,18 @@ class GizlilikVeGirisTests {
         GrupEtkinligi e = etkinlik(duzenleyen, katilimci);
         for (String adres : List.of("/api/events/" + e.getId(), "/events/" + e.getId(), "/api/events", "/routes")) {
             yap(get(adres), null).andExpect(status().isOk()).andExpect(content().string(allOf(containsString("Pazar koşusu"),
-                    not(containsString("Sakli")), not(containsString(EV)), not(containsString("41.012345")), not(containsString(katilimci.getKullaniciAdi())))));
+                    not(containsString("Sakli")), containsString(EV), not(containsString(katilimci.getKullaniciAdi())))));
         }
         for (String adres : List.of("/api/events/" + e.getId(), "/events/" + e.getId())) {
             yap(get(adres), yabanci).andExpect(status().isOk()).andExpect(content().string(allOf(containsString("SakliBulusma"), containsString(katilimci.getKullaniciAdi()),
-                    not(containsString("41.012345")), not(containsString("SakliSokak")), not(containsString("SakliBitis")), not(containsString("SakliRotaNotu")))));
+                    containsString(EV), containsString("SakliBitis"), not(containsString("SakliRotaNotu")))));
             for (Kullanici k : List.of(duzenleyen, katilimci)) {
                 yap(get(adres), k).andExpect(status().isOk()).andExpect(content().string(containsString(EV)));
             }
         }
-        yap(get("/api/events/" + e.getId()), null).andExpect(jsonPath("$.girisGerekli").value(true)).andExpect(jsonPath("$.katilimciSayisi").value(2))
-                .andExpect(jsonPath("$.rota.uclariGizli").value(true));
-        yap(get("/api/events/" + e.getId()), katilimci).andExpect(jsonPath("$.katilimciMi").value(true)).andExpect(jsonPath("$.rota.uclariGizli").value(false));
+        yap(get("/api/events/" + e.getId()), null).andExpect(jsonPath("$.girisGerekli").value(true)).andExpect(jsonPath("$.katilimciSayisi").value(2));
+        yap(get("/api/events/" + e.getId()), katilimci).andExpect(jsonPath("$.katilimciMi").value(true));
         yap(get("/users/" + katilimci.getKullaniciAdi()), null).andExpect(status().isOk()).andExpect(content().string(not(containsString("Pazar koşusu"))));
-        // Kırpılmış rota veritabanına yazılmamalı
-        assertEquals(ROTA, rotalar.findById(e.getRota().getId()).orElseThrow().getRotaKoordinatlariJson());
     }
 
     // ---- Gönderi ----

@@ -118,39 +118,54 @@
      th:alt="''" th:title="${ad}" th:class="${sinif}"
      onerror="this.onerror=null;this.src='/images/avatar.svg';">
 
-<!-- LİSTE FİLTRELERİ: seçim yapılınca sayfa yeni filtreyle açılır (uygulama.js) -->
-<form th:fragment="listeFiltresi(sayfa, rotaMi)" class="filter-bar" id="listeFiltresi" method="get" th:action="@{${sayfa}}" autocomplete="off">
-    <input type="hidden" name="tur" th:if="${filtre.tur != null}" th:value="${filtre.tur.name()}">
-    <label>Kimden
-        <select name="arkadaslar">
-            <option value="">Herkes</option>
-            <option value="true" th:selected="${filtre.arkadaslar}">Arkadaşlarım (takip ettiklerim)</option>
-        </select>
-    </label>
-    <label>İl
-        <select name="il">
-            <option value="">Tüm iller</option>
-            <option th:each="i : ${iller}" th:value="${i.plaka}" th:text="${i.ad}" th:selected="${filtre.il == i.plaka}">İstanbul</option>
-        </select>
-    </label>
-    <label th:if="${rotaMi}">Kişi sayısı
-        <select name="kisi">
-            <option value="">Hepsi</option>
-            <option th:each="n : ${#numbers.sequence(3, 6)}" th:value="${n}" th:text="${n + ' kişi'}" th:selected="${filtre.kisi == '' + n}">3 kişi</option>
-            <option value="yok" th:selected="${filtre.kisi == 'yok'}">Yok</option>
-        </select>
-    </label>
-    <label>Sırala
-        <select name="sirala">
-            <option value="" th:text="${rotaMi} ? 'Tarihi en yakın' : 'En son'">En son</option>
-            <option value="yeni" th:if="${rotaMi}" th:selected="${filtre.sirala == 'yeni'}">En son paylaşılan</option>
-            <option value="baslangic" th:selected="${filtre.sirala == 'baslangic'}">Başlangıcı en yakın</option>
-            <option value="bitis" th:selected="${filtre.sirala == 'bitis'}">Bitişi en yakın</option>
-        </select>
-    </label>
-    <a class="filter-clear" th:if="${filtre.seciliMi()}" th:href="@{${sayfa}}">✕ Filtreleri temizle</a>
+<!-- LİSTE FİLTRELERİ: küçük bir düğmedir, basınca seçenekler açılır; "Uygula" sayfayı yeni filtreyle açar (uygulama.js) -->
+<div th:fragment="listeFiltresi(sayfa, rotaMi)" class="filter-box">
+    <details>
+        <summary class="filter-toggle" th:classappend="${filtre.seciliMi()} ? 'active'">
+            <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>
+            <span th:unless="${filtre.seciliMi()}">Filtrele</span>
+            <span class="filter-summary" th:if="${filtre.seciliMi()}">
+                <span th:if="${filtre.arkadaslar}">Arkadaşlarım</span>
+                <span th:each="i : ${iller}" th:if="${i.plaka == filtre.il}" th:text="${i.ad}">İstanbul</span>
+                <span th:if="${rotaMi && filtre.kisi != null}" th:text="${filtre.kisi == 'yok' ? 'Kişi sayısı yok' : filtre.kisi + ' kişi'}">3 kişi</span>
+                <span th:if="${filtre.sirala != null}" th:switch="${filtre.sirala}"><th:block th:case="'yeni'">En son</th:block><th:block th:case="'baslangic'">Başlangıcı en yakın</th:block><th:block th:case="'bitis'">Bitişi en yakın</th:block></span>
+            </span>
+        </summary>
+        <form class="filter-bar" id="listeFiltresi" method="get" th:action="@{${sayfa}}" autocomplete="off">
+            <input type="hidden" name="tur" th:if="${filtre.tur != null}" th:value="${filtre.tur.name()}">
+            <label>Kimden
+                <select name="arkadaslar">
+                    <option value="">Herkes</option>
+                    <option value="true" th:selected="${filtre.arkadaslar}">Arkadaşlarım (takip ettiklerim)</option>
+                </select>
+            </label>
+            <label>İl
+                <select name="il">
+                    <option value="">Tüm iller</option>
+                    <option th:each="i : ${iller}" th:value="${i.plaka}" th:text="${i.ad}" th:selected="${filtre.il == i.plaka}">İstanbul</option>
+                </select>
+            </label>
+            <label th:if="${rotaMi}">Kişi sayısı
+                <select name="kisi">
+                    <option value="">Hepsi</option>
+                    <option th:each="n : ${#numbers.sequence(3, 6)}" th:value="${n}" th:text="${n + ' kişi'}" th:selected="${filtre.kisi == '' + n}">3 kişi</option>
+                    <option value="yok" th:selected="${filtre.kisi == 'yok'}">Yok</option>
+                </select>
+            </label>
+            <label>Sırala
+                <select name="sirala">
+                    <option value="" th:text="${rotaMi} ? 'Tarihi en yakın' : 'En son'">En son</option>
+                    <option value="yeni" th:if="${rotaMi}" th:selected="${filtre.sirala == 'yeni'}">En son paylaşılan</option>
+                    <option value="baslangic" th:selected="${filtre.sirala == 'baslangic'}">Başlangıcı en yakın</option>
+                    <option value="bitis" th:selected="${filtre.sirala == 'bitis'}">Bitişi en yakın</option>
+                </select>
+            </label>
+            <button type="submit" class="btn-primary btn-sm">Uygula</button>
+        </form>
+    </details>
+    <a class="filter-clear" th:if="${filtre.seciliMi()}" th:href="@{${sayfa}}" aria-label="Filtreleri temizle" title="Filtreleri temizle">✕</a>
     <p class="filter-status" id="filtreDurumu" role="status" hidden></p>
-</form>
+</div>
 
 <div th:fragment="filtreBos(sayfa)" class="empty-state">
     <div class="empty-icon">🔍</div>
