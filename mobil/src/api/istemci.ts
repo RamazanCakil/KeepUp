@@ -47,8 +47,8 @@ export async function api<T = unknown>(yol: string, { method = 'GET', body }: Se
   return veri as T;
 }
 
-/** Fotoğraf yükler, sunucudaki adresini döndürür. */
-export async function gorselYukle(uri: string): Promise<string> {
+/** Fotoğraf yükler (sunucu küçültür), sunucudaki adresini döndürür. */
+export async function gorselYukle(uri: string, avatarMi = false): Promise<string> {
   const form = new FormData();
   if (Platform.OS === 'web') {
     form.append('dosya', await (await fetch(uri)).blob(), 'foto.jpg');
@@ -56,7 +56,7 @@ export async function gorselYukle(uri: string): Promise<string> {
     const { File } = await import('expo-file-system');
     form.append('dosya', new File(uri) as unknown as Blob);
   }
-  return (await api<{ url: string }>('/api/upload', { method: 'POST', body: form })).url;
+  return (await api<{ url: string }>(`/api/upload${avatarMi ? '?avatar=true' : ''}`, { method: 'POST', body: form })).url;
 }
 
 export const hataMetni = (e: unknown) => (e instanceof Error ? e.message : 'Beklenmeyen bir hata oluştu.');

@@ -32,6 +32,11 @@ public record ListeFiltresi(AktiviteTuru tur, Integer il, Boolean arkadaslar, St
         return il != null || arkadaslar || kisi != null || sirala != null;
     }
 
+    /** En yakına göre sıralamayı tarayıcı ve uygulama yapar; bunun için listenin tamamı gerekir. */
+    public boolean yakinaGoreMi() {
+        return "baslangic".equals(sirala) || "bitis".equals(sirala);
+    }
+
     /** Diğer filtreler korunarak bu türün bağlantısı */
     public String turAdresi(String sayfa, AktiviteTuru yeniTur) {
         UriComponentsBuilder adres = UriComponentsBuilder.fromPath(sayfa);

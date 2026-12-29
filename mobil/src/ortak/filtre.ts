@@ -21,6 +21,25 @@ export function filtreSorgusu(f: Filtre): string {
   return p.length ? `?${p.join('&')}` : '';
 }
 
+/** En yakına göre sıralama telefonda yapılır; bunun için listenin tamamı gerekir. */
+export const yakinaGoreMi = (f: Filtre) => f.sirala === 'baslangic' || f.sirala === 'bitis';
+
+/** Akış bir seferde bu kadar gönderi okur. */
+export const AKIS_PARCASI = 10;
+
+/** Akışın bir parçasının adresi. once: yalnızca bu numaralı gönderiden eskiler */
+export function akisAdresi(f: Filtre, adet: number, once?: number): string {
+  const sorgu = filtreSorgusu(f);
+  if (yakinaGoreMi(f)) return `/api/posts${sorgu}`;
+  return `/api/posts${sorgu}${sorgu ? '&' : '?'}adet=${adet}${once === undefined ? '' : `&once=${once}`}`;
+}
+
+/** Yeni parçayı listenin sonuna ekler; listede zaten olanı ikinci kez eklemez. */
+export function parcaEkle<T extends { id: number }>(liste: T[], parca: T[]): T[] {
+  const varolan = new Set(liste.map((o) => o.id));
+  return [...liste, ...parca.filter((o) => !varolan.has(o.id))];
+}
+
 export type Uzakliklar = Map<number, number>;
 
 /** Rotanın seçilen ucu en yakın olandan uzağa dizer. Sıralama yakına göre değilse liste aynen döner. */

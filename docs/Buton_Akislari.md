@@ -61,7 +61,7 @@ Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir ke
 ### S1. Akış: `GET /` veya `GET /feed` (opsiyonel `?tur=RUNNING&il=34&arkadaslar=true&sirala=baslangic`)
 - **Controller:** `AnasayfaController.akis(filtre, model)`: adresteki seçimler `ListeFiltresi` nesnesine dolar.
 - **Service:** `AuthService.mevcutKullaniciVeyaNull()`: giriş yapan kullanıcıyı alır (yoksa null).
-- **Service:** `PostService.getAkis(filtre, ben)`: herkese açık gönderileri ve takip ettiklerimin takipçilerine açtığı gönderileri getirir.
+- **Service:** `PostService.getAkisParcasi(filtre, ben, once, 11)`: 10'ar gönderi, sayfanın sonuna yaklaşınca `uygulama.js > akisiSurdur` devamını ister (en yakına göre sıralamada hepsi: `getAkis`); herkese açık gönderileri ve takip ettiklerimin takipçilerine açtığı gönderileri getirir.
   - **Repository:** tür yoksa `PostRepository.findByGorunurlukInOrderByOlusturulmaZamaniDesc([PUBLIC, FOLLOWERS])`, tür varsa `findByGorunurlukInAndAktiviteTuruOrderByOlusturulmaZamaniDesc([PUBLIC, FOLLOWERS], tur)` → `posts`
   - "Arkadaşlarım" seçiliyse yalnızca takip ettiklerim kalır: `TakipRepository.findTakipEdilenKullaniciIdleri(benId)` → `follows`
   - İl seçiliyse `IlService.ildeMi(koordinatlar, plaka)`: rotanın başlangıcı ya da bitişi o ilin sınırları içinde mi? Sınırlar `resources/iller.txt` dosyasındadır, veritabanına ya da dışarıya sorulmaz.
@@ -558,9 +558,9 @@ Sayfa her 4 saniyede `GET /api/events/{id}/safety` çağırır: `GuvenlikRestCon
 **← Geri**: `GET /profile?sekme=activities` → **S3**
 
 **Fotoğraf seç (dosya alanı)**: `POST /api/upload` (multipart, alan adı `dosya`)
-- **JS:** `KeepUp.gorselYukle(dosya)` (uygulama.js)
+- **JS:** `KeepUp.gorselYukle(dosya)` (uygulama.js), fotoğrafı göndermeden önce 1280 piksele küçültür
 - **Controller:** `DosyaYuklemeController.dosyaYukle(MultipartFile dosya)`
-- **Service:** `DosyaDepolamaService.gorselKaydet(dosya, kullaniciId)`
+- **Service:** `DosyaDepolamaService.gorselKaydet(dosya, kullaniciId, enFazla)`: `GorselTemizleyici` gizli bilgileri siler, `GorselKucultucu` büyükse küçültür
   - Sadece JPG/PNG/WEBP/GIF kabul eder, rastgele (UUID) dosya adı verir.
   - **Repository YOK:** dosya diskteki `uploads/` klasörüne yazılır, veritabanına değil.
 - **Sonuç:** JSON `{url: "/uploads/xxx.jpg"}`; fotoğraf önizlemede görünür.
@@ -756,7 +756,7 @@ Bunlar çalışıyor ama arayüzden çağrılmıyor (Postman ile denenebilir; su
 | `GET /api/events/{id}` | `GrupEtkinligiRestController.getEtkinlikById` | `GrupEtkinligiService.getEtkinlikById` → `findById` |
 | `GET /api/routes` | `RotaRestController.getRotalarim` | `RotaService.getKullaniciRotalari` → `RotaRepository.findByKullaniciIdOrderBy...` |
 | `GET /api/routes/{id}` | `RotaRestController.getRotaById` | `RotaService.getSahipOlunanRota` → `RotaRepository.findById` |
-| `GET /api/posts` | `PostRestController.getPostlar` | `PostService.getAkis` → `PostRepository.findByGorunurluk...` |
+| `GET /api/posts` | `PostRestController.getPostlar` | `PostService.getAkisParcasi` (adet verilirse) ya da `getAkis` → `PostRepository` |
 | `GET /api/posts/{id}` | `PostRestController.getPostById` | `PostService.getPostById` → `PostRepository.findById` |
 | `GET /api/comments/post/{postId}` | `YorumRestController.getPostYorumlari` | (service yok) `YorumRepository.findByPostIdOrderByOlusturulmaZamaniAsc` |
 | `GET /api/users/{id}/profile` | `KullaniciRestController.getKullaniciProfili` | `KullaniciService.idIleBul`, `TakipService`, `AktiviteRepository.sum...`, `RotaRepository` |

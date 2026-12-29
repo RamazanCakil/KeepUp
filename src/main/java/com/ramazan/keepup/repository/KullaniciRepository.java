@@ -20,6 +20,9 @@ public interface KullaniciRepository extends JpaRepository<Kullanici, Long> {
     Optional<Kullanici> findByEmail(String email);
     boolean existsByKullaniciAdi(String kullaniciAdi);
 
+    @Query("SELECT DISTINCT k.avatarUrl FROM Kullanici k WHERE k.avatarUrl IS NOT NULL")
+    List<String> findAvatarUrlleri();
+
     /** Üyelik süresi değiştirilirken aynı kullanıcı için ikinci bir işlem beklesin. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT k FROM Kullanici k WHERE k.id = :id")

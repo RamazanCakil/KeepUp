@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.util.List;
 import java.util.Objects;
@@ -32,11 +33,24 @@ public class AnasayfaController {
     private final EngellemeService engellemeService;
     private final IlService ilService;
 
-    /** Akış: herkesin paylaştığı aktiviteler (giriş gerekmez) */
+    /** Akış sayfasında bir seferde gösterilen gönderi */
+    private static final int AKIS_PARCASI = 10;
+
+    /** Akış: herkesin paylaştığı aktiviteler (giriş gerekmez). once: yalnızca bu numaralı gönderiden eskiler */
     @GetMapping({"/", "/feed"})
-    public String akis(@ModelAttribute("filtre") ListeFiltresi filtre, Model model) {
+    public String akis(@ModelAttribute("filtre") ListeFiltresi filtre, @RequestParam(name = "once", required = false) Long once, Model model) {
         Kullanici ben = authService.mevcutKullaniciVeyaNull();
-        List<Post> postlar = postService.getAkis(filtre, ben);
+        List<Post> postlar;
+        if (filtre.yakinaGoreMi()) {
+            postlar = postService.getAkis(filtre, ben);
+        } else {
+            postlar = postService.getAkisParcasi(filtre, ben, once, AKIS_PARCASI + 1); // fazladan biri: devamı var mı?
+            if (postlar.size() > AKIS_PARCASI) {
+                postlar = postlar.subList(0, AKIS_PARCASI);
+                model.addAttribute("sonrakiAdres", UriComponentsBuilder.fromUriString(filtre.turAdresi("/feed", filtre.tur()))
+                        .queryParam("once", postlar.getLast().getId()).toUriString());
+            }
+        }
         model.addAttribute("postlar", postService.yanitlaraDonustur(postlar, ben));
         model.addAttribute("yorumSayilari", postService.getYorumSayilari(postlar, ben));
         model.addAttribute("begenilenIdler", postService.begenilenPostIdleri(ben));

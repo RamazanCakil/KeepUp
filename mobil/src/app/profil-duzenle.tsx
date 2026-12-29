@@ -31,7 +31,7 @@ function Form({ profil }: { profil: Profil }) {
       const [uri] = await fotografSec(1);
       if (!uri) return;
       setYukleniyor(true);
-      setAvatar(await gorselYukle(uri));
+      setAvatar(await gorselYukle(uri, true));
     } catch (e) { bildir(hataMetni(e), 'hata'); }
     finally { setYukleniyor(false); }
   };

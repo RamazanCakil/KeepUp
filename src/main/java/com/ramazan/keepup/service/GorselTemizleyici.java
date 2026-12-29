@@ -12,7 +12,7 @@ import java.util.Set;
 /**
  * Yüklenen fotoğrafın gerçekten fotoğraf olduğunu ilk baytlarından anlar ve içindeki gizli bilgileri siler.
  * Telefonlar fotoğrafa çekildiği yerin GPS konumunu yazar; silinmezse fotoğrafı indiren herkes evin adresini görebilir.
- * Görüntüye dokunulmaz, kalite düşmez. JPEG'de yalnızca "fotoğraf hangi yöne dönük" bilgisi korunur.
+ * Burada görüntüye dokunulmaz; küçültmeyi GorselKucultucu yapar. JPEG'de yalnızca "fotoğraf hangi yöne dönük" bilgisi korunur.
  */
 public final class GorselTemizleyici {
 
@@ -74,6 +74,11 @@ public final class GorselTemizleyici {
         cikti.writeBytes(govde.toByteArray());
         cikti.writeBytes(new byte[]{(byte) 0xFF, (byte) 0xD9});
         return cikti.toByteArray();
+    }
+
+    /** temizle()'den çıkmış JPEG'in yönü: baştaki EXIF parçası yonBilgisi()'nin yazdığıdır. */
+    static int yon(byte[] temizJpeg) {
+        return basliyor(temizJpeg, 2, 0xFF, 0xE1) && basliyor(temizJpeg, 6, 'E', 'x', 'i', 'f') ? temizJpeg[31] : 1;
     }
 
     /** EXIF içindeki 0x0112 (yön) alanı; okunamazsa 1 (düz). */

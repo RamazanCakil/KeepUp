@@ -66,6 +66,39 @@ class ListeFiltresiTests {
     }
 
     @Test
+    void akisParcaParcaGelir() throws Exception {
+        int[] n = new int[6];
+        for (int i = 0; i < 6; i++) n[i] = post(arkadas, i == 2 ? ANKARADAN_ESKISEHIRE : BURSA, i == 1 ? Gorunurluk.PRIVATE : Gorunurluk.FOLLOWERS);
+        idler("/api/posts?arkadaslar=true&adet=2", ben, contains(n[5], n[4]));
+        idler("/api/posts?arkadaslar=true&adet=2&once=" + n[4], ben, contains(n[3], n[2]));
+        idler("/api/posts?arkadaslar=true&adet=2&once=" + n[2], ben, contains(n[0]));   // gizli olan atlanır, liste biter
+        idler("/api/posts?arkadaslar=true&il=16&adet=3&once=" + n[5], ben, contains(n[4], n[3], n[0]));
+        idler("/api/posts?arkadaslar=true&adet=3&once=" + n[5], null, empty());
+        postlar.deleteById((long) n[4]);                                                 // kaldığım gönderi silinse de devam eder
+        idler("/api/posts?arkadaslar=true&adet=2&once=" + n[4], ben, contains(n[3], n[2]));
+    }
+
+    @Test
+    void akisSayfasiOnGonderiVeDevamBaglantisiVerir() throws Exception {
+        for (int i = 0; i < 12; i++) post(yabanci, BURSA, Gorunurluk.PUBLIC);
+        String ilk = sayfa("/feed?tur=CYCLING");
+        org.junit.jupiter.api.Assertions.assertEquals(10, ilk.split("<article", -1).length - 1);
+        var m = java.util.regex.Pattern.compile("id=\"dahaFazla\" href=\"([^\"]+)\"").matcher(ilk);
+        org.junit.jupiter.api.Assertions.assertTrue(m.find());
+        String adres = m.group(1).replace("&amp;", "&");
+        org.junit.jupiter.api.Assertions.assertTrue(adres.startsWith("/feed?tur=CYCLING&once="), adres);
+        org.junit.jupiter.api.Assertions.assertTrue(sayfa(adres).split("<article", -1).length - 1 >= 2);
+        // En yakına göre sıralamada hepsi gelir
+        String yakin = sayfa("/feed?sirala=baslangic");
+        org.junit.jupiter.api.Assertions.assertFalse(yakin.contains("id=\"dahaFazla\""));
+        org.junit.jupiter.api.Assertions.assertTrue(yakin.split("<article", -1).length - 1 >= 12);
+    }
+
+    private String sayfa(String adres) throws Exception {
+        return mvc.perform(get(adres)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    @Test
     void rotalarKisiSayisiIlVeArkadasaGoreSuzulur() throws Exception {
         int uc = etkinlik(arkadas, BURSA, 3, 5), alti = etkinlik(yabanci, ANKARADAN_ESKISEHIRE, 6, 1), sartsiz = etkinlik(yabanci, BURSA, null, 3);
 
@@ -110,7 +143,7 @@ class ListeFiltresiTests {
     void sayfalarSeciliFiltreyiGosterirVeTurDegisinceKorur() throws Exception {
         etkinlik(yabanci, BURSA, 4, 2);
         istek("/routes?il=16&kisi=4&sirala=bitis", ben).andExpect(status().isOk())
-                .andExpect(content().string(containsString("/routes?tur=RUNNING&amp;il=16&amp;kisi=4&amp;sirala=bitis")))
+                .andExpect(content().string(containsString("/routes?tur=CYCLING&amp;il=16&amp;kisi=4&amp;sirala=bitis")))
                 .andExpect(content().string(matchesPattern("(?s).*<option value=\"16\" selected=\"selected\">Bursa</option>.*")))
                 .andExpect(content().string(matchesPattern("(?s).*<option value=\"4\" selected=\"selected\">4 kişi</option>.*")))
                 .andExpect(content().string(matchesPattern("(?s).*<option value=\"bitis\" selected=\"selected\">.*")))

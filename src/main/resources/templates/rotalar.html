@@ -47,7 +47,7 @@
             </div>
 
             <div class="posts-stream" id="postsStream">
-                <article class="post-card shared-route-card-clean" th:attr="data-coords=${ev.rota.rotaKoordinatlariJson}" th:each="ev : ${paylasilanRotalar}">
+                <article class="post-card shared-route-card-clean" th:attr="data-coords=${filtre.yakinaGoreMi()} ? ${ev.rota.rotaKoordinatlariJson}" th:each="ev : ${paylasilanRotalar}">
                     <p class="distance-line" hidden></p>
 
                     <div class="post-header">

@@ -13,6 +13,7 @@ import com.ramazan.keepup.repository.YorumRepository;
 import com.ramazan.keepup.repository.PostBegeniRepository;
 import com.ramazan.keepup.repository.PostRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,6 +45,41 @@ public class PostService {
         List<Post> postlar = aktiviteTuru == null
                 ? postRepository.findByGorunurlukInOrderByOlusturulmaZamaniDesc(AKISTAKILER)
                 : postRepository.findByGorunurlukInAndAktiviteTuruOrderByOlusturulmaZamaniDesc(AKISTAKILER, aktiviteTuru);
+        return suz(postlar, filtre, bakan);
+    }
+
+    /**
+     * Akışın sıradaki en fazla `adet` gönderisi. Az gönderi gelmesi listenin bittiğini gösterir.
+     * @param once yalnızca bu numaralı gönderiden eskiler; null ise en baştan
+     */
+    public List<Post> getAkisParcasi(ListeFiltresi filtre, Kullanici bakan, Long once, int adet) {
+        List<AktiviteTuru> turler = filtre.tur() == null ? List.of(AktiviteTuru.values()) : List.of(filtre.tur());
+        LocalDateTime zaman = LocalDateTime.of(9999, 1, 1, 0, 0);
+        long id = Long.MAX_VALUE;
+        if (once != null) {
+            Optional<Post> son = postRepository.findById(once);
+            id = once;
+            if (son.isEmpty()) { // bu arada silinmiş: ondan önce paylaşılanı da kapsayacak yerden sür
+                son = postRepository.findFirstByIdLessThanOrderByIdDesc(once);
+                if (son.isEmpty()) return List.of();
+                id = son.get().getId() + 1;
+            }
+            zaman = son.get().getOlusturulmaZamani();
+        }
+        List<Post> sonuc = new ArrayList<>();
+        // Filtreye ve gizliliğe takılanlar düşünce sayı eksik kalırsa devamı okunur; her turda daha büyük parça
+        for (int parca = adet; ; parca = Math.min(parca * 2, 200)) {
+            List<Post> okunan = postRepository.akisParcasi(AKISTAKILER, turler, zaman, id, Limit.of(parca));
+            sonuc.addAll(suz(okunan, filtre, bakan));
+            if (sonuc.size() >= adet) return sonuc.subList(0, adet);
+            if (okunan.size() < parca) return sonuc;
+            zaman = okunan.getLast().getOlusturulmaZamani();
+            id = okunan.getLast().getId();
+        }
+    }
+
+    /** Bakan kişinin göremeyeceklerini ve filtreye uymayanları çıkarır. */
+    private List<Post> suz(List<Post> postlar, ListeFiltresi filtre, Kullanici bakan) {
         if (filtre.arkadaslar()) {
             Set<Long> arkadaslar = arkadasIdleri(bakan);
             postlar = postlar.stream().filter(p -> p.getKullanici() != null && arkadaslar.contains(p.getKullanici().getId())).toList();

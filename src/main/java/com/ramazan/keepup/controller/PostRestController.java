@@ -6,6 +6,7 @@ import com.ramazan.keepup.data_transfer.ListeFiltresi;
 import com.ramazan.keepup.data_transfer.ApiYaniti;
 import com.ramazan.keepup.data_transfer.YorumOlusturmaIstegi;
 import com.ramazan.keepup.data_transfer.PostYaniti;
+import com.ramazan.keepup.model.Post;
 import com.ramazan.keepup.model.Yorum;
 import com.ramazan.keepup.model.Kullanici;
 import com.ramazan.keepup.service.AuthService;
@@ -29,9 +30,13 @@ public class PostRestController {
     private final AuthService authService;
 
     @GetMapping
-    public ResponseEntity<List<PostYaniti>> getPostlar(ListeFiltresi filtre) {
+    public ResponseEntity<List<PostYaniti>> getPostlar(ListeFiltresi filtre,
+                                                       @RequestParam(name = "once", required = false) Long once,
+                                                       @RequestParam(name = "adet", required = false) Integer adet) {
         Kullanici ben = authService.mevcutKullaniciVeyaNull();
-        return ResponseEntity.ok(postService.yanitlaraDonustur(postService.getAkis(filtre, ben), ben));
+        // adet verilmezse tüm liste döner (en yakına göre sıralama telefonda yapılır, hepsi gerekir)
+        List<Post> postlar = adet == null ? postService.getAkis(filtre, ben) : postService.getAkisParcasi(filtre, ben, once, Math.clamp(adet, 1, 100));
+        return ResponseEntity.ok(postService.yanitlaraDonustur(postlar, ben));
     }
 
     @GetMapping("/{id}")

@@ -12,8 +12,8 @@
     <title th:text="${baslik + ' | KeepUp'}">KeepUp</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⛰️</text></svg>">
     <th:block th:if="${leaflet}">
-        <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
-        <script src="/vendor/leaflet/leaflet.js"></script>
+        <link rel="stylesheet" th:href="@{/vendor/leaflet/leaflet.css}" href="/vendor/leaflet/leaflet.css">
+        <script th:src="@{/vendor/leaflet/leaflet.js}" src="/vendor/leaflet/leaflet.js"></script>
     </th:block>
     <link rel="stylesheet" th:href="@{/css/stil.css}" href="/css/stil.css">
     <script th:inline="javascript">

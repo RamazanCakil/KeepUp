@@ -98,11 +98,32 @@
         }, 10000);
     };
 
+    /** Fotoğrafı göndermeden önce tarayıcıda küçültür: yükleme de hızlanır. Olmazsa aslı gider, sunucu küçültür. */
+    async function fotografiKucult(dosya, enFazla) {
+        if (dosya.type === 'image/gif' || typeof createImageBitmap === 'undefined') return dosya;
+        try {
+            const resim = await createImageBitmap(dosya, { imageOrientation: 'from-image' });
+            const oran = enFazla / Math.max(resim.width, resim.height);
+            if (oran >= 1) return dosya;
+            const tuval = document.createElement('canvas');
+            tuval.width = Math.round(resim.width * oran);
+            tuval.height = Math.round(resim.height * oran);
+            const c = tuval.getContext('2d');
+            c.fillStyle = '#fff'; // saydam yerler siyah olmasın
+            c.fillRect(0, 0, tuval.width, tuval.height);
+            c.imageSmoothingQuality = 'high';
+            c.drawImage(resim, 0, 0, tuval.width, tuval.height);
+            resim.close();
+            const kucuk = await new Promise(tamam => tuval.toBlob(tamam, 'image/jpeg', 0.82));
+            return kucuk && kucuk.size < dosya.size ? kucuk : dosya;
+        } catch (e) { return dosya; }
+    }
+
     /** Fotoğraf yükler, URL döndürür. */
-    KeepUp.gorselYukle = async function (dosya) {
+    KeepUp.gorselYukle = async function (dosya, avatarMi = false) {
         const fd = new FormData();
-        fd.append('dosya', dosya);
-        const veri = await KeepUp.api('/api/upload', { method: 'POST', body: fd });
+        fd.append('dosya', await fotografiKucult(dosya, avatarMi ? 400 : 1280), 'foto');
+        const veri = await KeepUp.api('/api/upload' + (avatarMi ? '?avatar=true' : ''), { method: 'POST', body: fd });
         return veri.url;
     };
 
@@ -177,12 +198,23 @@
         return harita;
     };
 
+    /** Haritayı, öğe ekrana yaklaşınca çizer: görülmeyen haritaların resimleri boşuna inmesin. */
+    KeepUp.gorununceCiz = function (oge, koordinatlar, ayarlar) {
+        if (!('IntersectionObserver' in window)) { KeepUp.rotaHaritasiCiz(oge, koordinatlar, ayarlar); return; }
+        const gozcu = new IntersectionObserver(kayitlar => {
+            if (!kayitlar.some(k => k.isIntersecting)) return;
+            gozcu.disconnect();
+            KeepUp.rotaHaritasiCiz(oge, koordinatlar, ayarlar);
+        }, { rootMargin: '400px' });
+        gozcu.observe(oge);
+    };
+
     /** Sayfadaki tüm [data-route-map] öğelerine harita çizer. */
     KeepUp.rotaHaritalariniBaslat = function () {
         document.querySelectorAll('[data-route-map]').forEach(oge => {
             if (oge.dataset.mapReady) return;
             oge.dataset.mapReady = '1';
-            KeepUp.rotaHaritasiCiz(oge, oge.getAttribute('data-coords'), {
+            KeepUp.gorununceCiz(oge, oge.getAttribute('data-coords'), {
                 interactive: oge.getAttribute('data-route-map') !== 'static',
                 uclariGizli: oge.dataset.uclariGizli === 'true'
             });
@@ -362,7 +394,8 @@
     }
 
     function fotograflariBaslat() {
-        document.querySelectorAll('[data-foto-galeri]').forEach(galeri => {
+        document.querySelectorAll('[data-foto-galeri]:not([data-hazir])').forEach(galeri => {
+            galeri.dataset.hazir = '1';
             const serit = galeri.querySelector('[data-foto-serit]');
             if (serit) seridiBagla(galeri, serit);
             const fotolar = [...galeri.querySelectorAll('[data-foto]')];
@@ -372,6 +405,62 @@
                     fotolar[son].focus({ preventScroll: true });
                 })));
         });
+    }
+
+    // ---------------- Akış: sayfanın sonuna yaklaşınca sonraki gönderiler ----------------
+
+    function akisiSurdur() {
+        const dugme = document.getElementById('dahaFazla'), liste = document.getElementById('postsStream');
+        if (!dugme) return;
+        const anahtar = 'keepup_akis:' + location.pathname + location.search;
+        const kartSayisi = () => liste.querySelectorAll('article').length;
+        let surenIstek = null;
+
+        async function getir() {
+            dugme.textContent = 'Yükleniyor...';
+            try {
+                const yanit = await fetch(dugme.href);
+                if (!yanit.ok) throw new Error();
+                const sayfa = new DOMParser().parseFromString(await yanit.text(), 'text/html');
+                sayfa.querySelectorAll('#postsStream > article').forEach(kart => {
+                    if (!liste.querySelector(`article[data-post-id="${kart.dataset.postId}"]`)) liste.appendChild(kart);
+                });
+                fotograflariBaslat();
+                KeepUp.rotaHaritalariniBaslat();
+                const sonraki = sayfa.getElementById('dahaFazla');
+                if (sonraki) dugme.setAttribute('href', sonraki.getAttribute('href')); else dugme.remove();
+                dugme.textContent = 'Daha fazla göster';
+                return true;
+            } catch (e) {
+                dugme.textContent = 'Yüklenemedi, tekrar dene';
+                return false;
+            }
+        }
+        const dahaFazla = () => surenIstek ??= getir().finally(() => { surenIstek = null; });
+
+        dugme.addEventListener('click', e => { e.preventDefault(); dahaFazla(); });
+        if ('IntersectionObserver' in window) {
+            const gozcu = new IntersectionObserver(async kayitlar => {
+                if (!kayitlar.at(-1).isIntersecting) return;
+                gozcu.unobserve(dugme);
+                // Yeniden izlemeye başlayınca, düğme hâlâ yakındaysa bir sonraki parça da gelir
+                if (await dahaFazla() && dugme.isConnected) gozcu.observe(dugme);
+            }, { rootMargin: '1000px' });
+            gozcu.observe(dugme);
+        }
+
+        // Bir gönderiden geri dönülünce liste kaldığı yerden devam etsin
+        window.addEventListener('pagehide', () => {
+            try { sessionStorage.setItem(anahtar, JSON.stringify({ kart: kartSayisi(), y: window.scrollY })); } catch (e) { /* yoksay */ }
+        });
+        if (performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') return;
+        let kalinan = null;
+        try { kalinan = JSON.parse(sessionStorage.getItem(anahtar)); } catch (e) { /* yoksay */ }
+        if (!kalinan || kalinan.kart <= kartSayisi()) return;
+        (async () => {
+            while (dugme.isConnected && kartSayisi() < kalinan.kart) if (!await dahaFazla()) return;
+            window.scrollTo(0, kalinan.y);
+        })();
     }
 
     // ---------------- Akış ve Rotalar filtreleri (fragments/layout.html > listeFiltresi) ----------------
@@ -518,6 +607,7 @@
         bildirimleriIzle();
         filtreleriBaslat();
         fotograflariBaslat();
+        akisiSurdur();
 
         // Giriş gerektiren link/butonlar: data-require-login
         document.querySelectorAll('[data-require-login]').forEach(oge => {

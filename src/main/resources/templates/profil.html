@@ -387,7 +387,7 @@
             document.querySelectorAll('.ptab-content').forEach(c => c.classList.toggle('active', c.id === 'tab-' + ad));
             const panel = document.getElementById('tab-' + ad);
             if (panel) panel.querySelectorAll('[data-route-map]').forEach(oge => {
-                if (!oge.dataset.mapReady) { oge.dataset.mapReady = '1'; KeepUp.rotaHaritasiCiz(oge, oge.dataset.coords, { interactive: false, padding: 10 }); }
+                if (!oge.dataset.mapReady) { oge.dataset.mapReady = '1'; KeepUp.gorununceCiz(oge, oge.dataset.coords, { interactive: false, padding: 10 }); }
             });
             if (ad === 'reports') sikayetleriGetir();
             history.replaceState(null, '', location.pathname + (location.pathname === '/profile' ? '?sekme=' + ad : ''));
@@ -433,7 +433,7 @@
             const f = avatarGirdisi.files[0];
             if (!f) return;
             try {
-                const url = await KeepUp.gorselYukle(f);
+                const url = await KeepUp.gorselYukle(f, true);
                 document.getElementById('editAvatarUrl').value = url;
                 document.getElementById('editAvatarPreview').src = url;
             } catch (e) { KeepUp.bildirim(e.message, 'error'); }

@@ -25,7 +25,7 @@ function Sakincali($agac) {
     $yollar = git -c core.quotepath=false ls-tree -r --name-only $agac
     if ($LASTEXITCODE -ne 0) { return 'Dosya listesi okunamadı.' }
     $yasak = $yollar | Where-Object {
-        $_ -match '(^|/)(gizli\.properties|\.env|google-services\.json)$|\.(jks|p8|p12|pem|key)$|^(uploads|data|trafik|target)/|(^|/)node_modules/|^sunum/.*Katman'
+        $_ -match '(^|/)(gizli\.properties|\.env|google-services\.json)$|\.(jks|p8|p12|pem|key)$|^(uploads|uploads-yedek|data|trafik|target)/|(^|/)node_modules/|^sunum/.*Katman'
     }
     if ($yasak) { return "Bu dosyalar GitHub'a gitmemeli: $($yasak -join ', ')" }
     $aramalar = @(, @('-E', '-e', 'sandbox-[A-Za-z0-9]{20,}|BEGIN [A-Z ]*PRIVATE KEY'))

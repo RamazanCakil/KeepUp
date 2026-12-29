@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { api } from '@/api/istemci';
-import type { Aktivite, ApiYaniti, Post } from '@/api/tipler';
+import type { Aktivite, ApiYaniti } from '@/api/tipler';
 import { GonderiKarti } from '@/bilesenler/GonderiKarti';
 import { ListeFiltresi, UzaklikSatiri, useListeFiltresi } from '@/bilesenler/ListeFiltresi';
 import { Avatar, Banner, BosDurum, Buton, Kart, Yazi, Yukleniyor } from '@/bilesenler/temel';
 import { TurFiltresi } from '@/bilesenler/TurFiltresi';
+import { useAkis } from '@/ortak/akis';
 import { km } from '@/ortak/bicim';
-import { filtreSorgusu, seciliMi, uzaklikMetni, yakinaGore } from '@/ortak/filtre';
+import { seciliMi, uzaklikMetni, yakinaGore } from '@/ortak/filtre';
 import { useVeri } from '@/ortak/kancalar';
 import { TURLER } from '@/ortak/tur';
 import { useOturum } from '@/oturum/Oturum';
@@ -17,8 +18,7 @@ import { renk } from '@/tema';
 export default function Akis() {
   const { ben } = useOturum();
   const f = useListeFiltresi();
-  const sorgu = filtreSorgusu(f.filtre);
-  const akis = useVeri(() => api<Post[]>(`/api/posts${sorgu}`), `${sorgu}-${ben?.id}`);
+  const akis = useAkis(f.filtre, ben?.id);
   const { liste, uzakliklar } = yakinaGore(akis.veri ?? [], f.filtre.sirala, f.konum, (p) => p.rotaKoordinatlariJson);
   const paylasilmamis = useVeri(async () => {
     if (!ben) return [];
@@ -29,7 +29,7 @@ export default function Akis() {
   return (
     <FlatList
       data={liste} keyExtractor={(p) => String(p.id)} contentContainerStyle={{ padding: 16, gap: 16 }}
-      initialNumToRender={3} windowSize={7}
+      initialNumToRender={3} windowSize={7} onEndReached={akis.dahaFazla} onEndReachedThreshold={1.5}
       refreshControl={<RefreshControl refreshing={akis.yenileniyor} onRefresh={() => { akis.yenile(); paylasilmamis.oku(); }} tintColor={renk.ana} colors={[renk.ana]} />}
       renderItem={({ item }) => (
         <View>

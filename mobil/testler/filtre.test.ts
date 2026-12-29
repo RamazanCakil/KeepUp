@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BOS_FILTRE, filtreSorgusu, seciliMi, uzaklikMetni, yakinaGore } from '../src/ortak/filtre.ts';
+import { akisAdresi, BOS_FILTRE, filtreSorgusu, parcaEkle, seciliMi, uzaklikMetni, yakinaGore } from '../src/ortak/filtre.ts';
 import { ILLER } from '../src/ortak/iller.ts';
 
 test('sorgu yalnızca seçilenleri taşır, konum ve yakınlık sırası sunucuya gitmez', () => {
@@ -30,3 +30,10 @@ test('uzaklık yazısı', () => {
 });
 
 test('81 il', () => assert.equal(new Set(ILLER.map(([p]) => p)).size, 81));
+
+test('akış parça parça istenir, en yakına göre sıralamada tamamı istenir', () => {
+  assert.equal(akisAdresi(BOS_FILTRE, 10), '/api/posts?adet=10');
+  assert.equal(akisAdresi({ ...BOS_FILTRE, il: 34 }, 10, 57), '/api/posts?il=34&adet=10&once=57');
+  assert.equal(akisAdresi({ ...BOS_FILTRE, sirala: 'bitis' }, 10, 57), '/api/posts');
+  assert.deepEqual(parcaEkle([{ id: 3 }, { id: 2 }], [{ id: 2 }, { id: 1 }]).map((o) => o.id), [3, 2, 1]);
+});

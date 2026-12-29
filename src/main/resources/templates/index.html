@@ -70,7 +70,7 @@
                     <a th:href="@{/routes}" class="btn-primary">Paylaşılan Rotalara Göz At</a>
                 </div>
 
-                <article class="post-card clean-post-card" th:each="post : ${postlar}" th:attr="data-post-id=${post.id}, data-coords=${post.rotaKoordinatlariJson}">
+                <article class="post-card clean-post-card" th:each="post : ${postlar}" th:attr="data-post-id=${post.id}, data-coords=${filtre.yakinaGoreMi()} ? ${post.rotaKoordinatlariJson}">
                     <p class="distance-line" hidden></p>
                     <div class="post-header">
                         <a class="user-meta" th:href="${post.kullanici != null} ? @{'/users/' + ${post.kullanici.kullaniciAdi}} : '#'">
@@ -157,6 +157,8 @@
                     </div>
                 </article>
             </div>
+            <!-- Sayfanın sonuna yaklaşınca uygulama.js kendiliğinden yükler; düğme yedektir -->
+            <a class="btn-secondary load-more" id="dahaFazla" th:if="${sonrakiAdres != null}" th:href="${sonrakiAdres}">Daha fazla göster</a>
         </div>
     </main>
 

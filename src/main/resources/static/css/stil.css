@@ -3221,6 +3221,7 @@ body.live-page { margin: 0; padding-bottom: env(safe-area-inset-bottom, 0); back
 .live-page .btn-leave-live:disabled { opacity: .5; }
 .live-page .lp-item { display: flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 5px 10px 5px 5px; border-radius: var(--radius-full); background: rgba(255,255,255,.06); font-size: 12px; color: #cbd5e1; }
 .live-page .lp-item img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+.live-page .lp-item span { margin-left: 6px; }
 .live-page .lp-item.is-live { background: rgba(16,185,129,.18); color: #fff; }
 .runner-dot { width: 18px; height: 18px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.25); }
 .runner-label { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); white-space: nowrap; background: rgba(15,23,42,.85); color: #fff; font-size: 11px; padding: 2px 6px; border-radius: 6px; }
@@ -3497,3 +3498,6 @@ img.gold-frame, .profile-avatar-wrap img.gold-frame { border: 2px solid #fff; bo
 .filter-status { margin: 6px 0 0; font-size: 13px; color: var(--text-muted); }
 .distance-line { margin: 0; padding: 10px 16px 0; color: var(--primary-dark); font-size: 13px; font-weight: 700; }
 @media (max-width: 480px) { .filter-bar select { font-size: 16px; } }
+
+/* Akışın sonundaki "Daha fazla göster" */
+.load-more { display: block; width: fit-content; margin: 20px auto 0; text-align: center; }
