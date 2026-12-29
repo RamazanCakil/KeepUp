@@ -4,6 +4,7 @@ import com.ramazan.keepup.data_transfer.AktiviteOzetiYaniti;
 import com.ramazan.keepup.data_transfer.EtkinlikYaniti;
 import com.ramazan.keepup.data_transfer.GorunurlukIstegi;
 import com.ramazan.keepup.data_transfer.ApiYaniti;
+import com.ramazan.keepup.data_transfer.KisiYaniti;
 import com.ramazan.keepup.data_transfer.PostYaniti;
 import com.ramazan.keepup.data_transfer.KullaniciProfiliYaniti;
 import com.ramazan.keepup.exception.KaynakBulunamadiException;
@@ -178,22 +179,22 @@ public class KullaniciRestController {
         ));
     }
 
-    /**
-     * Kullanıcının takipçileri.
-     */
-    @GetMapping("/{id}/followers")
-    public ResponseEntity<ApiYaniti<List<Kullanici>>> getTakipciler(@PathVariable Long id) {
-        List<Kullanici> takipciler = takipService.getTakipciler(id, authService.kullaniciGerekli());
-        return ResponseEntity.ok(ApiYaniti.ok(takipciler));
+    /** Üst menüdeki büyüteç: ada ya da kullanıcı adına göre kişi arama */
+    @GetMapping("/search")
+    public ResponseEntity<ApiYaniti<List<KisiYaniti>>> kisiAra(@RequestParam(name = "q", defaultValue = "") String q) {
+        return ResponseEntity.ok(ApiYaniti.ok(takipService.kisiAra(q, authService.kullaniciGerekli())));
     }
 
-    /**
-     * Kullanıcının takip ettiği kişiler.
-     */
-    @GetMapping("/{id}/following")
-    public ResponseEntity<ApiYaniti<List<Kullanici>>> getTakipEdilenler(@PathVariable Long id) {
-        List<Kullanici> takipEdilenler = takipService.getTakipEdilenler(id, authService.kullaniciGerekli());
-        return ResponseEntity.ok(ApiYaniti.ok(takipEdilenler));
+    /** Takipçilerim; liste yalnızca sahibine açılır. */
+    @GetMapping("/me/followers")
+    public ResponseEntity<ApiYaniti<List<KisiYaniti>>> getTakipcilerim() {
+        return ResponseEntity.ok(ApiYaniti.ok(takipService.getTakipcilerim(authService.kullaniciGerekli())));
+    }
+
+    /** Takip ettiklerim; liste yalnızca sahibine açılır. */
+    @GetMapping("/me/following")
+    public ResponseEntity<ApiYaniti<List<KisiYaniti>>> getTakipEttiklerim() {
+        return ResponseEntity.ok(ApiYaniti.ok(takipService.getTakipEttiklerim(authService.kullaniciGerekli())));
     }
 
     /**

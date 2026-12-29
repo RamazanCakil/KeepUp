@@ -54,6 +54,8 @@ function Ekranlar() {
         </Stack.Protected>
 
         <Stack.Protected guard={!!ben}>
+          <Stack.Screen name="kisi-ara" options={{ title: 'Kişi Ara' }} />
+          <Stack.Screen name="takip/[liste]" options={{ title: 'Takip' }} />
           <Stack.Screen name="bildirimler" options={{ title: 'Bildirimler' }} />
           <Stack.Screen name="events/[id]/edit" options={{ title: 'Etkinliği Düzenle' }} />
           <Stack.Screen name="events/[id]/emergencies" options={{ title: 'Acil Durum' }} />

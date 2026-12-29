@@ -14,6 +14,9 @@ export type Kullanici = {
   bio: string | null; konum: string | null; premiumMu: boolean;
 };
 
+/** Kişi araması ve takip listelerindeki bir satır */
+export type Kisi = { id: number; kullaniciAdi: string; adSoyad: string; avatarUrl: string | null; premiumMu: boolean; takipEdiliyorMu: boolean };
+
 export type Katilimci = { kullaniciId: number | null; adSoyad: string; kullaniciAdi: string; avatarUrl: string | null; etiket: string };
 
 export type Rota = {

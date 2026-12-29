@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<!-- Kişi arama, takipçilerim ve takip ettiklerim: liste = ara | followers | following -->
+<head th:replace="~{fragments/layout :: bas(${liste == 'ara' ? 'Kişi Ara' : liste == 'followers' ? 'Takipçilerim' : 'Takip Ettiklerim'}, false)}"></head>
+<body class="people-page">
+
+    <header th:replace="~{fragments/layout :: ust(${aktifMenu})}"></header>
+
+    <main class="feed-main-clean">
+        <th:block th:if="${liste == 'ara'}">
+            <h1 class="notif-heading">Kişi Ara</h1>
+            <form class="people-search" id="aramaFormu" role="search">
+                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.2" y2="16.2"></line></svg>
+                <input type="search" id="aramaKutusu" placeholder="Ad ya da kullanıcı adı" aria-label="Ad ya da kullanıcı adı" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" autofocus>
+            </form>
+        </th:block>
+        <th:block th:unless="${liste == 'ara'}">
+            <h1 class="notif-heading" th:text="${liste == 'followers'} ? 'Takipçilerim' : 'Takip Ettiklerim'">Takipçilerim</h1>
+            <nav class="people-tabs" aria-label="Takip listeleri">
+                <a th:href="@{/profile/followers}" class="ptab" th:classappend="${liste == 'followers'} ? 'active'" th:attr="aria-current=${liste == 'followers' ? 'page' : null}">Takipçilerim</a>
+                <a th:href="@{/profile/following}" class="ptab" th:classappend="${liste == 'following'} ? 'active'" th:attr="aria-current=${liste == 'following' ? 'page' : null}">Takip Ettiklerim</a>
+            </nav>
+        </th:block>
+
+        <p class="people-status" id="durum" role="status"></p>
+        <ul class="notif-list" id="kisiler" hidden></ul>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: altBilgi}"></footer>
+    <nav th:replace="~{fragments/layout :: altMenu(${aktifMenu})}"></nav>
+
+    <script th:inline="javascript">
+        const LISTE = /*[[${liste}]]*/ 'ara';
+    </script>
+    <script>
+        const kutu = document.getElementById('kisiler'), durum = document.getElementById('durum');
+
+        function goster(kisiler, bosMetni) {
+            const esc = KeepUp.htmlKacis;
+            kutu.innerHTML = kisiler.map(k => `<li class="person-row">
+                <a class="person-link" href="/users/id/${Number(k.id)}">
+                    <img src="${esc(KeepUp.avatar(k.avatarUrl))}" class="person-avatar${k.premiumMu ? ' gold-frame' : ''}" alt="" onerror="this.onerror=null;this.src='/images/avatar.svg'">
+                    <span class="person-name"><strong>${esc(k.adSoyad)}${k.premiumMu ? ' <span class="premium-badge" title="Premium üye" role="img" aria-label="Premium üye">👑</span>' : ''}</strong><span>@${esc(k.kullaniciAdi)}</span></span>
+                </a>
+                <button type="button" data-takip="${Number(k.id)}" data-ad="${esc(k.adSoyad)}"></button>
+            </li>`).join('');
+            kutu.querySelectorAll('[data-takip]').forEach((d, i) => dugmeyiYaz(d, kisiler[i].takipEdiliyorMu));
+            kutu.hidden = !kisiler.length;
+            durum.textContent = kisiler.length ? '' : bosMetni;
+        }
+
+        function dugmeyiYaz(dugme, takipte) {
+            dugme.dataset.takipte = takipte;
+            dugme.className = (takipte ? 'btn-secondary-outline' : 'btn-primary') + ' btn-sm';
+            dugme.textContent = takipte ? 'Takipten Çık' : '+ Takip Et';
+            dugme.setAttribute('aria-label', dugme.dataset.ad + ': ' + (takipte ? 'takipten çık' : 'takip et'));
+        }
+
+        // Takipten çıkılan kişi, yanlışlıkla basıldıysa geri alınabilsin diye satırda kalır
+        kutu.addEventListener('click', async e => {
+            const dugme = e.target.closest('[data-takip]');
+            if (!dugme) return;
+            const takipte = dugme.dataset.takipte === 'true';
+            dugme.disabled = true;
+            try {
+                await KeepUp.api(`/api/users/${dugme.dataset.takip}/follow`, { method: takipte ? 'DELETE' : 'POST' });
+                dugmeyiYaz(dugme, !takipte);
+            } catch (h) { KeepUp.bildirim(h.message, 'error'); }
+            finally { dugme.disabled = false; }
+        });
+
+        if (LISTE === 'ara') {
+            const girdi = document.getElementById('aramaKutusu');
+            const IPUCU = 'Aramak için en az 2 harf yaz.';
+            let sira = 0, bekleyen;
+            const ara = async () => {
+                clearTimeout(bekleyen);
+                const q = girdi.value.trim(), benimSiram = ++sira;
+                // Bir profile girip geri dönünce arama yerinde dursun
+                history.replaceState(null, '', q ? '/search?q=' + encodeURIComponent(q) : '/search');
+                if (q.replace(/^@/, '').trim().length < 2) { goster([], IPUCU); return; }
+                try {
+                    const { veri } = await KeepUp.api('/api/users/search?q=' + encodeURIComponent(q));
+                    if (benimSiram === sira) goster(veri, `“${q}” için kimse bulunamadı.`);
+                } catch (h) { if (benimSiram === sira) goster([], h.message); }
+            };
+            girdi.value = new URLSearchParams(location.search).get('q') || '';
+            girdi.addEventListener('input', () => { clearTimeout(bekleyen); bekleyen = setTimeout(ara, 300); });
+            document.getElementById('aramaFormu').addEventListener('submit', e => { e.preventDefault(); ara(); });
+            ara();
+        } else {
+            durum.textContent = 'Yükleniyor...';
+            KeepUp.api('/api/users/me/' + LISTE)
+                .then(({ veri }) => goster(veri, LISTE === 'followers' ? 'Henüz takipçin yok.' : 'Henüz kimseyi takip etmiyorsun. Üstteki büyüteçle kişi arayabilirsin.'))
+                .catch(h => goster([], h.message));
+        }
+    </script>
+</body>
+</html>

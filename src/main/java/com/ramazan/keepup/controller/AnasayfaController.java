@@ -99,6 +99,28 @@ public class AnasayfaController {
         return "profil";
     }
 
+    /** Üst menüdeki büyüteç. Aramayı ve listeleri sayfadaki JS okur (kisiler.html). */
+    @GetMapping("/search")
+    public String kisiAramaSayfasi(Model model) {
+        return kisilerSayfasi("ara", model);
+    }
+
+    @GetMapping("/profile/followers")
+    public String takipcilerimSayfasi(Model model) {
+        return kisilerSayfasi("followers", model);
+    }
+
+    @GetMapping("/profile/following")
+    public String takipEttiklerimSayfasi(Model model) {
+        return kisilerSayfasi("following", model);
+    }
+
+    private String kisilerSayfasi(String liste, Model model) {
+        model.addAttribute("liste", liste);
+        model.addAttribute("aktifMenu", "ara".equals(liste) ? "" : "profile");
+        return "kisiler";
+    }
+
     /** Başka bir kullanıcının herkese açık profili */
     @GetMapping("/users/{kullaniciAdi}")
     public String kullaniciProfili(@PathVariable String kullaniciAdi, Model model) {

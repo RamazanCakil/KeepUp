@@ -17,7 +17,12 @@
                 <p class="profile-hero-handle" th:text="${'@' + profilKullanicisi.kullaniciAdi}">@kullanici</p>
                 <p class="profile-hero-bio" th:if="${profilKullanicisi.bio != null}" th:text="${profilKullanicisi.bio}">Biyografi</p>
                 <p class="profile-hero-loc" th:if="${profilKullanicisi.konum != null}" th:text="${'📍 ' + profilKullanicisi.konum}">Konum</p>
-                <div class="profile-hero-follow">
+                <!-- Listeleri yalnızca sahibi açabilir -->
+                <div class="profile-hero-follow" th:if="${benMi}">
+                    <a th:href="@{/profile/followers}"><strong th:text="${takipciSayisi}">0</strong> takipçi</a>
+                    <a th:href="@{/profile/following}"><strong th:text="${takipEdilenSayisi}">0</strong> takip</a>
+                </div>
+                <div class="profile-hero-follow" th:unless="${benMi}">
                     <span><strong th:text="${takipciSayisi}">0</strong> takipçi</span>
                     <span><strong th:text="${takipEdilenSayisi}">0</strong> takip</span>
                 </div>

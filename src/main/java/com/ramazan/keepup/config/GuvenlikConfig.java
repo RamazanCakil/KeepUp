@@ -58,7 +58,7 @@ public class GuvenlikConfig {
             .authorizeHttpRequests(auth -> auth
                 // Giriş gerektiren sayfalar
                 .requestMatchers(
-                    "/profile", "/profile/edit", "/iki-adim", "/bildirimler", "/events/*/edit", "/events/*/emergencies",
+                    "/profile", "/profile/edit", "/profile/followers", "/profile/following", "/search", "/iki-adim", "/bildirimler", "/events/*/edit", "/events/*/emergencies",
                     "/routes/create", "/routes/*/share", "/routes/*/gpx",
                     "/chat", "/chat/**",
                     "/live", "/live/**",

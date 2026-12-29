@@ -87,9 +87,19 @@ Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir ke
 - **Repository (controller doğrudan):** `AktiviteRepository.sumMesafeByKullaniciId` ve `sumSureDakikaByKullaniciId` → `activities` (toplam km / saat)
 - **Service:** `RotaService.getKullaniciRotalari(kullanici)` → `RotaRepository.findByKullaniciIdOrderByOlusturulmaZamaniDesc` → `routes`
 - **Service:** `PostService.getKullaniciPostlari(id, ben)` → `PostRepository.findByKullaniciIdOrderByOlusturulmaZamaniDesc` → `posts`
-- **Service:** `TakipService.getTakipciSayisi(id)` → `TakipRepository.countByTakipEdilenId` → `follows`
-- **Service:** `TakipService.getTakipEdilenSayisi(id)` → `TakipRepository.countByTakipciId` → `follows`
+- **Service:** `TakipService.getTakipciSayisi(id)` → `TakipRepository.gorunenTakipciSayisi` → `follows` + `users`
+- **Service:** `TakipService.getTakipEdilenSayisi(id)` → `TakipRepository.gorunenTakipEdilenSayisi` → `follows` + `users`
 - **Sonuç:** `profil.html`
+- **"takipçi" / "takip" sayısına basınca** (yalnızca kendi profilinde): `GET /profile/followers` ya da `GET /profile/following` → **S3b**
+
+### S3b. Kişi arama ve takip listeleri: `GET /search`, `GET /profile/followers`, `GET /profile/following` *(giriş gerekir)*
+- **Controller:** `AnasayfaController.kisiAramaSayfasi`, `takipcilerimSayfasi`, `takipEttiklerimSayfasi` → hepsi `kisiler.html`; kişileri sayfadaki JS okur.
+- **Arama:** `GET /api/users/search?q=` → `KullaniciRestController.kisiAra(q)` → `TakipService.kisiAra(metin, ben)`
+  - En az 2 harf ister, ad soyad ve kullanıcı adında arar, e-postada aramaz. Türkçe karakter ve büyük/küçük harf fark etmez. En çok 30 kişi döner.
+  - **Repository:** `KullaniciRepository.aramaSatirlari` → `users`; `EngellemeService.gizliIdler(ben)` ile engelli, askıdaki ve e-postası onaylanmamış hesaplar çıkarılır.
+- **Takipçilerim:** `GET /api/users/me/followers` → `getTakipcilerim()` → `TakipService.getTakipcilerim(ben)` → `TakipRepository.findByTakipEdilenIdOrderByIdDesc` → `follows`
+- **Takip Ettiklerim:** `GET /api/users/me/following` → `getTakipEttiklerim()` → `TakipService.getTakipEttiklerim(ben)` → `TakipRepository.findByTakipciIdOrderByIdDesc` → `follows`
+- Satırdaki **"+ Takip Et" / "Takipten Çık"**: `POST` / `DELETE /api/users/{id}/follow` (→ 14. bölüm, Başkasının profilinde)
 
 ### S4. Başkasının profili: `GET /users/{kullaniciAdi}`
 - **Controller:** `AnasayfaController.kullaniciProfili(kullaniciAdi, model)`
@@ -192,7 +202,8 @@ Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir ke
 | Akış | `GET /` | → **S1** |
 | Rotalar | `GET /routes` | → **S7** |
 | Sohbet | `GET /chat` | → **S11** |
-| + (Rota çiz) / alt menü ortadaki + | `GET /routes/create` | → **S8** |
+| 🔍 (Kişi ara) | `GET /search` | → **S3b** |
+| Telefonda alt menü ortadaki + (Rota çiz) | `GET /routes/create` | → **S8** |
 | 🔔 Zil (giriş yaptıysan) | `GET /bildirimler` | → **S10b** |
 | Profil resmi / alt menü Profil | `GET /profile` (giriş yoksa `/login`) | → **S3** (veya **S5**) |
 | 👑 Premium | `GET /premium` | → **Bölüm 18** |
@@ -723,7 +734,7 @@ Sayfa her 4 saniyede `GET /api/events/{id}/safety` çağırır: `GuvenlikRestCon
   - **Repository:** `KullaniciRepository.findById` (iki kez: sen ve hedef) → `users`
   - **Repository:** `TakipRepository.existsByTakipciIdAndTakipEdilenId` → `follows` (zaten takip ediyor mu)
   - **Repository:** `TakipRepository.save(takip)` → `follows` (INSERT)
-- **Service:** `TakipService.getTakipciSayisi(id)` → `TakipRepository.countByTakipEdilenId` → `follows`
+- **Service:** `TakipService.getTakipciSayisi(id)` → `TakipRepository.gorunenTakipciSayisi` → `follows` + `users`
 - **Sonuç:** JSON `{takipEdiliyorMu: true, takipciSayisi}`
 
 **"Takipten Çık"**: `DELETE /api/users/{id}/follow`
@@ -731,7 +742,7 @@ Sayfa her 4 saniyede `GET /api/events/{id}/safety` çağırır: `GuvenlikRestCon
 - **Service:** `TakipService.kullaniciTakiptenCik(takipciId, hedefId)`
   - **Repository:** `TakipRepository.existsByTakipciIdAndTakipEdilenId` → `follows`
   - **Repository:** `TakipRepository.deleteByTakipciIdAndTakipEdilenId` → `follows` (DELETE)
-- **Service:** `TakipService.getTakipciSayisi(id)` → `TakipRepository.countByTakipEdilenId`
+- **Service:** `TakipService.getTakipciSayisi(id)` → `TakipRepository.gorunenTakipciSayisi`
 
 ---
 
@@ -772,8 +783,6 @@ Bunlar çalışıyor ama arayüzden çağrılmıyor (Postman ile denenebilir; su
 | `GET /api/comments/post/{postId}` | `YorumRestController.getPostYorumlari` | (service yok) `YorumRepository.findByPostIdOrderByOlusturulmaZamaniAsc` |
 | `GET /api/users/{id}/profile` | `KullaniciRestController.getKullaniciProfili` | `KullaniciService.idIleBul`, `TakipService`, `AktiviteRepository.sum...`, `RotaRepository` |
 | `GET /api/users/{id}/activities` | `KullaniciRestController.getKullaniciAktiviteleri` | `AktiviteService.getProfilAktiviteleri` → `AktiviteRepository.findByKullaniciIdOrderBy...` |
-| `GET /api/users/{id}/followers` | `KullaniciRestController.getTakipciler` | `TakipService.getTakipciler` → `TakipRepository.findByTakipEdilenId` |
-| `GET /api/users/{id}/following` | `KullaniciRestController.getTakipEdilenler` | `TakipService.getTakipEdilenler` → `TakipRepository.findByTakipciId` |
 | `GET /api/users/feed/following` | `KullaniciRestController.getTakipAkisi` | `TakipService.getTakipAkisi` → `TakipRepository.findTakipEdilenKullaniciIdleri` + `PostRepository.findAllByOrderByOlusturulmaZamaniDesc` |
 | `GET /api/database/status` | `VeritabaniController.getVeritabaniDurumu` | (service yok) 4 repository'nin `count()`'u |
 

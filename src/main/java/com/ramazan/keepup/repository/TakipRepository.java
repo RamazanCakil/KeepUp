@@ -23,9 +23,17 @@ public interface TakipRepository extends JpaRepository<Takip, Long> {
 
     long countByTakipEdilenId(Long takipEdilenId); // Takipçi sayısı
 
-    List<Takip> findByTakipciId(Long takipciId);
+    // Profildeki sayılar: açılan listeyle aynı olsun diye askıdaki ve e-postası onaylanmamış hesaplar sayılmaz
+    @Query("SELECT COUNT(t) FROM Takip t WHERE t.takipEdilen.id = :id AND t.takipci.askiyaAlinmaZamani IS NULL AND (t.takipci.epostaDogrulanmadi IS NULL OR t.takipci.epostaDogrulanmadi = false)")
+    long gorunenTakipciSayisi(@Param("id") Long id);
 
-    List<Takip> findByTakipEdilenId(Long takipEdilenId);
+    @Query("SELECT COUNT(t) FROM Takip t WHERE t.takipci.id = :id AND t.takipEdilen.askiyaAlinmaZamani IS NULL AND (t.takipEdilen.epostaDogrulanmadi IS NULL OR t.takipEdilen.epostaDogrulanmadi = false)")
+    long gorunenTakipEdilenSayisi(@Param("id") Long id);
+
+    // En son takip edilen üstte
+    List<Takip> findByTakipciIdOrderByIdDesc(Long takipciId);
+
+    List<Takip> findByTakipEdilenIdOrderByIdDesc(Long takipEdilenId);
 
     @Query("SELECT f.takipEdilen.id FROM Takip f WHERE f.takipci.id = :takipciId")
     List<Long> findTakipEdilenKullaniciIdleri(@Param("takipciId") Long takipciId);

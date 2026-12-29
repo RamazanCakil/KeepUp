@@ -107,6 +107,6 @@ class MobilApiTests {
 
     @Test
     void takipciListesiHalaGirisIster() throws Exception {
-        mvc.perform(get("/api/users/" + kullanici(null).getId() + "/followers")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/users/me/followers")).andExpect(status().isUnauthorized());
     }
 }

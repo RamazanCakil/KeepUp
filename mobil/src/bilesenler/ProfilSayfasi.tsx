@@ -152,8 +152,8 @@ export function ProfilSayfasi({ kullaniciId, sekme, sekmeDegis }: { kullaniciId:
             {p.bio ? <Yazi renkli="#fff" style={{ textAlign: 'center' }}>{p.bio}</Yazi> : null}
             {p.konum ? <Yazi boyut={13} renkli="#fff">📍 {p.konum}</Yazi> : null}
             <View style={{ flexDirection: 'row', gap: 20 }}>
-              <Yazi renkli="#fff"><Yazi kalinlik="kalin" renkli="#fff">{p.takipciSayisi}</Yazi> takipçi</Yazi>
-              <Yazi renkli="#fff"><Yazi kalinlik="kalin" renkli="#fff">{p.takipEdilenSayisi}</Yazi> takip</Yazi>
+              <TakipSayisi sayi={p.takipciSayisi} ad="takipçi" ac={benMi ? () => takipListesi('followers') : undefined} />
+              <TakipSayisi sayi={p.takipEdilenSayisi} ad="takip" ac={benMi ? () => takipListesi('following') : undefined} />
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 6 }}>
               {benMi ? (
@@ -188,6 +188,13 @@ export function ProfilSayfasi({ kullaniciId, sekme, sekmeDegis }: { kullaniciId:
       ListFooterComponent={benMi ? <YasalBaglantilar /> : <View style={{ height: 32 }} />}
     />
   );
+}
+
+const takipListesi = (liste: 'followers' | 'following') => router.push({ pathname: '/takip/[liste]', params: { liste } });
+/** ac verilmezse yalnızca sayıdır: listeleri yalnızca sahibi açabilir */
+function TakipSayisi({ sayi, ad, ac }: { sayi: number; ad: string; ac?: () => void }) {
+  const yazi = <Yazi renkli="#fff"><Yazi kalinlik="kalin" renkli="#fff">{sayi}</Yazi> {ad}</Yazi>;
+  return ac ? <Pressable onPress={ac} hitSlop={10} accessibilityRole="link" accessibilityLabel={`${sayi} ${ad}, listeyi aç`}>{yazi}</Pressable> : yazi;
 }
 
 const Bosluk = () => <View style={{ height: 14 }} />;

@@ -32,6 +32,16 @@ public interface KullaniciRepository extends JpaRepository<Kullanici, Long> {
     @Query("SELECT k.id FROM Kullanici k WHERE k.askiyaAlinmaZamani IS NOT NULL OR k.epostaDogrulanmadi = true")
     List<Long> gorunmeyenIdler();
 
+    /** Kişi aramasında bakılan alanlar; e-posta bilerek yoktur */
+    interface AramaSatiri {
+        Long getId();
+        String getAdSoyad();
+        String getKullaniciAdi();
+    }
+
+    @Query("SELECT k.id AS id, k.adSoyad AS adSoyad, k.kullaniciAdi AS kullaniciAdi FROM Kullanici k WHERE k.silinmeZamani IS NULL")
+    List<AramaSatiri> aramaSatirlari();
+
     @Query("SELECT k.id FROM Kullanici k WHERE k.epostaDogrulanmadi = true AND k.olusturulmaZamani < :once")
     List<Long> dogrulanmamisIdler(@Param("once") LocalDateTime once);
 

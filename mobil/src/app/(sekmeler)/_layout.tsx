@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { useCallback, useEffect } from 'react';
-import { AppState, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, Yazi, type IkonAdi } from '@/bilesenler/temel';
 import { okunmamislariOku, useOkunmamis } from '@/bildirim/okunmamis';
@@ -29,6 +29,7 @@ export default function Sekmeler() {
   const { ben } = useOturum();
   const girisGerekli = useGirisGerekli();
   const { bottom } = useSafeAreaInsets();
+  const dar = useWindowDimensions().width < 410; // dar ekranda büyütece yer kalsın diye Premium yalnızca simgeyle görünür
   // Zildeki sayı: sekmelere dönünce, uygulama öne gelince ve 45 saniyede bir
   const benId = ben?.id;
   const sayiyiOku = useCallback(() => { if (benId && AppState.currentState !== 'background') okunmamislariOku(); }, [benId]);
@@ -45,7 +46,10 @@ export default function Sekmeler() {
       headerTitle: () => <Yazi kalinlik="cokKalin" boyut={21} renkli={renk.anaKoyu}>⛰️ KeepUp</Yazi>,
       headerRight: () => (
         <View style={s.sag}>
-          <Pressable onPress={() => router.push('/premium')} style={s.premium} accessibilityRole="button" accessibilityLabel="KeepUp Premium"><Yazi kalinlik="kalin" boyut={13} renkli="#854d0e">👑 Premium</Yazi></Pressable>
+          <Pressable onPress={() => router.push('/premium')} style={s.premium} accessibilityRole="button" accessibilityLabel="KeepUp Premium"><Yazi kalinlik="kalin" boyut={13} renkli="#854d0e">{dar ? '👑' : '👑 Premium'}</Yazi></Pressable>
+          {ben && (
+            <Pressable onPress={() => router.push('/kisi-ara')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Kişi ara"><Feather name="search" size={23} color={renk.metin} /></Pressable>
+          )}
           {ben && <Zil />}
           {ben ? (
             <Pressable onPress={() => router.push('/profil')} accessibilityRole="button" accessibilityLabel="Profilim"><Avatar url={ben.avatarUrl} boyut={36} premium={ben.premiumMu} /></Pressable>
@@ -70,7 +74,7 @@ export default function Sekmeler() {
 }
 
 const s = StyleSheet.create({
-  sag: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 16 },
+  sag: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingRight: 16 },
   premium: { backgroundColor: '#fef9c3', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
   sayi: { position: 'absolute', top: -6, right: -8, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: '#dc2626', alignItems: 'center', justifyContent: 'center' },
   arti: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
