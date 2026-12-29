@@ -67,7 +67,7 @@
         </p>
 
         <div class="profile-tabs" role="tablist">
-            <button th:if="${benMi}" class="ptab" data-tab="activities">🏁 Aktivite Geçmişi</button>
+            <button th:if="${gecmisAcik}" class="ptab" data-tab="activities">🏁 Aktivite Geçmişi</button>
             <button th:if="${benMi}" class="ptab" data-tab="routes">🗺️ Rotalarım</button>
             <button th:if="${benMi}" class="ptab" data-tab="stats">📊 İstatistikler</button>
             <button class="ptab" data-tab="events">👥 Etkinlikler</button>
@@ -76,44 +76,63 @@
             <button th:if="${benMi && yoneticiMi}" class="ptab" data-tab="db">💾 Veritabanı</button>
         </div>
 
-        <!-- AKTİVİTE GEÇMİŞİ -->
-        <div class="ptab-content" id="tab-activities" th:if="${benMi}">
+        <!-- AKTİVİTE GEÇMİŞİ: sahibi, bir de sahibinin açtığı kişiler görür -->
+        <div class="ptab-content" id="tab-activities" th:if="${gecmisAcik}" th:with="gecmisBos=${#lists.isEmpty(tamamlananlar) && #lists.isEmpty(tamamlanmayanlar)}">
             <div class="section-header">
-                <span class="section-title">Aktivite Geçmişim</span>
-                <a th:href="@{/routes}" class="section-action-link">Bir rotaya katıl →</a>
+                <span class="section-title" th:text="${benMi} ? 'Aktivite Geçmişim' : 'Aktivite Geçmişi'">Aktivite Geçmişim</span>
+                <a th:if="${benMi}" th:href="@{/routes}" class="section-action-link">Bir rotaya katıl →</a>
             </div>
-            <div class="empty-tab-state" th:if="${#lists.isEmpty(aktiviteler)}">
+            <div class="history-visibility" th:if="${benMi}">
+                <label for="gecmisGorunurlugu">Geçmişimi kimler görebilir?</label>
+                <select id="gecmisGorunurlugu" class="report-status" onchange="gecmisGorunurlugunuDegistir(this)" th:attr="data-secili=${profilKullanicisi.aktiviteGorunurlugu.name()}">
+                    <option th:each="g : ${gorunurlukler}" th:value="${g.name()}" th:selected="${g == profilKullanicisi.aktiviteGorunurlugu}" th:text="${g.emoji + ' ' + g.gorunenAd}">Yalnızca Ben</option>
+                </select>
+                <small>Açarsan başkaları saatleri ve rotanın başlangıç ile bitiş çevresini görmez. Toplam km, saat ve aktivite sayın her zaman görünür.</small>
+            </div>
+            <div class="empty-tab-state" th:if="${gecmisBos}">
                 <div class="empty-icon">🏁</div>
-                <h4>Henüz tamamlanmış aktivite yok</h4>
-                <p>Paylaşılan bir rotaya katıl; etkinlik saati gelince canlı takiple tamamla, aktiviten buraya otomatik kaydedilsin.</p>
-                <a th:href="@{/routes}" class="btn-primary">Rotaları Keşfet</a>
+                <h4>Henüz aktivite yok</h4>
+                <th:block th:if="${benMi}">
+                    <p>Paylaşılan bir rotaya katıl; etkinlik saati gelince canlı takiple tamamla, aktiviten buraya otomatik kaydedilsin.</p>
+                    <a th:href="@{/routes}" class="btn-primary">Rotaları Keşfet</a>
+                </th:block>
             </div>
-            <div class="activity-list">
-                <div class="activity-card" th:each="a : ${aktiviteler}">
-                    <div class="activity-map" data-route-map="static" th:attr="data-coords=${a.rotaKoordinatlariJson}"></div>
-                    <div class="activity-body">
-                        <div class="activity-top">
-                            <span class="activity-type" th:text="${a.aktiviteTuru.emoji + ' ' + a.aktiviteTuru.gorunenAd}">Koşu</span>
-                            <span class="activity-date" th:text="${#temporals.format(a.tamamlanmaZamani, 'dd MMM yyyy HH:mm')}">tarih</span>
-                        </div>
-                        <h4 class="activity-title" th:text="${a.baslik}">Aktivite</h4>
-                        <div class="activity-badges">
-                            <span class="badge-ok" th:if="${a.rotaTamamlandi}">✓ Rota tamamlandı</span>
-                            <a class="badge-link" th:if="${a.etkinlikId != null}" th:href="@{'/events/' + ${a.etkinlikId}}">👥 Grup etkinliği</a>
-                        </div>
-                        <div class="activity-stats">
-                            <div><span>Mesafe</span><strong th:text="${#numbers.formatDecimal(a.mesafeKm, 1, 2) + ' km'}">5 km</strong></div>
-                            <div><span>Süre</span><strong th:text="${a.sureMetni}">30 dk</strong></div>
-                            <div><span>Ort. hız</span><strong th:text="${a.ortHiz}">10 km/sa</strong></div>
-                            <div><span>Tempo</span><strong th:text="${a.tempo ?: '-'}">5:00</strong></div>
-                        </div>
-                        <div class="activity-actions">
-                            <a th:if="${!a.postOlarakPaylasildi}" th:href="@{'/activities/' + ${a.id} + '/share'}" class="btn-primary btn-sm">📸 Fotoğrafla Paylaş</a>
-                            <a th:if="${a.postOlarakPaylasildi && a.postId != null}" th:href="@{'/posts/' + ${a.postId}}" class="btn-secondary-outline btn-sm">Gönderiyi gör</a>
+            <th:block th:unless="${gecmisBos}">
+                <div class="history-filter" role="group" aria-label="Hangi aktiviteler">
+                    <button type="button" data-gecmis="tamamlanan" th:attr="data-sayi=${#lists.size(tamamlananlar)}" th:text="${'✓ Tamamlanan (' + #lists.size(tamamlananlar) + ')'}">✓ Tamamlanan (3)</button>
+                    <button type="button" data-gecmis="tamamlanmayan" th:attr="data-sayi=${#lists.size(tamamlanmayanlar)}" th:text="${'Tamamlanmayan (' + #lists.size(tamamlanmayanlar) + ')'}">Tamamlanmayan (1)</button>
+                </div>
+                <div class="activity-list" th:each="tamam : ${ {true, false} }" th:with="liste=${tamam ? tamamlananlar : tamamlanmayanlar}"
+                     th:attr="data-gecmis-liste=${tamam ? 'tamamlanan' : 'tamamlanmayan'}">
+                    <p class="history-empty" th:if="${#lists.isEmpty(liste)}" th:text="${tamam ? 'Bitiş noktasına ulaşılan aktivite yok.' : 'Yarıda bırakılan aktivite yok.'}">Yok</p>
+                    <div class="activity-card" th:each="a : ${liste}">
+                        <div class="activity-map" data-route-map="static" th:attr="data-coords=${a.rotaKoordinatlariJson}, data-uclari-gizli=${a.uclariGizli}"></div>
+                        <div class="activity-body">
+                            <div class="activity-top">
+                                <span class="activity-type" th:text="${a.aktiviteTuru.emoji + ' ' + a.aktiviteTuru.gorunenAd}">Koşu</span>
+                                <span class="activity-date" th:text="${#temporals.format(a.tamamlanmaZamani, benMi ? 'dd MMM yyyy HH:mm' : 'dd MMM yyyy')}">tarih</span>
+                            </div>
+                            <h4 class="activity-title" th:text="${a.baslik}">Aktivite</h4>
+                            <div class="activity-badges">
+                                <span class="badge-ok" th:if="${tamam}">✓ Rota tamamlandı</span>
+                                <span class="badge-half" th:unless="${tamam}">Bitişe ulaşılmadı</span>
+                                <a class="badge-link" th:if="${a.etkinlikId != null}" th:href="@{'/events/' + ${a.etkinlikId}}">👥 Grup etkinliği</a>
+                            </div>
+                            <div class="activity-stats">
+                                <div><span>Mesafe</span><strong th:text="${#numbers.formatDecimal(a.mesafeKm, 1, 2) + ' km'}">5 km</strong></div>
+                                <div><span>Süre</span><strong th:text="${a.sureMetni}">30 dk</strong></div>
+                                <div><span>Ort. hız</span><strong th:text="${a.ortHiz}">10 km/sa</strong></div>
+                                <div><span>Tempo</span><strong th:text="${a.tempo ?: '-'}">5:00</strong></div>
+                            </div>
+                            <div class="activity-actions" th:if="${benMi}">
+                                <a th:if="${!a.postOlarakPaylasildi}" th:href="@{'/activities/' + ${a.id} + '/share'}" class="btn-primary btn-sm">📸 Fotoğrafla Paylaş</a>
+                                <a th:if="${a.postOlarakPaylasildi && a.postId != null}" th:href="@{'/posts/' + ${a.postId}}" class="btn-secondary-outline btn-sm">Gönderiyi gör</a>
+                                <button type="button" class="btn-text-danger" th:attr="data-paylasildi=${a.postId != null}" th:onclick="|aktiviteSil(${a.id}, this)|">Sil</button>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
+            </th:block>
         </div>
 
         <!-- ROTALARIM -->
@@ -203,14 +222,16 @@
                 <span class="section-title" th:text="${benMi} ? 'Katıldığım Etkinlikler' : 'Katıldığı Etkinlikler'">Etkinlikler</span>
                 <a th:href="@{/routes}" class="section-action-link">Tüm Rotalar →</a>
             </div>
-            <div class="empty-tab-state" th:if="${#lists.isEmpty(etkinliklerim)}">
+            <div class="empty-tab-state" th:if="${etkinlikGruplari.isEmpty()}">
                 <div class="empty-icon">👥</div>
                 <h4 th:text="${mevcutKullanici == null} ? 'Etkinlikleri görmek için giriş yap' : 'Henüz etkinlik yok'">Henüz etkinlik yok</h4>
                 <a th:if="${mevcutKullanici == null}" th:href="@{/login(redirect=${'/users/' + profilKullanicisi.kullaniciAdi})}" class="btn-primary">Giriş Yap</a>
                 <a th:if="${benMi}" th:href="@{/routes}" class="btn-primary">Rotaları Keşfet</a>
             </div>
+            <th:block th:each="grup : ${etkinlikGruplari}">
+            <h4 class="events-group-title" th:text="${grup.key + ' (' + #lists.size(grup.value) + ')'}">Tamamlananlar (3)</h4>
             <div class="events-list">
-                <div class="my-event-card" th:each="ev : ${etkinliklerim}">
+                <div class="my-event-card" th:each="ev : ${grup.value}">
                     <div class="my-event-date-box">
                         <span class="ev-day" th:text="${#temporals.format(ev.etkinlikTarihi, 'dd')}">12</span>
                         <span class="ev-month" th:text="${#temporals.format(ev.etkinlikTarihi, 'MMM')}">Haz</span>
@@ -227,6 +248,7 @@
                     <a th:href="@{'/events/' + ${ev.id}}" class="btn-event-view">Görüntüle →</a>
                 </div>
             </div>
+            </th:block>
         </div>
 
         <!-- GÖNDERİLER -->
@@ -387,7 +409,7 @@
             document.querySelectorAll('.ptab-content').forEach(c => c.classList.toggle('active', c.id === 'tab-' + ad));
             const panel = document.getElementById('tab-' + ad);
             if (panel) panel.querySelectorAll('[data-route-map]').forEach(oge => {
-                if (!oge.dataset.mapReady) { oge.dataset.mapReady = '1'; KeepUp.gorununceCiz(oge, oge.dataset.coords, { interactive: false, padding: 10 }); }
+                if (!oge.dataset.mapReady) { oge.dataset.mapReady = '1'; KeepUp.gorununceCiz(oge, oge.dataset.coords, { interactive: false, padding: 10, uclariGizli: oge.dataset.uclariGizli === 'true' }); }
             });
             if (ad === 'reports') sikayetleriGetir();
             history.replaceState(null, '', location.pathname + (location.pathname === '/profile' ? '?sekme=' + ad : ''));
@@ -400,6 +422,41 @@
             sekmeGoster(BASLANGIC_SEKMESI);
             if (new URLSearchParams(location.search).get('saved')) KeepUp.bildirim('Rota kaydedildi! “Paylaş” ile tarih ve saat ekleyebilirsin.');
         });
+
+        // ---- Aktivite geçmişi ----
+        function gecmisGoster(ad) {
+            document.querySelectorAll('[data-gecmis]').forEach(b => b.setAttribute('aria-pressed', b.dataset.gecmis === ad));
+            document.querySelectorAll('[data-gecmis-liste]').forEach(l => { l.hidden = l.dataset.gecmisListe !== ad; });
+        }
+        const gecmisDugmeleri = [...document.querySelectorAll('[data-gecmis]')];
+        gecmisDugmeleri.forEach(b => b.addEventListener('click', () => gecmisGoster(b.dataset.gecmis)));
+        if (gecmisDugmeleri.length) { // silmeden sonra aynı listede kal; yoksa dolu olanla başla
+            const kalinan = gecmisDugmeleri.find(b => '#' + b.dataset.gecmis === location.hash);
+            gecmisGoster((kalinan || gecmisDugmeleri.find(b => b.dataset.sayi !== '0')).dataset.gecmis);
+        }
+
+        async function gecmisGorunurlugunuDegistir(secim) {
+            secim.disabled = true;
+            try {
+                const { mesaj } = await KeepUp.api('/api/users/me/activity-visibility', { method: 'PUT', body: { gorunurluk: secim.value } });
+                secim.dataset.secili = secim.value;
+                KeepUp.bildirim(mesaj);
+            } catch (e) {
+                secim.value = secim.dataset.secili;
+                KeepUp.bildirim(e.message, 'error');
+            } finally { secim.disabled = false; }
+        }
+
+        async function aktiviteSil(id, buton) {
+            const not = buton.dataset.paylasildi === 'true' ? ' Akıştaki gönderin silinmez.' : '';
+            if (!confirm('Bu aktivite geçmişinden silinsin mi?\n\nGeri alınamaz ve toplam km, saat ile istatistiklerinden düşer.' + not)) return;
+            buton.disabled = true;
+            try {
+                await KeepUp.api(`/api/activities/${id}`, { method: 'DELETE' });
+                history.replaceState(null, '', '/profile?sekme=activities#' + buton.closest('[data-gecmis-liste]').dataset.gecmisListe);
+                location.reload();
+            } catch (e) { KeepUp.bildirim(e.message, 'error'); buton.disabled = false; }
+        }
 
         async function rotaSil(id) {
             try {
@@ -497,7 +554,7 @@
                 const kisiler = (await KeepUp.api('/api/users/me/blocked')).veri;
                 liste.innerHTML = kisiler.length === 0 ? '<p>Kimseyi engellemedin.</p>' : kisiler.map(k => `
                     <div class="blocked-row">
-                        <img src="${esc(KeepUp.avatar(k.avatarUrl))}" class="comment-avatar" alt="" onerror="this.onerror=null;this.src='/images/avatar.svg'">
+                        ${KeepUp.avatarBagi(k.id, k.avatarUrl, k.adSoyad, 'comment-avatar')}
                         <div><strong>${esc(k.adSoyad)}</strong><small>@${esc(k.kullaniciAdi)}</small></div>
                         <button type="button" class="btn-secondary-outline btn-sm" onclick="engeliKaldir(${k.id})">Engeli Kaldır</button>
                     </div>`).join('');

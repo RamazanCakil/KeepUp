@@ -5,25 +5,26 @@ import { useState, type ReactElement } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { tamAdres } from '@/api/adres';
 import { api, hataMetni } from '@/api/istemci';
-import type { Aktivite, ApiYaniti, Etkinlik, Istatistik, Post, Profil, Rota } from '@/api/tipler';
+import type { Aktivite, ApiYaniti, Etkinlik, Gorunurluk, Istatistik, Post, Profil, Rota } from '@/api/tipler';
 import { useBildirim } from '@/bilesenler/Bildirim';
 import { ayKisa, gun, km, saat, uzunTarih } from '@/ortak/bicim';
 import { onayla } from '@/ortak/diyalog';
+import { aktiviteleriAyir, etkinlikleriGrupla, type GecmisListesi } from '@/ortak/gecmis';
 import { gpxIndir } from '@/ortak/gpx';
 import { useVeri } from '@/ortak/kancalar';
-import { gorunurlukEtiketi } from '@/ortak/gorunurluk';
+import { gorunurlukEtiketi, GORUNURLUKLER } from '@/ortak/gorunurluk';
 import { TURLER, turMetni } from '@/ortak/tur';
 import { useGirisGerekli, useOturum } from '@/oturum/Oturum';
 import { profilTemalari, renk } from '@/tema';
 import { DurumRozeti } from './DurumRozeti';
 import { IcerikMenusu } from './IcerikMenusu';
 import { SabitHarita } from './SabitHarita';
-import { Avatar, Bilgi, BosDurum, Buton, Etiket, Kart, PremiumRozet, Yazi, Yukleniyor } from './temel';
+import { Avatar, Bilgi, BosDurum, Buton, Etiket, Kart, PremiumRozet, Secenekler, Yazi, Yukleniyor } from './temel';
 import { YasalBaglantilar } from './Yasal';
 
 export type ProfilSekmesi = 'activities' | 'routes' | 'stats' | 'events' | 'posts';
 const SEKMELER: { ad: ProfilSekmesi; yazi: string; yalnizBen?: boolean }[] = [
-  { ad: 'activities', yazi: '🏁 Aktivite Geçmişi', yalnizBen: true },
+  { ad: 'activities', yazi: '🏁 Aktivite Geçmişi' },
   { ad: 'routes', yazi: '🗺️ Rotalarım', yalnizBen: true },
   { ad: 'stats', yazi: '📊 İstatistikler', yalnizBen: true },
   { ad: 'events', yazi: '👥 Etkinlikler' },
@@ -32,12 +33,13 @@ const SEKMELER: { ad: ProfilSekmesi; yazi: string; yalnizBen?: boolean }[] = [
 const rotalaraGit = () => router.dismissTo('/rotalar');
 const rotaCiz = () => router.push('/routes/create');
 
-/** Hem kendi profilim hem başkalarının profili. Kendi profilimde geçmiş, rotalar ve istatistikler de görünür. */
+/** Hem kendi profilim hem başkalarının profili. Kendi profilimde rotalar ve istatistikler de görünür; geçmişi, sahibinin seçtiği kişiler görür. */
 export function ProfilSayfasi({ kullaniciId, sekme, sekmeDegis }: { kullaniciId: number; sekme?: string; sekmeDegis: (s: ProfilSekmesi) => void }) {
   const { ben, cikisYap } = useOturum();
   const girisGerekli = useGirisGerekli();
   const bildir = useBildirim();
   const [takipBekliyor, setTakipBekliyor] = useState(false);
+  const [gecmis, setGecmis] = useState<GecmisListesi | null>(null); // null: dolu olan liste
   const benMi = ben?.id === kullaniciId;
 
   const sayfa = useVeri(async () => {
@@ -45,7 +47,7 @@ export function ProfilSayfasi({ kullaniciId, sekme, sekmeDegis }: { kullaniciId:
       api<ApiYaniti<Profil>>(`/api/users/${kullaniciId}/profile`),
       api<Post[]>(`/api/users/${kullaniciId}/posts`),
       api<Etkinlik[]>(`/api/users/${kullaniciId}/events`),
-      benMi ? api<ApiYaniti<Aktivite[]>>('/api/activities/my').then((y) => y.veri) : [],
+      benMi ? api<ApiYaniti<Aktivite[]>>('/api/activities/my').then((y) => y.veri) : api<Aktivite[]>(`/api/users/${kullaniciId}/activities`),
       benMi ? api<Rota[]>('/api/routes') : [],
     ]);
     const istatistik = benMi && profil.premiumMu ? (await api<ApiYaniti<Istatistik>>('/api/premium/statistics')).veri : null;
@@ -54,7 +56,7 @@ export function ProfilSayfasi({ kullaniciId, sekme, sekmeDegis }: { kullaniciId:
   if (!sayfa.veri) return <Yukleniyor hata={sayfa.hata} tekrar={sayfa.oku} />;
 
   const { profil: p, postlar, etkinlikler, aktiviteler, rotalar, istatistik } = sayfa.veri;
-  const sekmeler = SEKMELER.filter((x) => benMi || !x.yalnizBen);
+  const sekmeler = SEKMELER.filter((x) => (x.ad === 'activities' ? p.aktiviteGecmisiAcik : benMi || !x.yalnizBen));
   const aktif = sekmeler.find((x) => x.ad === sekme)?.ad ?? sekmeler[0].ad;
 
   const cik = async () => { if (await onayla('Çıkış yap', 'Bu telefondaki oturumun kapatılsın mı?', 'Çıkış Yap')) { router.dismissTo('/'); await cikisYap(); } };
@@ -82,16 +84,49 @@ export function ProfilSayfasi({ kullaniciId, sekme, sekmeDegis }: { kullaniciId:
     catch (e) { bildir(hataMetni(e), 'hata'); }
   };
 
+  const gorunurlukDegistir = async (gorunurluk: Gorunurluk) => {
+    try {
+      const { mesaj } = await api<ApiYaniti<null>>('/api/users/me/activity-visibility', { method: 'PUT', body: { gorunurluk } });
+      sayfa.setVeri((v) => ({ ...v, profil: { ...v.profil, aktiviteGorunurlugu: gorunurluk } }));
+      bildir(mesaj ?? 'Kaydedildi.');
+    } catch (e) { bildir(hataMetni(e), 'hata'); }
+  };
+  const aktiviteSil = async (a: Aktivite) => {
+    const not = a.postId != null ? ' Akıştaki gönderin silinmez.' : '';
+    if (!(await onayla('Bu aktivite silinsin mi?', `${a.baslik}\n\nGeri alınamaz ve toplam km, saat ile istatistiklerinden düşer.${not}`, 'Sil', true))) return;
+    try { await api(`/api/activities/${a.id}`, { method: 'DELETE' }); bildir('Aktivite silindi.'); await sayfa.oku(); }
+    catch (e) { bildir(hataMetni(e), 'hata'); }
+  };
+  const ayrilmis = aktiviteleriAyir(aktiviteler);
+  const gecmisListesi: GecmisListesi = gecmis ?? (ayrilmis.tamamlanan.length || !ayrilmis.tamamlanmayan.length ? 'tamamlanan' : 'tamamlanmayan');
+
   const icerik: Record<ProfilSekmesi, () => ReactElement[]> = {
-    activities: () => aktiviteler.length ? aktiviteler.map((a) => <AktiviteKarti key={`a${a.id}`} a={a} />) : [
-      <BosDurum key="bos" ikon="🏁" baslik="Henüz tamamlanmış aktivite yok" alt="Paylaşılan bir rotaya katıl; etkinlik saati gelince canlı takiple tamamla, aktiviten buraya otomatik kaydedilsin." buton="Rotaları Keşfet" onPress={rotalaraGit} />],
+    activities: () => [
+      ...(benMi ? [
+        <View key="gorunurluk" style={{ gap: 6 }}>
+          <Secenekler etiket="Geçmişimi kimler görebilir?" secenekler={GORUNURLUKLER} secili={p.aktiviteGorunurlugu ?? 'PRIVATE'} degis={gorunurlukDegistir} />
+          <Yazi boyut={12} renkli={renk.soluk}>Açarsan başkaları saatleri ve rotanın başlangıç ile bitiş çevresini görmez. Toplam km, saat ve aktivite sayın her zaman görünür.</Yazi>
+        </View>] : []),
+      ...(aktiviteler.length ? [
+        <View key="ayrim" style={{ flexDirection: 'row', gap: 8 }} accessibilityRole="tablist">
+          <GecmisDugmesi yazi={`✓ Tamamlanan (${ayrilmis.tamamlanan.length})`} secili={gecmisListesi === 'tamamlanan'} onPress={() => setGecmis('tamamlanan')} />
+          <GecmisDugmesi yazi={`Tamamlanmayan (${ayrilmis.tamamlanmayan.length})`} secili={gecmisListesi === 'tamamlanmayan'} onPress={() => setGecmis('tamamlanmayan')} />
+        </View>,
+        ...(ayrilmis[gecmisListesi].length ? ayrilmis[gecmisListesi].map((a) => <AktiviteKarti key={`a${a.id}`} a={a} sil={benMi ? () => aktiviteSil(a) : undefined} />)
+          : [<Yazi key="yok" renkli={renk.soluk} style={{ textAlign: 'center', padding: 20 }}>{gecmisListesi === 'tamamlanan' ? 'Bitiş noktasına ulaşılan aktivite yok.' : 'Yarıda bırakılan aktivite yok.'}</Yazi>]),
+      ] : [
+        <BosDurum key="bos" ikon="🏁" baslik="Henüz aktivite yok" {...(benMi && { alt: 'Paylaşılan bir rotaya katıl; etkinlik saati gelince canlı takiple tamamla, aktiviten buraya otomatik kaydedilsin.', buton: 'Rotaları Keşfet', onPress: rotalaraGit })} />]),
+    ],
     routes: () => rotalar.length ? [
       <View key="ust" style={s.satirArasi}><Yazi boyut={12} renkli={renk.soluk}>Yalnızca sen görürsün</Yazi><Buton kucuk tur="cerceve" yazi="+ Yeni Rota Çiz" onPress={rotaCiz} /></View>,
       ...rotalar.map((r) => <RotaKarti key={`r${r.id}`} r={r} premium={p.premiumMu} sil={() => rotaSil(r)} />),
     ] : [<BosDurum key="bos" ikon="🗺️" baslik="Henüz kaydedilmiş rota yok" alt="Haritadan başlangıç ve bitiş noktası seçerek ilk rotanı oluştur." buton="+ Haritadan Rota Çiz" onPress={rotaCiz} />],
     stats: () => istatistik ? [<Istatistikler key="i" i={istatistik} />] : [
       <BosDurum key="bos" ikon="👑" baslik="Gelişmiş istatistikler Premium'a özel" alt="Haftalık mesafe grafiği, aylık karşılaştırma ve kişisel rekorlar." buton="Premium'u İncele" onPress={() => router.push('/premium')} />],
-    events: () => etkinlikler.length ? etkinlikler.map((e) => <EtkinlikSatiri key={`e${e.id}`} e={e} />) : [
+    events: () => etkinlikler.length ? etkinlikleriGrupla(etkinlikler).flatMap((g) => [
+      <Yazi key={g.baslik} kalinlik="kalin" renkli={renk.soluk} accessibilityRole="header">{g.baslik} ({g.liste.length})</Yazi>,
+      ...g.liste.map((e) => <EtkinlikSatiri key={`e${e.id}`} e={e} />),
+    ]) : [
       <BosDurum key="bos" ikon="👥" baslik={ben ? 'Henüz etkinlik yok' : 'Etkinlikleri görmek için giriş yap'} {...(!ben ? { buton: 'Giriş Yap', onPress: () => router.push('/giris') } : benMi && { buton: 'Rotaları Keşfet', onPress: rotalaraGit })} />],
     posts: () => postlar.length
       ? Array.from({ length: Math.ceil(postlar.length / 2) }, (_, i) => (
@@ -160,24 +195,34 @@ const Sayi = ({ deger, ad }: { deger: string; ad: string }) => (
   <View style={{ flex: 1, alignItems: 'center' }}><Yazi kalinlik="cokKalin" boyut={18} renkli={renk.anaKoyu}>{deger}</Yazi><Yazi boyut={11} renkli={renk.soluk}>{ad}</Yazi></View>
 );
 
-function AktiviteKarti({ a }: { a: Aktivite }) {
+const GecmisDugmesi = ({ yazi, secili, onPress }: { yazi: string; secili: boolean; onPress: () => void }) => (
+  <Pressable onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: secili }}
+    style={[s.sekme, { flex: 1, alignItems: 'center', paddingHorizontal: 6 }, secili && { borderColor: renk.ana, backgroundColor: renk.anaAcik }]}>
+    <Yazi kalinlik="orta" boyut={13} renkli={secili ? renk.anaKoyu : renk.soluk} numberOfLines={1}>{yazi}</Yazi>
+  </Pressable>
+);
+
+/** sil verilmezse başkasının aktivitesidir: paylaşma ve silme düğmeleri ile saat görünmez */
+function AktiviteKarti({ a, sil }: { a: Aktivite; sil?: () => void }) {
   return (
     <Kart style={{ padding: 0, overflow: 'hidden' }}>
-      <SabitHarita koordinatlar={a.rotaKoordinatlariJson} boy={140} />
+      <SabitHarita koordinatlar={a.rotaKoordinatlariJson} uclariGizli={a.uclariGizli} boy={140} />
       <View style={{ padding: 14, gap: 10 }}>
-        <View style={s.satirArasi}><Yazi kalinlik="orta" boyut={12} renkli={renk.anaKoyu}>{turMetni(a.aktiviteTuru)}</Yazi><Yazi boyut={12} renkli={renk.soluk}>{uzunTarih(a.tamamlanmaZamani)} {saat(a.tamamlanmaZamani)}</Yazi></View>
+        <View style={s.satirArasi}><Yazi kalinlik="orta" boyut={12} renkli={renk.anaKoyu}>{turMetni(a.aktiviteTuru)}</Yazi><Yazi boyut={12} renkli={renk.soluk}>{uzunTarih(a.tamamlanmaZamani)}{sil ? ` ${saat(a.tamamlanmaZamani)}` : ''}</Yazi></View>
         <Yazi kalinlik="kalin" boyut={16}>{a.baslik}</Yazi>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {a.rotaTamamlandi && <Etiket yazi="✓ Rota tamamlandı" zemin={renk.anaAcik} renkli={renk.anaKoyu} />}
+          {a.rotaTamamlandi ? <Etiket yazi="✓ Rota tamamlandı" zemin={renk.anaAcik} renkli={renk.anaKoyu} /> : <Etiket yazi="Bitişe ulaşılmadı" zemin="#fef3c7" renkli="#92400e" />}
           {a.etkinlikId != null && <Pressable accessibilityRole="link" hitSlop={8} onPress={() => router.push({ pathname: '/events/[id]', params: { id: String(a.etkinlikId) } })}><Etiket yazi="👥 Grup etkinliği" /></Pressable>}
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Bilgi etiket="Mesafe" deger={km(a.mesafeKm, 2)} /><Bilgi etiket="Süre" deger={a.sureMetni} />
           <Bilgi etiket="Ort. hız" deger={a.ortHiz ?? '-'} /><Bilgi etiket="Tempo" deger={a.tempo ?? '-'} />
         </View>
-        {!a.postOlarakPaylasildi
-          ? <Buton kucuk yazi="📸 Fotoğrafla Paylaş" onPress={() => router.push({ pathname: '/activities/[id]/share', params: { id: String(a.id) } })} />
-          : a.postId != null && <Buton kucuk tur="cerceve" yazi="Gönderiyi gör" onPress={() => router.push({ pathname: '/posts/[id]', params: { id: String(a.postId) } })} />}
+        {sil && <View style={{ flexDirection: 'row', gap: 8 }}>{!a.postOlarakPaylasildi
+          ? <Buton kucuk style={{ flex: 1 }} yazi="📸 Fotoğrafla Paylaş" onPress={() => router.push({ pathname: '/activities/[id]/share', params: { id: String(a.id) } })} />
+          : a.postId != null && <Buton kucuk style={{ flex: 1 }} tur="cerceve" yazi="Gönderiyi gör" onPress={() => router.push({ pathname: '/posts/[id]', params: { id: String(a.postId) } })} />}
+          <Buton kucuk tur="metinTehlike" yazi="Sil" onPress={sil} />
+        </View>}
       </View>
     </Kart>
   );

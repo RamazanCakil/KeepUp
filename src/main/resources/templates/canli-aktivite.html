@@ -446,12 +446,14 @@
                 const benMi = p.kullaniciId === KeepUp.ben.kullaniciId;
                 const canli = benMi ? (takipte ? { mesafeKm, ilerlemeYuzdesi: ilerlemeYuzdesi() } : null) : (digerleri[p.kullaniciId] && digerleri[p.kullaniciId].veri);
                 const bilgi = canli ? `${(canli.mesafeKm || 0).toFixed(2)} km • %${canli.ilerlemeYuzdesi || 0}` : 'çevrimdışı';
-                return `<div class="lp-item ${canli ? 'is-live' : ''}">
+                // Yeni sekmede açılır: bu sayfadan çıkılırsa canlı takip durur
+                return `<a class="lp-item ${canli ? 'is-live' : ''}" ${p.kullaniciId ? `href="/users/id/${p.kullaniciId}"` : ''} target="_blank">
                     <img src="${KeepUp.htmlKacis(KeepUp.avatar(p.avatarUrl))}" alt="" onerror="this.onerror=null;this.src='/images/avatar.svg'">
                     <div><strong>${KeepUp.htmlKacis(benMi ? 'Sen' : (p.adSoyad || '').split(' ')[0])}</strong><span>${bilgi}</span></div>
-                </div>`;
+                </a>`;
             }).join('');
-            $('participantsList').innerHTML = html;
+            const liste = $('participantsList');
+            if (!liste.matches(':active')) liste.innerHTML = html; // parmak üstündeyken yenilenirse dokunma kaybolur
         }
         setInterval(katilimcilariGoster, 2000);
 

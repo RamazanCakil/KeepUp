@@ -2,6 +2,7 @@ package com.ramazan.keepup.service;
 
 import com.ramazan.keepup.exception.HataliIstekException;
 import com.ramazan.keepup.exception.KaynakBulunamadiException;
+import com.ramazan.keepup.model.Gorunurluk;
 import com.ramazan.keepup.model.Kullanici;
 import com.ramazan.keepup.repository.KullaniciRepository;
 import lombok.RequiredArgsConstructor;
@@ -56,6 +57,14 @@ public class KullaniciService {
             kullanici.setAvatarUrl(avatar);
         }
         return kullaniciRepository.save(kullanici);
+    }
+
+    /** Aktivite geçmişini kimlerin göreceğini değiştirir. */
+    @Transactional
+    public void aktiviteGorunurluguDegistir(Long kullaniciId, Gorunurluk gorunurluk) {
+        kullaniciRepository.findById(kullaniciId)
+                .orElseThrow(() -> new KaynakBulunamadiException("Kullanıcı bulunamadı"))
+                .setAktiviteGorunurlugu(gorunurluk);
     }
 
     private static String kirpVeyaNull(String s) {

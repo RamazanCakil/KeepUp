@@ -118,6 +118,10 @@
      th:alt="''" th:title="${ad}" th:class="${sinif}"
      onerror="this.onerror=null;this.src='/images/avatar.svg';">
 
+<!-- AVATAR BAĞLANTISI: fotoğrafa basınca o kişinin profili açılır; hesabı silinmişse (id yok) bağlantı olmaz -->
+<a th:fragment="avatarBagi(id, url, ad, sinif)" class="avatar-link" th:href="${id != null} ? @{'/users/id/' + ${id}}"
+   th:attr="aria-label=${id != null ? ad + ' profili' : null}"><img th:replace="~{fragments/layout :: avatar(${url}, ${ad}, ${sinif})}"></a>
+
 <!-- LİSTE FİLTRELERİ: küçük bir düğmedir, basınca seçenekler açılır; "Uygula" sayfayı yeni filtreyle açar (uygulama.js) -->
 <div th:fragment="listeFiltresi(sayfa, rotaMi)" class="filter-box">
     <details>

@@ -72,7 +72,7 @@ public class GuvenlikConfig {
                 .requestMatchers(HttpMethod.GET,
                     "/api/posts/**", "/api/comments/**",
                     "/api/events", "/api/events/*", "/api/events/*/status",
-                    "/api/users/*/profile", "/api/users/*/posts", "/api/users/*/events",
+                    "/api/users/*/profile", "/api/users/*/posts", "/api/users/*/events", "/api/users/*/activities",
                     "/api/premium"
                 ).permitAll()
                 .requestMatchers("/api/auth/iki-adim/**").authenticated()

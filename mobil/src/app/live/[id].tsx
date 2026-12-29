@@ -339,7 +339,7 @@ function Canli({ etkinlik, ilkDurum }: { etkinlik: Etkinlik; ilkDurum: EtkinlikD
             const canli = benMi ? (asama === 'takipte' ? { mesafeKm: t.mesafeKm, ilerlemeYuzdesi: t.ilerlemeYuzdesi } : null) : digerleri.find((d) => d.kullaniciId === k.kullaniciId);
             return (
               <View key={k.kullaniciId ?? `y${i}`} style={[s.kisi, !canli && { opacity: 0.6 }]}>
-                <Avatar url={k.avatarUrl} boyut={30} />
+                <Avatar url={k.avatarUrl} boyut={30} kisi={{ id: k.kullaniciId, ad: k.adSoyad }} />
                 <View><Yazi kalinlik="kalin" boyut={12} renkli="#fff">{benMi ? 'Sen' : ilkAd(k.adSoyad)}</Yazi><Yazi boyut={11} renkli="#94a3b8">{canli ? `${km(canli.mesafeKm, 2)} • %${canli.ilerlemeYuzdesi ?? 0}` : 'çevrimdışı'}</Yazi></View>
               </View>
             );

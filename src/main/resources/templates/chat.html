@@ -49,9 +49,10 @@
 
             <div class="chat-members-row" th:unless="${etkinlik.kisiBekleniyorMu()}">
                 <div class="member-circle-wrap" th:each="uye, iter : ${etkinlik.katilimcilar}">
-                    <div class="member-circle-avatar" th:classappend="'color-style-' + ${iter.index % 3}">
+                    <a class="member-circle-avatar" th:classappend="'color-style-' + ${iter.index % 3}" th:href="${uye.kullaniciId != null} ? @{'/users/id/' + ${uye.kullaniciId}}"
+                       th:attr="aria-label=${uye.adSoyad + ' profili'}">
                         <img th:replace="~{fragments/layout :: avatar(${uye.avatarUrl}, ${uye.adSoyad}, '')}">
-                    </div>
+                    </a>
                     <span class="member-mini-name" th:text="${#strings.substringBefore(uye.adSoyad + ' ', ' ')}">Ad</span>
                 </div>
             </div>
@@ -82,7 +83,7 @@
                         <span class="bubble-time" th:text="${#temporals.format(msg.gonderilmeZamani, 'HH:mm')}">11:20</span>
                     </div>
                     <div class="message-row other-message-row" th:if="${!msg.sistemMesajiMi && msg.gonderenId != mevcutKullanici.id}" th:attr="data-id=${msg.id}">
-                        <img th:replace="~{fragments/layout :: avatar(${msg.gonderenAvatarUrl}, ${msg.gonderenAdSoyad}, 'other-avatar')}">
+                        <a th:replace="~{fragments/layout :: avatarBagi(${msg.gonderenId}, ${msg.gonderenAvatarUrl}, ${msg.gonderenAdSoyad}, 'other-avatar')}"></a>
                         <div class="bubble-and-time">
                             <div class="other-sender-name" th:text="${msg.gonderenAdSoyad}">İsim</div>
                             <div class="message-bubble other-bubble"><p class="bubble-text" th:text="${msg.icerik}">Mesaj</p></div>
@@ -133,7 +134,7 @@
                 oge.innerHTML = `<div class="message-bubble my-bubble"><p class="bubble-text">${esc(m.icerik)}</p></div><span class="bubble-time">${saatMetni(m.gonderilmeZamani)}</span>`;
             } else {
                 oge.className = 'message-row other-message-row';
-                oge.innerHTML = `<img src="${esc(KeepUp.avatar(m.gonderenAvatarUrl))}" class="other-avatar" alt="" onerror="this.onerror=null;this.src='/images/avatar.svg'">
+                oge.innerHTML = `${KeepUp.avatarBagi(m.gonderenId, m.gonderenAvatarUrl, m.gonderenAdSoyad, 'other-avatar')}
                     <div class="bubble-and-time"><div class="other-sender-name">${esc(m.gonderenAdSoyad)}</div>
                     <div class="message-bubble other-bubble"><p class="bubble-text">${esc(m.icerik)}</p></div>
                     <span class="bubble-time">${saatMetni(m.gonderilmeZamani)}</span>

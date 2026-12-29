@@ -105,9 +105,7 @@
 
                     <div class="route-card-participants-row">
                         <div class="co-avatars-row">
-                            <img th:each="p, it : ${ev.katilimcilar}" th:if="${it.index < 6}"
-                                 th:src="${p.avatarUrl != null and !#strings.isEmpty(p.avatarUrl)} ? ${p.avatarUrl} : @{/images/avatar.svg}"
-                                 class="co-avatar" alt="" th:title="${p.adSoyad}" onerror="this.onerror=null;this.src='/images/avatar.svg';">
+                            <th:block th:each="p, it : ${ev.katilimcilar}" th:if="${it.index < 6}"><a th:replace="~{fragments/layout :: avatarBagi(${p.kullaniciId}, ${p.avatarUrl}, ${p.adSoyad}, 'co-avatar')}"></a></th:block>
                         </div>
                         <span class="participants-count-text" th:text="${ev.kisiBekleniyor && ev.durum.name() == 'PLANNED' ? ev.katilimciSayisi + '/' + ev.kisiSarti + ' kişi • ' + ev.kisiSarti + ' kişi olunca başlar' : ev.katilimciSayisi + ' katılımcı'}">4 katılımcı</span>
                     </div>

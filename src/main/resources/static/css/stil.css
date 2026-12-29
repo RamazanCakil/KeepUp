@@ -3165,8 +3165,8 @@ button {
 .event-cta-block { display: flex; flex-direction: column; gap: 10px; padding: 16px; background: #fff; border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
 .cta-info { font-size: 14px; color: var(--text-muted); margin: 0; }
 .co-avatars-row { display: flex; align-items: center; }
-.co-avatar { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #fff; object-fit: cover; margin-left: -8px; background: #e2e8f0; }
-.co-avatar:first-child { margin-left: 0; }
+.co-avatar { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #fff; object-fit: cover; background: #e2e8f0; }
+.co-avatars-row .avatar-link + .avatar-link { margin-left: -8px; }
 .story-stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin: 14px 0; }
 .story-stats-grid > div { background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 10px; text-align: center; }
 
@@ -3220,6 +3220,7 @@ body.live-page { margin: 0; padding-bottom: env(safe-area-inset-bottom, 0); back
 .live-page .btn-leave-live:hover { text-decoration: underline; }
 .live-page .btn-leave-live:disabled { opacity: .5; }
 .live-page .lp-item { display: flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 5px 10px 5px 5px; border-radius: var(--radius-full); background: rgba(255,255,255,.06); font-size: 12px; color: #cbd5e1; }
+.live-page a.lp-item { text-decoration: none; }
 .live-page .lp-item img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
 .live-page .lp-item span { margin-left: 6px; }
 .live-page .lp-item.is-live { background: rgba(16,185,129,.18); color: #fff; }
@@ -3501,3 +3502,20 @@ img.gold-frame, .profile-avatar-wrap img.gold-frame { border: 2px solid #fff; bo
 
 /* Akışın sonundaki "Daha fazla göster" */
 .load-more { display: block; width: fit-content; margin: 20px auto 0; text-align: center; }
+
+/* Basınca profili açan profil fotoğrafı */
+.avatar-link { display: block; flex-shrink: 0; line-height: 0; }
+.comment-form .comment-input { min-width: 0; } /* dar telefonda "Gönder" taşmasın */
+
+/* Aktivite geçmişi: kimler görebilir, tamamlanan / tamamlanmayan ayrımı */
+.history-visibility { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 14px; font-size: 14px; }
+.history-visibility small { flex-basis: 100%; color: var(--text-muted); font-size: 12px; }
+.history-filter { display: flex; gap: 8px; margin-bottom: 14px; }
+.history-filter button { flex: 1; min-height: 42px; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: var(--radius-full); background: #fff; color: var(--text-muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.history-filter button[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-light); color: var(--primary-dark); }
+.activity-list[hidden] { display: none; }
+.history-empty { margin: 0; padding: 24px 12px; text-align: center; color: var(--text-muted); font-size: 14px; }
+.badge-half { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: var(--radius-full); background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 600; }
+.activity-actions .btn-text-danger { margin-left: auto; }
+.events-group-title { margin: 18px 0 10px; font-size: 14px; font-weight: 700; color: var(--text-muted); }
+.section-header + .events-group-title { margin-top: 0; }

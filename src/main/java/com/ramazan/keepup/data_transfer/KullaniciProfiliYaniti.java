@@ -1,5 +1,6 @@
 package com.ramazan.keepup.data_transfer;
 
+import com.ramazan.keepup.model.Gorunurluk;
 import com.ramazan.keepup.model.ProfilTemasi;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -28,6 +29,9 @@ public class KullaniciProfiliYaniti {
     private Long takipEdilenSayisi;
     private Boolean takipEdiliyorMu;
     private boolean engelledimMi; // doğruysa gönderi ve etkinlik listeleri boş gelir
+
+    private boolean aktiviteGecmisiAcik; // bakan kişi aktivite geçmişini görebilir mi
+    private Gorunurluk aktiviteGorunurlugu; // yalnızca kendi profilimde dolu
 
     // Sporcu İstatistikleri
     private Long toplamAktivite;

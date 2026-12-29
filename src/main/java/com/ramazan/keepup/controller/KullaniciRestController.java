@@ -1,6 +1,8 @@
 package com.ramazan.keepup.controller;
 
+import com.ramazan.keepup.data_transfer.AktiviteOzetiYaniti;
 import com.ramazan.keepup.data_transfer.EtkinlikYaniti;
+import com.ramazan.keepup.data_transfer.GorunurlukIstegi;
 import com.ramazan.keepup.data_transfer.ApiYaniti;
 import com.ramazan.keepup.data_transfer.PostYaniti;
 import com.ramazan.keepup.data_transfer.KullaniciProfiliYaniti;
@@ -8,12 +10,14 @@ import com.ramazan.keepup.exception.KaynakBulunamadiException;
 import com.ramazan.keepup.model.Kullanici;
 import com.ramazan.keepup.repository.AktiviteRepository;
 import com.ramazan.keepup.repository.RotaRepository;
+import com.ramazan.keepup.service.AktiviteService;
 import com.ramazan.keepup.service.AuthService;
 import com.ramazan.keepup.service.EngellemeService;
 import com.ramazan.keepup.service.TakipService;
 import com.ramazan.keepup.service.PostService;
 import com.ramazan.keepup.service.GrupEtkinligiService;
 import com.ramazan.keepup.service.KullaniciService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -34,6 +38,7 @@ public class KullaniciRestController {
     private final PostService postService;
     private final GrupEtkinligiService grupEtkinligiService;
     private final EngellemeService engellemeService;
+    private final AktiviteService aktiviteService;
 
     /**
      * Kullanıcı profilini ve Strava tarzı özet istatistiklerini getirir.
@@ -43,6 +48,7 @@ public class KullaniciRestController {
         Kullanici kullanici = profiliAcikKullanici(id);
 
         Kullanici mevcut = authService.mevcutKullaniciVeyaNull();
+        boolean benMi = mevcut != null && mevcut.getId().equals(kullanici.getId());
         boolean takipEdiliyorMu = (mevcut != null && !mevcut.getId().equals(kullanici.getId()))
                 && takipService.takipEdiyorMu(mevcut.getId(), kullanici.getId());
 
@@ -67,6 +73,8 @@ public class KullaniciRestController {
                 .takipEdilenSayisi(takipService.getTakipEdilenSayisi(kullanici.getId()))
                 .takipEdiliyorMu(takipEdiliyorMu)
                 .engelledimMi(engellemeService.engelledimMi(mevcut, kullanici.getId()))
+                .aktiviteGecmisiAcik(aktiviteService.gecmisiGorebilirMi(kullanici, mevcut))
+                .aktiviteGorunurlugu(benMi ? kullanici.getAktiviteGorunurlugu() : null)
                 .toplamAktivite(aktiviteSayisi)
                 .toplamMesafeKm(toplamMesafe != null ? Math.round(toplamMesafe * 10.0) / 10.0 : 0.0)
                 .toplamSureDakika(toplamSure != null ? toplamSure : 0L)
@@ -93,6 +101,19 @@ public class KullaniciRestController {
         Kullanici kullanici = profiliAcikKullanici(id), ben = authService.mevcutKullaniciVeyaNull();
         if (engellemeService.engelledimMi(ben, id)) return ResponseEntity.ok(List.of());
         return ResponseEntity.ok(grupEtkinligiService.yanitlaraDonustur(grupEtkinligiService.getKullaniciEtkinlikleri(kullanici, ben), ben));
+    }
+
+    /** Profildeki "Aktivite Geçmişi" sekmesi; sahibi bakan kişiye açmadıysa boş döner (mobil uygulama) */
+    @GetMapping("/{id}/activities")
+    public ResponseEntity<List<AktiviteOzetiYaniti>> getKullaniciAktiviteleri(@PathVariable Long id) {
+        return ResponseEntity.ok(aktiviteService.getProfilAktiviteleri(profiliAcikKullanici(id), authService.mevcutKullaniciVeyaNull()));
+    }
+
+    /** Aktivite geçmişimi kimler görebilir? */
+    @PutMapping("/me/activity-visibility")
+    public ResponseEntity<ApiYaniti<Void>> aktiviteGorunurluguDegistir(@Valid @RequestBody GorunurlukIstegi istek) {
+        kullaniciService.aktiviteGorunurluguDegistir(authService.kullaniciGerekli().getId(), istek.gorunurluk());
+        return ResponseEntity.ok(ApiYaniti.ok("Aktivite geçmişini görebilecekler: " + istek.gorunurluk().getGorunenAd(), null));
     }
 
     /** Silinmiş, askıya alınmış ya da beni engellemiş hesapların profili açılmaz. */

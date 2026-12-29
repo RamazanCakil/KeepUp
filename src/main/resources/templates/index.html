@@ -41,7 +41,7 @@
             </div>
 
             <div class="share-box-card share-box-static" th:if="${mevcutKullanici != null}">
-                <img th:replace="~{fragments/layout :: avatar(${mevcutKullanici.avatarUrl}, ${mevcutKullanici.adSoyad}, ${'share-box-avatar' + (mevcutKullanici?.premiumMu ? ' gold-frame' : '')})}">
+                <a th:replace="~{fragments/layout :: avatarBagi(${mevcutKullanici.id}, ${mevcutKullanici.avatarUrl}, ${mevcutKullanici.adSoyad}, ${'share-box-avatar' + (mevcutKullanici?.premiumMu ? ' gold-frame' : '')})}"></a>
                 <div class="share-box-text" th:if="${#lists.isEmpty(paylasilmamisAktiviteler)}">
                     <strong>Paylaşılacak yeni aktiviten yok</strong>
                     <span>Bir rotaya katıl, tamamla; aktiviten geçmişine kaydedilir ve buradan fotoğrafla paylaşabilirsin.</span>

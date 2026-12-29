@@ -162,7 +162,7 @@
                 <div class="comments-list" id="commentsList">
                     <p class="comments-empty" id="commentsEmpty" th:if="${#lists.isEmpty(yorumlar)}">Henüz yorum yok. İlk yorumu sen yaz!</p>
                     <div class="comment-item" th:each="yorum : ${yorumlar}" th:attr="data-comment-id=${yorum.id}">
-                        <img th:replace="~{fragments/layout :: avatar(${yorum.kullaniciAvatarUrl}, ${yorum.kullaniciAdSoyad}, 'comment-avatar')}">
+                        <a th:replace="~{fragments/layout :: avatarBagi(${yorum.kullaniciId}, ${yorum.kullaniciAvatarUrl}, ${yorum.kullaniciAdSoyad}, 'comment-avatar')}"></a>
                         <div class="comment-bubble">
                             <div class="comment-author">
                                 <span><th:block th:text="${yorum.kullaniciAdSoyad}">İsim</th:block><span th:replace="~{fragments/layout :: premiumRozet(${yorum.kullanici})}"></span></span>
@@ -177,7 +177,7 @@
                 </div>
 
                 <form class="comment-form" th:if="${mevcutKullanici != null}" th:onsubmit="|yorumGonder(event, ${post.id})|">
-                    <img th:replace="~{fragments/layout :: avatar(${mevcutKullanici.avatarUrl}, ${mevcutKullanici.adSoyad}, 'comment-avatar')}">
+                    <a th:replace="~{fragments/layout :: avatarBagi(${mevcutKullanici.id}, ${mevcutKullanici.avatarUrl}, ${mevcutKullanici.adSoyad}, 'comment-avatar')}"></a>
                     <input type="text" id="detailCommentInput" placeholder="Bir yorum yaz..." class="comment-input" maxlength="1000" required>
                     <button type="submit" class="comment-send-btn">Gönder</button>
                 </form>
@@ -211,7 +211,7 @@
                 oge.className = 'comment-item';
                 oge.dataset.commentId = c.id;
                 oge.innerHTML = `
-                    <img src="${KeepUp.htmlKacis(KeepUp.avatar(KeepUp.ben.avatarUrl))}" class="comment-avatar" alt="" onerror="this.onerror=null;this.src='/images/avatar.svg'">
+                    ${KeepUp.avatarBagi(KeepUp.ben.kullaniciId, KeepUp.ben.avatarUrl, KeepUp.ben.adSoyad, 'comment-avatar')}
                     <div class="comment-bubble">
                         <div class="comment-author"><span>${KeepUp.htmlKacis(KeepUp.ben.adSoyad)}${KeepUp.ben.premiumMu ? '<span class="premium-badge" title="Premium üye">👑</span>' : ''}</span><small class="comment-time">şimdi</small></div>
                         <div class="comment-text">${KeepUp.htmlKacis(icerik)}</div>

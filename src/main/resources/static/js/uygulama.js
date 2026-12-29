@@ -159,6 +159,12 @@
         return url && url.length > 0 ? url : '/images/avatar.svg';
     };
 
+    /** Basınca kişinin profilini açan profil fotoğrafı (layout.html'deki avatarBagi parçasının JS karşılığı) */
+    KeepUp.avatarBagi = function (id, url, ad, sinif) {
+        const esc = KeepUp.htmlKacis;
+        return `<a class="avatar-link" ${id ? `href="/users/id/${Number(id)}" aria-label="${esc(ad)} profili"` : ''}><img src="${esc(KeepUp.avatar(url))}" class="${sinif}" alt="" title="${esc(ad)}" onerror="this.onerror=null;this.src='/images/avatar.svg'"></a>`;
+    };
+
     KeepUp.koordinatlariAyristir = function (json) {
         try {
             const noktalar = typeof json === 'string' ? JSON.parse(json) : json;

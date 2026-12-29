@@ -43,7 +43,7 @@ export function EtkinlikKarti({ etkinlik: e, benimId }: { etkinlik: Etkinlik; be
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ flexDirection: 'row' }}>
               {e.katilimcilar.slice(0, 6).map((k, i) => (
-                <View key={k.kullaniciId ?? `y${i}`} style={{ marginLeft: i ? -10 : 0, borderRadius: 17, borderWidth: 2, borderColor: '#fff' }}><Avatar url={k.avatarUrl} boyut={30} /></View>
+                <View key={k.kullaniciId ?? `y${i}`} style={{ marginLeft: i ? -10 : 0, borderRadius: 17, borderWidth: 2, borderColor: '#fff' }}><Avatar url={k.avatarUrl} boyut={30} kisi={{ id: k.kullaniciId, ad: k.adSoyad }} /></View>
               ))}
             </View>
             <Yazi kalinlik="orta" boyut={13} renkli={renk.soluk}>{e.kisiBekleniyor && e.durum === 'PLANNED' ? `${e.katilimciSayisi}/${e.kisiSarti} kişi • ${e.kisiSarti} kişi olunca başlar` : `${e.katilimciSayisi} katılımcı`}</Yazi>

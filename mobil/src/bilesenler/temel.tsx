@@ -19,7 +19,18 @@ export function Yazi({ kalinlik = 'normal', boyut = 14, renkli = renk.metin, sty
   return <Text {...p} style={[{ fontFamily: yaziTipi[kalinlik], fontSize: boyut, color: renkli }, style]} />;
 }
 
-export function Avatar({ url, boyut = 44, premium = false }: { url?: string | null; boyut?: number; premium?: boolean }) {
+/** kisi verilirse fotoğrafa basınca o kişinin profili açılır (zaten profile giden bir satırın içindeyse gerekmez) */
+export function Avatar({ kisi, ...p }: AvatarBilgisi & { kisi?: { id: number | null | undefined; ad: string } }) {
+  if (!kisi?.id) return <AvatarResmi {...p} />;
+  return (
+    <Pressable onPress={() => profileGit(kisi.id)} hitSlop={6} accessibilityRole="link" accessibilityLabel={`${kisi.ad} profili`}>
+      <AvatarResmi {...p} />
+    </Pressable>
+  );
+}
+
+type AvatarBilgisi = { url?: string | null; boyut?: number; premium?: boolean };
+function AvatarResmi({ url, boyut = 44, premium = false }: AvatarBilgisi) {
   const [bozuk, setBozuk] = useState<string | null>(null);
   const cember: ViewStyle = { width: boyut, height: boyut, borderRadius: boyut / 2, overflow: 'hidden' };
   return (

@@ -157,7 +157,7 @@ export default function GonderiDetay() {
       {ben && (
         <KeyboardStickyView offset={{ closed: 0, opened: bottom }} style={s.yaziAlaniKutu}>
           <View style={[s.yaziAlani, { paddingBottom: bottom + 10 }]}>
-            <Avatar url={ben.avatarUrl} boyut={36} premium={ben.premiumMu} />
+            <Avatar url={ben.avatarUrl} boyut={36} premium={ben.premiumMu} kisi={{ id: ben.id, ad: ben.adSoyad }} />
             <TextInput ref={girdi} autoFocus={yorumaOdaklan === '1'} value={metin} onChangeText={setMetin} placeholder="Bir yorum yaz..." accessibilityLabel="Yorum" placeholderTextColor={renk.acikMetin} maxLength={1000} returnKeyType="send" onSubmitEditing={yorumGonder} style={s.girdi} />
             <Buton kucuk yazi="Gönder" onPress={yorumGonder} bekliyor={gonderiliyor} pasif={!metin.trim()} />
           </View>

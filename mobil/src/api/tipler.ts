@@ -56,12 +56,18 @@ export type Yorum = {
 
 export type Aktivite = {
   id: number; baslik: string; aktiviteTuru: AktiviteTuru; mesafeKm: number; sureMetni: string; tempo: string | null; ortHiz: string | null;
-  kalori: number | null; rotaKoordinatlariJson: string; tamamlanmaZamani: string; postOlarakPaylasildi: boolean; postId: number | null;
-  etkinlikId: number | null; rotaTamamlandi: boolean;
+  kalori: number | null; rotaKoordinatlariJson: string; tamamlanmaZamani: string; postOlarakPaylasildi: boolean | null; postId: number | null;
+  etkinlikId: number | null; rotaTamamlandi: boolean | null;
+  /** Başkasının aktivitesi: rotanın iki ucu, saati ve bağlantıları gelmez */
+  uclariGizli: boolean;
 };
 
 export type Profil = Kullanici & {
   tema: ProfilTemasi; takipciSayisi: number; takipEdilenSayisi: number; takipEdiliyorMu: boolean; engelledimMi: boolean;
+  /** Aktivite geçmişini görebiliyor muyum? */
+  aktiviteGecmisiAcik: boolean;
+  /** Geçmişi kimler görebilir; yalnızca kendi profilimde dolu */
+  aktiviteGorunurlugu: Gorunurluk | null;
   toplamAktivite: number; toplamMesafeKm: number; toplamSureDakika: number;
 };
 

@@ -63,7 +63,7 @@ function PaylasKutusu({ aktiviteler }: { aktiviteler: Aktivite[] }) {
   return (
     <Kart style={{ gap: 12 }}>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-        <Avatar url={ben?.avatarUrl} boyut={42} premium={ben?.premiumMu} />
+        <Avatar url={ben?.avatarUrl} boyut={42} premium={ben?.premiumMu} kisi={ben ? { id: ben.id, ad: ben.adSoyad } : undefined} />
         <View style={{ flex: 1, gap: 2 }}>
           <Yazi kalinlik="kalin">{baslik}</Yazi>
           {alt && <Yazi boyut={13} renkli={renk.soluk}>{alt}</Yazi>}

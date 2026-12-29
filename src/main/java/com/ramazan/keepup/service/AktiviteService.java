@@ -11,6 +11,7 @@ import com.ramazan.keepup.repository.AcilDurumRepository;
 import com.ramazan.keepup.repository.AktiviteRepository;
 import com.ramazan.keepup.repository.GrupEtkinligiRepository;
 import com.ramazan.keepup.repository.KonumPaylasimiRepository;
+import com.ramazan.keepup.repository.TakipRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +38,9 @@ public class AktiviteService {
     private final DosyaDepolamaService dosyaDepolamaService;
     private final KonumPaylasimiRepository konumPaylasimiRepository;
     private final AcilDurumRepository acilDurumRepository;
+    private final EngellemeService engellemeService;
+    private final TakipRepository takipRepository;
+    private final KonumGizliligi konumGizliligi;
 
     /**
      * Canlı takip bittiğinde (bitiş noktasına ulaşıldığında veya "Bitir"e basıldığında) çağrılır.
@@ -134,6 +138,39 @@ public class AktiviteService {
                 .toList();
     }
 
+    /** Bakan kişi bu üyenin aktivite geçmişini görebilir mi? Aralarında engel varsa seçim ne olursa olsun göremez. */
+    public boolean gecmisiGorebilirMi(Kullanici sahip, Kullanici bakan) {
+        if (bakan != null && Objects.equals(sahip.getId(), bakan.getId())) return true;
+        if (engellemeService.gizliMi(sahip, bakan)) return false;
+        return switch (sahip.getAktiviteGorunurlugu()) {
+            case PUBLIC -> true;
+            case FOLLOWERS -> bakan != null && takipRepository.existsByTakipciIdAndTakipEdilenId(bakan.getId(), sahip.getId());
+            case PRIVATE -> false;
+        };
+    }
+
+    /** Bir profildeki aktivite geçmişi; bakan kişi göremiyorsa boştur. */
+    public List<AktiviteOzetiYaniti> getProfilAktiviteleri(Kullanici sahip, Kullanici bakan) {
+        if (!gecmisiGorebilirMi(sahip, bakan)) return List.of();
+        List<AktiviteOzetiYaniti> aktiviteler = getKullaniciAktiviteleri(sahip.getId());
+        if (!Objects.equals(sahip.getId(), bakan != null ? bakan.getId() : null)) aktiviteler.forEach(this::baskasiIcinSadelestir);
+        return aktiviteler;
+    }
+
+    /** Gönderilerdeki gibi rotanın iki ucu çıkarılır. Saat, kayıtlı rotanın adı ve gizli olabilecek gönderinin numarası da gitmez. */
+    private void baskasiIcinSadelestir(AktiviteOzetiYaniti a) {
+        a.setRotaKoordinatlariJson(konumGizliligi.kirp(a.getRotaKoordinatlariJson()));
+        a.setUclariGizli(true);
+        a.setBaslamaZamani(null);
+        if (a.getTamamlanmaZamani() != null) a.setTamamlanmaZamani(a.getTamamlanmaZamani().toLocalDate().atStartOfDay());
+        a.setRotaId(null);
+        a.setRotaBasligi(null);
+        a.setEtkinlikId(null);
+        a.setEtkinlikBasligi(null);
+        a.setPostOlarakPaylasildi(null);
+        a.setPostId(null);
+    }
+
     public AktiviteOzetiYaniti getAktiviteById(Long id) {
         return ozeteDonustur(aktiviteBul(id));
     }
@@ -200,9 +237,16 @@ public class AktiviteService {
         return ozeteDonustur(aktiviteRepository.save(aktivite));
     }
 
+    /** Aktiviteyi geçmişten siler. Paylaşılmışsa gönderisi akışta kalır; istatistik toplamlarından düşer. */
     @Transactional
     public void aktiviteSil(Long id, Kullanici kullanici) {
         Aktivite a = getSahipOlunanAktivite(id, kullanici);
+        GrupEtkinligi etkinlik = a.getGrupEtkinligi();
+        // Kayıt silinseydi grup onu hâlâ yolda sanır, etkinlik kapanmazdı
+        if (etkinlik != null && etkinlik.katilimciMi(kullanici)
+                && grupEtkinligiService.durumuGuncelle(etkinlik).getDurum() == EtkinlikDurumu.ACTIVE) {
+            throw new HataliIstekException("Grubun etkinliği hâlâ sürüyor. Bu aktiviteyi etkinlik bitince silebilirsin.");
+        }
         aktiviteRepository.delete(a);
     }
 

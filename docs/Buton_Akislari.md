@@ -82,7 +82,7 @@ Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir ke
 ### S3. Kendi profilim: `GET /profile` (opsiyonel `?sekme=activities|routes|stats|events|posts|db`) *(giriş gerekir)*
 - **Controller:** `AnasayfaController.profilim(sekme, model)` → içeride `profiliDoldur(ben, ben, model)`
 - **Service:** `AuthService.kullaniciGerekli()`: giriş yoksa login'e atar.
-- **Service:** `AktiviteService.getKullaniciAktiviteleri(id)` → `AktiviteRepository.findByKullaniciIdOrderByTamamlanmaZamaniDesc` → `activities`
+- **Service:** `AktiviteService.getKullaniciAktiviteleri(id)` → `AktiviteRepository.findByKullaniciIdOrderByTamamlanmaZamaniDesc` → `activities`. `getProfilAktiviteleri(sahip, bakan)` içinden çağrılır; controller sonucu `tamamlananlar` ve `tamamlanmayanlar` diye ikiye ayırır (`route_completed`)
 - **Service:** `GrupEtkinligiService.getKullaniciEtkinlikleri(kullanici)` → `GrupEtkinligiRepository.findByKatilimciKullaniciId` (`@Query`) → `group_events` + `event_participants`
 - **Repository (controller doğrudan):** `AktiviteRepository.sumMesafeByKullaniciId` ve `sumSureDakikaByKullaniciId` → `activities` (toplam km / saat)
 - **Service:** `RotaService.getKullaniciRotalari(kullanici)` → `RotaRepository.findByKullaniciIdOrderByOlusturulmaZamaniDesc` → `routes`
@@ -95,9 +95,11 @@ Linklerin çoğu sadece bu sayfalardan birini açar. Aşağıda her sayfa bir ke
 - **Controller:** `AnasayfaController.kullaniciProfili(kullaniciAdi, model)`
 - **Service:** `KullaniciService.getByKullaniciAdi(kullaniciAdi)` → `KullaniciRepository.findByKullaniciAdi` → `users`
 - Kendi adınsa `redirect:/profile` (→ **S3**).
-- Değilse **S3**'teki `profiliDoldur(...)` aynı şekilde çalışır (rotalar ve aktiviteler gizlenir), ek olarak:
+- Değilse **S3**'teki `profiliDoldur(...)` aynı şekilde çalışır (rotalar gizlenir), ek olarak:
+  - **Service:** `AktiviteService.gecmisiGorebilirMi(sahip, bakan)`: aktivite geçmişi yalnızca sahibinin seçtiği kişilere görünür (`users.activity_visibility`; seçim yoksa yalnızca sahibi). Başkasına rotanın iki ucu ve saatler gönderilmez.
   - **Service:** `TakipService.takipEdiyorMu(benId, onunId)` → `TakipRepository.existsByTakipciIdAndTakipEdilenId` → `follows` ("Takip Et / Takipten Çık" yazısı için)
 - **Sonuç:** `profil.html`
+- **Profil fotoğrafına basınca** (akış, rotalar, sohbet, yorumlar, canlı takip): `GET /users/id/{id}` → `AnasayfaController.numaraylaProfil(id)` → `KullaniciRepository.findById` → `redirect:/users/{kullaniciAdi}`
 
 ### S5. Giriş sayfası: `GET /login`
 - **Controller:** `AnasayfaController.loginSayfasi()`
@@ -665,6 +667,15 @@ Sayfa her 4 saniyede `GET /api/events/{id}/safety` çağırır: `GuvenlikRestCon
 - **Sonuç:** `/` → **S1**
 
 **Aktivite Geçmişi sekmesi**
+- "✓ Tamamlanan / Tamamlanmayan": sunucuya gitmez, JS (`gecmisGoster()`) göster/gizle yapar.
+- **"Geçmişimi kimler görebilir?"**: `PUT /api/users/me/activity-visibility`
+  - **JS:** `gecmisGorunurlugunuDegistir(secim)`
+  - **Controller:** `KullaniciRestController.aktiviteGorunurluguDegistir(istek)`
+  - **Service:** `KullaniciService.aktiviteGorunurluguDegistir(id, gorunurluk)` → `KullaniciRepository.findById` → `users` (`activity_visibility` UPDATE)
+- **"Sil"**: `DELETE /api/activities/{id}`
+  - **JS:** `aktiviteSil(id, buton)` (önce onay sorar)
+  - **Controller:** `AktiviteRestController.sil(id)`
+  - **Service:** `AktiviteService.aktiviteSil(id, kullanici)`: aktivite senin mi, grubun etkinliği hâlâ sürüyor mu (sürüyorsa silinmez) → `AktiviteRepository.delete` → `activities` (DELETE). Paylaşılan gönderi silinmez.
 - "👥 Grup etkinliği": `GET /events/{id}` → **S10**
 - "📸 Fotoğrafla Paylaş": `GET /activities/{id}/share` → **S14**
 - "Gönderiyi gör": `GET /posts/{postId}` → **S2**
@@ -760,6 +771,7 @@ Bunlar çalışıyor ama arayüzden çağrılmıyor (Postman ile denenebilir; su
 | `GET /api/posts/{id}` | `PostRestController.getPostById` | `PostService.getPostById` → `PostRepository.findById` |
 | `GET /api/comments/post/{postId}` | `YorumRestController.getPostYorumlari` | (service yok) `YorumRepository.findByPostIdOrderByOlusturulmaZamaniAsc` |
 | `GET /api/users/{id}/profile` | `KullaniciRestController.getKullaniciProfili` | `KullaniciService.idIleBul`, `TakipService`, `AktiviteRepository.sum...`, `RotaRepository` |
+| `GET /api/users/{id}/activities` | `KullaniciRestController.getKullaniciAktiviteleri` | `AktiviteService.getProfilAktiviteleri` → `AktiviteRepository.findByKullaniciIdOrderBy...` |
 | `GET /api/users/{id}/followers` | `KullaniciRestController.getTakipciler` | `TakipService.getTakipciler` → `TakipRepository.findByTakipEdilenId` |
 | `GET /api/users/{id}/following` | `KullaniciRestController.getTakipEdilenler` | `TakipService.getTakipEdilenler` → `TakipRepository.findByTakipciId` |
 | `GET /api/users/feed/following` | `KullaniciRestController.getTakipAkisi` | `TakipService.getTakipAkisi` → `TakipRepository.findTakipEdilenKullaniciIdleri` + `PostRepository.findAllByOrderByOlusturulmaZamaniDesc` |

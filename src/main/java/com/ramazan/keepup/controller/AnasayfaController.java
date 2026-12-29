@@ -1,7 +1,9 @@
 package com.ramazan.keepup.controller;
 
 import com.ramazan.keepup.data_transfer.AktiviteOzetiYaniti;
+import com.ramazan.keepup.data_transfer.EtkinlikYaniti;
 import com.ramazan.keepup.data_transfer.ListeFiltresi;
+import com.ramazan.keepup.exception.KaynakBulunamadiException;
 import com.ramazan.keepup.model.*;
 import com.ramazan.keepup.repository.AktiviteRepository;
 import com.ramazan.keepup.service.*;
@@ -12,9 +14,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 @Controller
@@ -108,9 +113,17 @@ public class AnasayfaController {
         return "profil";
     }
 
+    /** Profil fotoğraflarının bağlantısı: kullanıcı adı bilinmeden numarayla profile götürür. */
+    @GetMapping("/users/id/{id}")
+    public String numaraylaProfil(@PathVariable Long id, RedirectAttributes nitelikler) {
+        Kullanici kullanici = kullaniciService.idIleBul(id).orElseThrow(() -> new KaynakBulunamadiException("Kullanıcı bulunamadı: " + id));
+        nitelikler.addAttribute("ad", kullaniciService.getGorunurProfil(kullanici, authService.mevcutKullaniciVeyaNull()).getKullaniciAdi());
+        return "redirect:/users/{ad}";
+    }
+
     private void profiliDoldur(Kullanici kullanici, Kullanici ben, Model model) {
         boolean benMi = ben != null && Objects.equals(ben.getId(), kullanici.getId());
-        List<AktiviteOzetiYaniti> aktiviteler = aktiviteService.getKullaniciAktiviteleri(kullanici.getId());
+        List<AktiviteOzetiYaniti> aktiviteler = aktiviteService.getProfilAktiviteleri(kullanici, ben);
         // Engellediğim kişinin profili yalnızca engeli kaldırabilmem için açılır, içeriği gösterilmez
         boolean engelledimMi = engellemeService.engelledimMi(ben, kullanici.getId());
         List<GrupEtkinligi> etkinlikler = engelledimMi ? List.of() : grupEtkinligiService.getKullaniciEtkinlikleri(kullanici, ben);
@@ -123,9 +136,18 @@ public class AnasayfaController {
         model.addAttribute("rotalarim", benMi ? rotaService.getKullaniciRotalari(kullanici) : List.of());
         model.addAttribute("engelledimMi", engelledimMi);
         model.addAttribute("postlarim", engelledimMi ? List.of() : postService.yanitlaraDonustur(postService.getKullaniciPostlari(kullanici.getId(), ben), ben));
-        model.addAttribute("etkinliklerim", grupEtkinligiService.yanitlaraDonustur(etkinlikler, ben));
-        model.addAttribute("aktiviteler", benMi ? aktiviteler : List.of());
-        model.addAttribute("aktiviteSayisi", aktiviteler.size());
+        List<EtkinlikYaniti> etkinlikYanitlari = grupEtkinligiService.yanitlaraDonustur(etkinlikler, ben);
+        Map<String, List<EtkinlikYaniti>> gruplar = new LinkedHashMap<>();
+        gruplar.put("Yaklaşan ve sürenler", etkinlikYanitlari.stream().filter(e -> e.getDurum() == EtkinlikDurumu.PLANNED || e.getDurum() == EtkinlikDurumu.ACTIVE).toList());
+        gruplar.put("Tamamlananlar", etkinlikYanitlari.stream().filter(e -> e.getDurum() == EtkinlikDurumu.COMPLETED).toList());
+        gruplar.put("İptal edilenler", etkinlikYanitlari.stream().filter(e -> e.getDurum() == EtkinlikDurumu.CANCELLED).toList());
+        gruplar.values().removeIf(List::isEmpty);
+        model.addAttribute("etkinlikGruplari", gruplar);
+        model.addAttribute("gecmisAcik", aktiviteService.gecmisiGorebilirMi(kullanici, ben));
+        model.addAttribute("gorunurlukler", Gorunurluk.values());
+        model.addAttribute("tamamlananlar", aktiviteler.stream().filter(a -> Boolean.TRUE.equals(a.getRotaTamamlandi())).toList());
+        model.addAttribute("tamamlanmayanlar", aktiviteler.stream().filter(a -> !Boolean.TRUE.equals(a.getRotaTamamlandi())).toList());
+        model.addAttribute("aktiviteSayisi", aktiviteRepository.countByKullaniciId(kullanici.getId()));
         model.addAttribute("toplamKm", toplamKm != null ? Math.round(toplamKm * 10) / 10.0 : 0.0);
         model.addAttribute("toplamSaat", toplamDakika != null ? Math.round(toplamDakika / 6.0) / 10.0 : 0.0);
         model.addAttribute("takipciSayisi", takipService.getTakipciSayisi(kullanici.getId()));

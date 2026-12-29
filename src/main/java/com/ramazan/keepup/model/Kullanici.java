@@ -88,6 +88,15 @@ public class Kullanici {
     @Enumerated(EnumType.STRING)
     @Column(name = "profile_theme", length = 30) private ProfilTemasi profilTemasi;
 
+    /** Aktivite geçmişini kimlerin göreceği; seçim yapılmadıysa null'dır ve geçmişi yalnızca sahibi görür */
+    @JsonIgnore
+    @Enumerated(EnumType.STRING)
+    @Column(name = "activity_visibility", length = 30) private Gorunurluk aktiviteGorunurlugu;
+
+    public Gorunurluk getAktiviteGorunurlugu() {
+        return aktiviteGorunurlugu != null ? aktiviteGorunurlugu : Gorunurluk.PRIVATE;
+    }
+
     /** E-posta adresi henüz onaylanmamış mı? Onaylanana kadar giriş yapılamaz ve hesap kimseye görünmez. */
     @JsonIgnore
     public boolean isDogrulamaBekliyor() {

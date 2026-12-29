@@ -26,7 +26,7 @@ export default function Engellenenler() {
         <Kart style={{ gap: 14 }}>
           {kisiler.veri.map((k) => (
             <View key={k.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <Avatar url={k.avatarUrl} boyut={40} />
+              <Avatar url={k.avatarUrl} boyut={40} kisi={{ id: k.id, ad: k.adSoyad }} />
               <View style={{ flex: 1 }}><Yazi kalinlik="orta">{k.adSoyad}</Yazi><Yazi boyut={12} renkli={renk.soluk}>@{k.kullaniciAdi}</Yazi></View>
               <Buton kucuk tur="cerceve" yazi="Engeli Kaldır" onPress={() => kaldir(k)} bekliyor={bekleyen === k.id} />
             </View>

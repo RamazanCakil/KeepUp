@@ -170,6 +170,7 @@ public class HesapSilmeService {
         k.setTotpSonAdim(null);
         k.setPremiumBitis(null);
         k.setProfilTemasi(null);
+        k.setAktiviteGorunurlugu(null);
         k.setSilinmeZamani(LocalDateTime.now());
     }
 }

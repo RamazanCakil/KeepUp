@@ -39,6 +39,7 @@ public class AktiviteOzetiYaniti {
     private Long etkinlikId;
     private String etkinlikBasligi;
     private Boolean rotaTamamlandi;
+    private boolean uclariGizli; // başkasının aktivitesi: rotanın başı ve sonu çıkarıldı
 
     /** "1 sa 05 dk" / "42 dk 10 sn" biçiminde süre */
     public String getSureMetni() {
